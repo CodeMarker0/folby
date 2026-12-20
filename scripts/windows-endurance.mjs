@@ -9,6 +9,10 @@ import { home, launch, results, button, waitUntilExit, invoke } from './desktop-
 import {
   duration,
   delay,
+  continueRun,
+  sampleDue,
+  pauseBetween,
+  switchTimes,
   report,
   notes,
   start,
@@ -29,14 +33,16 @@ try {
   await sample(cdp, 'launch')
   let next = Date.now() + Math.min(60000, duration / 3)
 
-  for (let round = 0; round < 4 || Date.now() - start < duration; round++) {
+  for (let round = 0; continueRun(round, 4); round++) {
     const i = round % notes.length
     const n = notes[i]
+    const switched = performance.now()
     await page
       .locator('.tab')
       .filter({ hasText: '第' + i + '篇' })
       .click({ position: { x: 30, y: 20 } })
     await expect(page.locator('.tab.current')).toContainText('第' + i + '篇')
+    switchTimes.push(performance.now() - switched)
     await page.keyboard.press('Control+End')
     if (round % 5 === 3) await page.keyboard.press('Control+e')
     const before = performance.now()
@@ -87,13 +93,12 @@ try {
       assert(history.length > 0)
     }
     results.rounds++
-    if (Date.now() > next) {
+    if (sampleDue(next)) {
       await sample(cdp, 'writing')
       next = Date.now() + Math.max(5000, Math.min(300000, duration / 6))
     }
     if (results.errors.length) throw Error(results.errors.join('\n'))
-    if (Date.now() - start < duration)
-      await pause(Math.min(delay, Math.max(0, duration - (Date.now() - start))))
+    await pauseBetween()
   }
   for (const note of notes) await verify(note)
   await sample(cdp, 'end')
@@ -117,6 +122,7 @@ try {
   process.exitCode = 1
 } finally {
   results.saveMs = summary(saveTimes)
+  results.switchMs = summary(switchTimes)
   results.inputBatchMs = summary(keyTimes)
   results.durationSec = Math.round((Date.now() - start) / 1000)
   if (proc?.child.exitCode === null) proc.child.kill()

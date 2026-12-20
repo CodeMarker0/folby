@@ -8,7 +8,10 @@ import { home, results, waitUntilExit } from './desktop-test.mjs'
 
 import {
   duration,
-  delay,
+  continueRun,
+  sampleDue,
+  pauseBetween,
+  switchTimes,
   report,
   notes,
   start,
@@ -66,12 +69,14 @@ try {
   })()`)
   await sample(proc, 'launch')
   let next = Date.now() + Math.min(60000, duration / 4)
-  for (let round = 0; round < 6 || Date.now() - start < duration; round++) {
+  for (let round = 0; continueRun(round, 6); round++) {
     const i = round % notes.length
     const n = notes[i]
+    const switched = performance.now()
     await evaluate("document.querySelectorAll('.tab')[" + i + '].click()')
     await until("document.querySelector('.tab.current')?.textContent.includes('第" + i + "篇')")
     await evaluate("document.querySelector('.cm-content').focus()")
+    switchTimes.push(performance.now() - switched)
     await key('End', 'End', 35)
     if (round % 5 === 3) await ctrl('e')
     const before = performance.now()
@@ -128,12 +133,11 @@ try {
     results.rounds++
     const problem = await evaluate("document.body.dataset.runtimeIssue||''")
     if (problem) throw Error(problem)
-    if (Date.now() > next) {
+    if (sampleDue(next)) {
       await sample(proc, 'writing')
       next = Date.now() + Math.max(5000, Math.min(300000, duration / 6))
     }
-    if (Date.now() - start < duration)
-      await pause(Math.min(delay, Math.max(0, duration - (Date.now() - start))))
+    await pauseBetween()
   }
   for (const note of notes) await verify(note)
   results.imeTrace = await evaluate('window.folbyImeTrace')
@@ -153,6 +157,7 @@ try {
   process.exitCode = 1
 } finally {
   results.saveMs = summary(saveTimes)
+  results.switchMs = summary(switchTimes)
   results.inputBatchMs = summary(keyTimes)
   results.durationSec = Math.round((Date.now() - start) / 1000)
   proc?.dispose()

@@ -5,6 +5,20 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { home, results } from './desktop-test.mjs'
+// Fixed rounds compare the same edits and end on the same tab across builds.
+const rounds = Number(process.env.FOLBY_SOAK_ROUNDS || 0)
+assert(Number.isSafeInteger(rounds) && rounds >= 0)
+const interval = Math.max(1, Math.floor(rounds / 6))
+export const switchTimes = []
+export const continueRun = (round, minimum) =>
+  rounds ? round < rounds : round < minimum || Date.now() - start < duration
+export const sampleDue = (next) =>
+  rounds ? results.rounds < rounds && results.rounds % interval === 0 : Date.now() > next
+export function pauseBetween() {
+  if (continueRun(results.rounds, 0))
+    return pause(rounds ? delay : Math.min(delay, Math.max(0, duration - (Date.now() - start))))
+}
+
 const duration = Number(process.env.QIYE_SOAK_MINUTES || 1) * 60000
 const delay = Number(process.env.QIYE_SOAK_PAUSE || 500)
 assert(Number.isFinite(duration) && duration > 0 && delay >= 0)
@@ -29,7 +43,8 @@ for (const [i, n] of [2, 7, 55, 110, maximum, 35].entries()) {
 }
 results.fixture = notes.map((n) => Buffer.byteLength(n.text))
 results.pauseBetweenRoundsMs = delay
-results.plannedMinutes = duration / 60000
+if (rounds) results.plannedRounds = rounds
+else results.plannedMinutes = duration / 60000
 results.samples = []
 results.verified = 0
 results.compositions = 0
@@ -80,10 +95,14 @@ async function measure(cdp, label, pid) {
         '-Command',
         '$ids=@(' +
           pid +
-          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4|ForEach-Object{$ids+=@($wv|Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids }|Select-Object -ExpandProperty ProcessId)}; Get-Process -Id $ids -ErrorAction SilentlyContinue|ForEach-Object{$p=$_;$cmd=($wv|Where-Object ProcessId -eq $p.Id).CommandLine;$role=if($cmd -match "--type=([a-z-]+)"){$Matches[1]}elseif($p.Name -in @("qiye","Folby")){"native"}else{"browser"};[pscustomobject]@{Role=$role;Name=$p.Name;Id=$p.Id;Handles=$p.HandleCount;PrivateMemorySize64=$p.PrivateMemorySize64;WorkingSet64=$p.WorkingSet64;CPU=$p.CPU}}|ConvertTo-Json -Compress',
+          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4|ForEach-Object{$ids+=@($wv|Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids }|Select-Object -ExpandProperty ProcessId)}; Get-Process | Where-Object {$_.Id -in $ids} | ForEach-Object{$p=$_;$cmd=($wv|Where-Object ProcessId -eq $p.Id).CommandLine;$role=if($cmd -match "--type=([a-z-]+)"){$Matches[1]}elseif($p.Name -in @("qiye","Folby")){"native"}else{"browser"};[pscustomobject]@{Role=$role;Name=$p.Name;Id=$p.Id;Handles=$p.HandleCount;PrivateMemorySize64=$p.PrivateMemorySize64;WorkingSet64=$p.WorkingSet64;CPU=$p.CPU}}|ConvertTo-Json -Compress',
       ],
       { windowsHide: true, encoding: 'utf8' },
     ),
+  )
+  assert(
+    rows.some((row) => row.Role === 'renderer'),
+    'Renderer missing from the process sample',
   )
   const sum = (k) => rows.reduce((total, row) => total + row[k], 0)
   const mib = (x) => Math.round(x / 104857.6) / 10

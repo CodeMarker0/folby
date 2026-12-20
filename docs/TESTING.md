@@ -40,6 +40,8 @@ node scripts/windows-ime-boundary.mjs src-tauri/target/release 9
 
 `windows-media.mjs` 校验表格中的本地及内嵌图片、公式、行号和文末续写。在隔离构建目录参数之后加 `--online` 可实测本仓库 HTTPS 样图的自动加载。`test_nsis_registration.py` 需要 Windows 和 NSIS，在独立临时注册表项中验证首次登记失败、回滚和重试。
 
+比较多标签内存时，将 `FOLBY_SOAK_ROUNDS` 设为相同轮数，`QIYE_SOAK_PAUSE` 设为相同的轮间毫秒数，`FOLBY_LARGE_SECTIONS` 控制最大文稿的章节数。用 `node scripts/windows-marathon.mjs <bin>` 跑六标签测试，用 `node scripts/windows-tabs-memory.mjs <bin>` 验证 24 个台前和后台文稿的重做、保存及精确字节。脚本在各自的隔离目录保留测量记录。比较同一阶段的进程树私有内存、JavaScript 堆、输入及保存延迟。手动触发垃圾回收后的值仅用于评估仍被引用的对象。
+
 修改文件与图片功能时，请核对 UTF-8 BOM、换行、含空格及非 ASCII 的路径、磁盘冲突和另存为。图床联调使用专用的环回接收端，不要提交真实凭据、原图或含隐私的跟踪记录。
 
 ## 分发验证
