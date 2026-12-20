@@ -45,7 +45,9 @@ struct Inner {
     verified: Mutex<documents::VerifiedFiles>,
     // A blocked removable or network volume must not delay another tab's
     // local recovery write, or prevent saving preferences.
-    draft_io: Mutex<()>,
+    // A valid sidecar may be readable but temporarily impossible to move.
+    // Keep its path, not its contents, until the next recovery scan.
+    draft_io: Mutex<recovery::RecoverySources>,
     settings_io: Mutex<()>,
     recent_io: Mutex<()>,
     paths: Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>,

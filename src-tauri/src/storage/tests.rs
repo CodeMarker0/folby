@@ -2,6 +2,8 @@ use super::*;
 use std::fs;
 use tempfile::{tempdir, TempDir};
 
+mod reliability;
+
 struct Sandbox {
     root: TempDir,
     storage: Storage,

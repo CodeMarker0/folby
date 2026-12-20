@@ -9,6 +9,12 @@ const ACCESS: &str = "__qiyeAccess";
 // JSON escaping can consume 6 bytes for one control byte.
 const DRAFT_LIMIT: usize = 6 * MAX_DOCUMENT + MIB;
 
+pub(super) type RecoverySources = std::collections::HashMap<String, PathBuf>;
+
+fn recovered_id(name: &str) -> String {
+    format!("recovered-{}", &disk::hash(name.as_bytes())[..24])
+}
+
 fn draft_file(id: &str) -> Result<String> {
     if id.is_empty()
         || id.len() > 128
@@ -35,7 +41,11 @@ fn sidecar(name: &str) -> Option<(&str, bool)> {
 
 fn decode_record(path: &Path, id: &str) -> Result<Draft> {
     let bytes = disk::read_record(path, DRAFT_LIMIT)?;
-    let draft: Draft = serde_json::from_slice(&bytes)
+    parse_record(&bytes, path, id)
+}
+
+fn parse_record(bytes: &[u8], path: &Path, id: &str) -> Result<Draft> {
+    let draft: Draft = serde_json::from_slice(bytes)
         .map_err(|_| format!("无法解析草稿文件，已保留原件 {}", path.display()))?;
     if draft.id != id || draft.text.len() > MAX_DOCUMENT {
         return Err(format!("草稿内容异常，已保留原件 {}", path.display()));
@@ -46,7 +56,7 @@ fn decode_record(path: &Path, id: &str) -> Result<Draft> {
 // A process can stop after sync_all but before replacement, or during the
 // Windows backup/replace sequence. Only a complete record with a matching
 // filename and internal ID can be promoted. Never overwrite a valid primary.
-fn recover_sidecars(dir: &Path) -> Result<()> {
+fn recover_sidecars(dir: &Path, sources: &mut RecoverySources) -> Result<()> {
     let mut candidates = vec![];
     for file in fs::read_dir(dir).map_err(disk::error)?.flatten() {
         let path = file.path();
@@ -56,6 +66,7 @@ fn recover_sidecars(dir: &Path) -> Result<()> {
     }
     // Newer staging files sort before older files or same-generation backups.
     candidates.sort_unstable_by(|a, b| b.cmp(a));
+    sources.clear();
     for path in candidates {
         let name = disk::name(&path)?;
         let Some((id, backup)) = sidecar(name) else {
@@ -66,9 +77,21 @@ fn recover_sidecars(dir: &Path) -> Result<()> {
             continue;
         };
         let target = dir.join(draft_file(id)?);
-        if !target.try_exists().unwrap_or(true) {
-            let _ = disk::move_new(&path, &target);
-            continue;
+        if sources.contains_key(id) {
+            if backup {
+                continue;
+            }
+        } else if !target.try_exists().unwrap_or(true) {
+            if disk::move_new(&path, &target).is_ok() {
+                continue;
+            }
+            // A sync client can deny rename but still permit reads. Keep
+            // the newest complete version ahead of any older backup, even
+            // when the volume has no space to create a second copy.
+            if !target.try_exists().unwrap_or(true) {
+                sources.insert(id.to_owned(), path);
+                continue;
+            }
         }
         if let Ok(primary) = decode_record(&target, id) {
             if backup
@@ -84,19 +107,22 @@ fn recover_sidecars(dir: &Path) -> Result<()> {
         // Divergent or corrupt primary: keep both. A deterministic new ID
         // prevents repeated interruptions from creating an unbounded number
         // of copies on every launch.
-        record.id = format!("recovered-{}", &disk::hash(name.as_bytes())[..24]);
+        record.id = recovered_id(name);
         let copy = dir.join(draft_file(&record.id)?);
-        if !copy.try_exists().unwrap_or(true)
-            && disk::write_json(&copy, &record, DRAFT_LIMIT).is_ok()
-        {
+        if copy.try_exists().unwrap_or(true) {
+            continue;
+        }
+        if disk::write_new_json(&copy, &record, DRAFT_LIMIT).is_ok() {
             let _ = disk::remove(&path);
+        } else if !copy.try_exists().unwrap_or(true) {
+            sources.insert(record.id, path);
         }
     }
     Ok(())
 }
 
 impl Storage {
-    fn draft_io(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
+    fn draft_io(&self) -> Result<std::sync::MutexGuard<'_, RecoverySources>> {
         self.0
             .draft_io
             .lock()
@@ -154,8 +180,8 @@ impl Storage {
         disk::directory(&self.0.data, "drafts")
     }
 
-    fn draft_keys(&self, dir: &Path) -> Result<Vec<String>> {
-        recover_sidecars(dir)?;
+    fn draft_keys(&self, dir: &Path, sources: &mut RecoverySources) -> Result<Vec<String>> {
+        recover_sidecars(dir, sources)?;
         let mut drafts = vec![];
         for item in fs::read_dir(dir).map_err(disk::error)?.flatten() {
             let path = item.path();
@@ -176,14 +202,26 @@ impl Storage {
                 continue;
             }
             drafts.push((meta.modified().ok(), id.to_owned()));
+            sources.remove(id);
+        }
+        for (id, path) in sources.iter() {
+            let time = fs::symlink_metadata(path).and_then(|m| m.modified()).ok();
+            drafts.push((time, id.clone()));
         }
         drafts.sort_unstable_by(|a, b| b.cmp(a));
         Ok(drafts.into_iter().map(|(_, id)| id).collect())
     }
 
-    fn read_record(&self, dir: &Path, id: &str) -> Result<Draft> {
+    fn read_record(&self, dir: &Path, id: &str, sources: &RecoverySources) -> Result<Draft> {
         let path = dir.join(draft_file(id)?);
-        let mut draft = decode_record(&path, id)?;
+        let mut draft = if let Some(source) = sources.get(id) {
+            let (owner, _) = sidecar(disk::name(source)?).ok_or(super::DENIED)?;
+            let mut record = decode_record(source, owner)?;
+            record.id = id.to_owned();
+            record
+        } else {
+            decode_record(&path, id)?
+        };
         if let Some(origin) = &draft.path {
             if self.grant_draft(Path::new(origin)).is_err() {
                 // Even a malformed origin must not lose the text.
@@ -195,23 +233,23 @@ impl Storage {
     }
 
     pub(super) fn draft_ids(&self) -> Result<Vec<String>> {
-        let _guard = self.draft_io()?;
-        self.draft_keys(&self.drafts_dir()?)
+        let mut sources = self.draft_io()?;
+        self.draft_keys(&self.drafts_dir()?, &mut sources)
     }
 
     pub(super) fn draft(&self, id: &str) -> Result<Draft> {
-        let _guard = self.draft_io()?;
-        self.read_record(&self.drafts_dir()?, id)
+        let sources = self.draft_io()?;
+        self.read_record(&self.drafts_dir()?, id, &sources)
     }
 
     pub(super) fn drafts(&self) -> Result<Vec<Draft>> {
-        let _guard = self.draft_io()?;
+        let mut sources = self.draft_io()?;
         let dir = self.drafts_dir()?;
         // Backward-compatible bulk API. A corrupt record never hides the rest.
         let mut drafts: Vec<_> = self
-            .draft_keys(&dir)?
+            .draft_keys(&dir, &mut sources)?
             .into_iter()
-            .filter_map(|id| self.read_record(&dir, &id).ok())
+            .filter_map(|id| self.read_record(&dir, &id, &sources).ok())
             .collect();
         drafts.sort_by_key(|draft| std::cmp::Reverse(draft.modified));
         Ok(drafts)
@@ -227,25 +265,47 @@ impl Storage {
             // This only checks the grant; it never touches the original path.
             self.check_grant(Path::new(origin), false)?;
         }
-        let _guard = self.draft_io()?;
-        disk::write_json(&self.drafts_dir()?.join(name), &draft, DRAFT_LIMIT)
+        let mut sources = self.draft_io()?;
+        disk::write_json(&self.drafts_dir()?.join(name), &draft, DRAFT_LIMIT)?;
+        sources.remove(&draft.id);
+        Ok(())
     }
 
     pub(super) fn remove_draft(&self, id: &str) -> Result<()> {
-        let _guard = self.draft_io()?;
+        let mut sources = self.draft_io()?;
         let file = draft_file(id)?;
         let dir = self.drafts_dir()?;
         // Explicitly discarded drafts must not reappear after a failed
         // backup cleanup. Only touch generated names for this exact ID.
         for entry in fs::read_dir(&dir).map_err(disk::error)?.flatten() {
             let path = entry.path();
-            if matches!(disk::name(&path).ok().and_then(sidecar), Some((other, _)) if id == other)
-                && entry.file_type().is_ok_and(|kind| kind.is_file())
-                && decode_record(&path, id).is_ok()
-            {
+            let Ok(name) = disk::name(&path) else {
+                continue;
+            };
+            let Some((owner, _)) = sidecar(name) else {
+                continue;
+            };
+            // A divergent copy retained the deterministic ID of its source.
+            // Deleting just the copy would resurrect it at the next launch.
+            let recovered = recovered_id(name);
+            // A read-only fallback may also be the sole source of a
+            // different tab. Discarding the original must not destroy it.
+            if id != recovered && (id != owner || sources.get(&recovered) == Some(&path)) {
+                continue;
+            }
+            if !entry.file_type().map_err(disk::error)?.is_file() {
+                continue;
+            }
+            // An unreadable sidecar may become readable on the next launch.
+            // Refuse to confirm discard until we can distinguish it from an
+            // incomplete or mismatched record, which must be left untouched.
+            let bytes = disk::read_record(&path, DRAFT_LIMIT)?;
+            if parse_record(&bytes, &path, owner).is_ok() {
                 disk::remove(&path)?;
             }
         }
-        disk::remove(&dir.join(file))
+        disk::remove(&dir.join(file))?;
+        sources.remove(id);
+        Ok(())
     }
 }

@@ -310,7 +310,21 @@ pub(super) fn read_record(path: &Path, limit: usize) -> Result<Vec<u8>> {
     if !meta.is_file() || meta.is_symlink() || canonical(path)? != path {
         return Err(super::DENIED.into());
     }
-    read(path, limit)
+    // Older Windows tools can add a UTF-8 signature when restoring JSON.
+    // Allow just that prefix; a literal U+FEFF in a draft remains untouched.
+    const BOM: &[u8] = b"\xef\xbb\xbf";
+    let read_limit = limit.saturating_add(BOM.len());
+    if meta.len() > read_limit as u64 {
+        return Err(too_large(limit));
+    }
+    let mut bytes = read(path, read_limit)?;
+    if bytes.starts_with(BOM) {
+        bytes.drain(..BOM.len());
+    }
+    if bytes.len() > limit {
+        return Err(too_large(limit));
+    }
+    Ok(bytes)
 }
 
 struct Temporary(PathBuf);
@@ -367,6 +381,23 @@ pub(super) fn write_json(path: &Path, value: &impl serde::Serialize, limit: usiz
     if exists && canonical(path)? != path {
         return Err(super::DENIED.into());
     }
+    stage_json(path, value, limit, exists)
+}
+
+pub(super) fn write_new_json(
+    path: &Path,
+    value: &impl serde::Serialize,
+    limit: usize,
+) -> Result<()> {
+    stage_json(path, value, limit, false)
+}
+
+fn stage_json(
+    path: &Path,
+    value: &impl serde::Serialize,
+    limit: usize,
+    exists: bool,
+) -> Result<()> {
     replace_with(
         path,
         exists,
