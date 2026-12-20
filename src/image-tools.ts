@@ -72,14 +72,22 @@ function showResult(url: string) {
   show()
 }
 
+async function readRemote(_: string, url: string, active: () => boolean) {
+  const download = async () => imageBlob(await call<ArrayBuffer>('fetch_remote_image', { url }))
+  try {
+    return await download()
+  } catch (error) {
+    if (error !== 'PREVIEW_OFFLINE' || !active() || !navigator.onLine) throw error
+    await new Promise((resolve) => setTimeout(resolve, 650))
+    if (!active() || !navigator.onLine) throw error
+    return download()
+  }
+}
+
 export class ImageTools {
   private local = new ImagePool()
   private autoLoad = false
-  private remote = new ImagePool(
-    async (_, url) => imageBlob(await call<ArrayBuffer>('fetch_remote_image', { url })),
-    16 * 1024 * 1024,
-    10,
-  )
+  private remote = new ImagePool(readRemote, 16 * 1024 * 1024, 10)
   private epoch = 0
   private hovered?: HTMLElement
   private trigger = btn('', Ellipsis, () => this.show(), '', '', 'image-actions')
@@ -90,6 +98,9 @@ export class ImageTools {
     private settings: () => void,
   ) {
     const root = editor.view.contentDOM
+    window.addEventListener('online', () => {
+      if (this.autoLoad) editor.refreshImage(undefined, true)
+    })
     const button = this.trigger
     button.hidden = true
     button.onmousedown = (e) => e.preventDefault()

@@ -186,8 +186,9 @@ function whenNear(view: EditorView, box: HTMLElement, signal: AbortSignal, load:
   observer.observe(box)
 }
 
-export function refreshVisibleImages(view: EditorView, source?: string) {
+export function refreshVisibleImages(view: EditorView, source?: string, failedOnly = false) {
   for (const box of view.contentDOM.querySelectorAll<HTMLElement>('.qy-image[data-qy-src]')) {
+    if (failedOnly && !box.classList.contains('qy-image-error')) continue
     const src = box.dataset.qySrc!
     if (source === undefined ? /^https:\/\//i.test(src) : src === source) imageRefreshers.get(box)?.()
   }

@@ -68,7 +68,7 @@ test('numbers restart for each block, include empty lines and never change clipb
   const wrapped = '换行'.repeat(75)
   const sample = '正文\n\n~~~js\n1\n\n' + wrapped + '\n4\n~~~\n\n```\n一\n二\n```\n'
   await load(page, sample, 0)
-  expect(await numbers(page)).toEqual([1, 2, 3, 4, 1, 2])
+  await expect.poll(() => numbers(page)).toEqual([1, 2, 3, 4, 1, 2])
   const first = page.locator('[data-qy-code-line]').first()
   expect(await first.evaluate((el) => getComputedStyle(el, '::before').content)).toContain('1')
   const tall = await page.locator('[data-qy-code-line="3"]').boundingBox()
@@ -84,11 +84,11 @@ test('numbers restart for each block, include empty lines and never change clipb
     return clipboardData.getData('text/plain').replace(/\r\n/g, '\n')
   })
   expect(copied).toBe(sample)
-  expect(await numbers(page)).toEqual([])
+  await expect.poll(() => numbers(page)).toEqual([])
   await expect(page.locator('.cm-lineNumbers')).toBeVisible()
   await page.evaluate(() => window.lineEditor.configure({ source: false }))
   expect(await raw(page)).toBe(sample)
-  expect(await numbers(page)).toEqual([1, 2, 3, 4, 1, 2])
+  await expect.poll(() => numbers(page)).toEqual([1, 2, 3, 4, 1, 2])
 })
 
 test('clicking below a block and keyboard navigation always resume outside the closing marker', async ({
@@ -117,7 +117,7 @@ test('clicking below a block and keyboard navigation always resume outside the c
       expect(await caret(page), method + key).toBe(before.length)
       await page.keyboard.insertText('续写')
       expect(await raw(page), method + key).toBe(start + '\n续写')
-      expect(await numbers(page)).toEqual([1])
+      await expect.poll(() => numbers(page)).toEqual([1])
       await page.keyboard.press('Control+z')
       expect(await raw(page), method + key).toBe(before)
     }
@@ -235,11 +235,11 @@ test('Mermaid counts source lines while editing and returns to preview with an o
   await page.keyboard.type('```mermaid')
   await page.keyboard.press('Enter')
   await page.keyboard.insertText('flowchart LR\nA-->B')
-  expect(await numbers(page)).toEqual([1, 2])
+  await expect.poll(() => numbers(page)).toEqual([1, 2])
   const doc = '```mermaid\nflowchart LR\nA-->B\n```\n'
   await page.keyboard.press('Escape')
   await expect(page.locator('.qy-diagram')).toBeVisible()
-  expect(await numbers(page)).toEqual([])
+  await expect.poll(() => numbers(page)).toEqual([])
   expect(await caret(page)).toBe(doc.length)
   await page.keyboard.insertText('说明')
   expect(await raw(page)).toBe(doc + '说明')

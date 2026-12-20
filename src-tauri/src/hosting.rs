@@ -253,6 +253,13 @@ async fn fetch(client: Client, target: Url) -> Result<Vec<u8>> {
     storage::raster_frame(limited(response, MAX_IMAGE).await?, declared.as_deref())
 }
 
+fn preview_error(reason: String) -> String {
+    match reason.as_str() {
+        TIMEOUT | NETWORK | network::DNS => "PREVIEW_OFFLINE".into(),
+        _ => reason,
+    }
+}
+
 #[tauri::command]
 pub async fn fetch_remote_image(url: String) -> Result<tauri::ipc::Response> {
     let _permit = PREVIEWS.try_acquire().map_err(|_| BUSY)?;
@@ -262,5 +269,6 @@ pub async fn fetch_remote_image(url: String) -> Result<tauri::ipc::Response> {
         fetch(client, target).await.map(tauri::ipc::Response::new)
     })
     .await
-    .map_err(|_| TIMEOUT)?
+    .unwrap_or_else(|_| Err(TIMEOUT.into()))
+    .map_err(preview_error)
 }

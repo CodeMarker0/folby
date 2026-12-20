@@ -17,7 +17,7 @@ use url::{Host, Url};
 const PUBLIC: &str = "仅支持不含凭据的公网 HTTPS 地址";
 const PRIVATE: &str = "已阻止访问本机、内网或保留网络地址";
 const LOCAL: &str = "PicGo 地址须为 http://127.0.0.1:端口/upload";
-const DNS: &str = "无法解析图片服务地址，请检查网络与域名";
+pub(super) const DNS: &str = "无法解析图片服务地址，请检查网络与域名";
 
 // IANA IPv4/IPv6 Special-Purpose Address Registries. Exclude the complete
 // special-use ranges, including the globally reachable exceptions. IPv6 is

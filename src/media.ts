@@ -53,7 +53,7 @@ export class ImagePool {
   private busy = 0
   private seq = 0
   constructor(
-    private reader = read,
+    private reader: (path: string, src: string, active: () => boolean) => Promise<Blob> = read,
     private byteLimit = 6 * 1024 * 1024,
     private entryLimit = 12,
     private parallel = 2,
@@ -92,7 +92,7 @@ export class ImagePool {
       if (entry.status !== 'pending') continue
       entry.status = 'loading'
       this.busy++
-      void this.reader(entry.path, entry.src)
+      void this.reader(entry.path, entry.src, () => entry.status === 'loading' && entry.users > 0)
         .then((blob) => {
           if (entry.status === 'expired' || !entry.users) {
             this.retire(entry)

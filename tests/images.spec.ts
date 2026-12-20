@@ -53,7 +53,10 @@ test('open full size with the hover menu, configure PicGo, cancel and upload jus
   )
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('test-synthetic')
 })
-async function mockRemote(page: Page, mode: 'normal' | 'offline' | 'slow' = 'normal') {
+async function mockRemote(
+  page: Page,
+  mode: 'normal' | 'offline' | 'slow' | 'transient' | 'retry' = 'normal',
+) {
   await page.evaluate(async (mode) => {
     const { simulate } = await import('/tests/devHost.ts' as string)
     const data = await (await fetch('/examples/插图/湖上.webp')).arrayBuffer()
@@ -61,6 +64,7 @@ async function mockRemote(page: Page, mode: 'normal' | 'offline' | 'slow' = 'nor
     simulate('fetch_remote_image', async ({ url }: { url: string }) => {
       document.body.dataset.count = String(++calls)
       document.body.dataset.remote = url
+      if (calls <= (mode === 'transient' ? 1 : mode === 'retry' ? 2 : 0)) throw 'PREVIEW_OFFLINE'
       if (calls === 1 && mode === 'offline') throw Error('offline')
       if (mode === 'slow')
         await new Promise((resolve) =>
@@ -130,6 +134,40 @@ test('disabling remote images discards in-flight data and survives restart', asy
   await expect(page.locator('body')).not.toHaveAttribute('data-count')
   await toggleImages(page, true)
   await expect(page.locator('.qy-image img[src^="blob:"]')).toHaveCount(2)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '1')
+})
+
+test('a temporary network interruption recovers once for both image locations', async ({ page }) => {
+  await mockRemote(page, 'transient')
+  await page.keyboard.press('Control+n')
+  await page.keyboard.insertText(remoteText)
+  await expect(page.locator('.qy-image img[src^="blob:"]')).toHaveCount(2)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '2')
+})
+
+test('previews stop after one retry, then recover when connectivity returns', async ({ page }) => {
+  await mockRemote(page, 'retry')
+  await page.keyboard.press('Control+n')
+  await page.keyboard.insertText(remoteText)
+  await expect(page.locator('.qy-image-error')).toHaveCount(2)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '2')
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page.locator('.qy-image img[src^="blob:"]')).toHaveCount(2)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '3')
+  const src = await image(page).locator('img').getAttribute('src')
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(image(page).locator('img')).toHaveAttribute('src', src!)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '3')
+})
+
+test('switching documents cancels a scheduled network retry', async ({ page }) => {
+  await mockRemote(page, 'transient')
+  await page.keyboard.press('Control+n')
+  await page.keyboard.insertText(remoteText)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '1')
+  await page.keyboard.press('Control+Tab')
+  await expect(image(page)).toHaveAttribute('data-qy-src', '插图/湖上.webp')
+  await page.waitForTimeout(900)
   await expect(page.locator('body')).toHaveAttribute('data-count', '1')
 })
 

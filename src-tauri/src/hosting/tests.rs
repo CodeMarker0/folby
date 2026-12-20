@@ -189,6 +189,16 @@ fn unauthorized_local_documents_and_bad_pastes_fail_before_connecting() {
 }
 
 #[test]
+fn only_connection_failures_trigger_preview_retries() {
+    for reason in [TIMEOUT, NETWORK, network::DNS] {
+        assert_eq!(preview_error(reason.into()), "PREVIEW_OFFLINE");
+    }
+    for reason in [BUSY, BAD_IMAGE, "403", "redirect"] {
+        assert_eq!(preview_error(reason.into()), reason);
+    }
+}
+
+#[test]
 fn preview_limit_never_occupies_the_upload_slot() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let url = format!("http://{}/upload", listener.local_addr().unwrap());

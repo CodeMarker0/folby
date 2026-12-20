@@ -56,7 +56,7 @@ By default, images stay local. Right-click a picture to preview it or upload it 
 
 Use an endpoint without embedded secrets or a query string. Enter any Bearer token in the confirmation dialog for that upload. The original picture, including metadata, will be sent. You can undo the link change. The host retains its uploaded copy.
 
-Public HTTPS images in the text and tables load automatically as they approach the viewport. Image hosts receive your IP and the requested image path, including query parameters. Turn this off in Settings → Image before opening untrusted documents. Right-click a failed preview to retry. Switching documents clears the temporary previews. Offline exports do not download remote images.
+Public HTTPS images in the text and tables load automatically as they approach the viewport. Image hosts receive your IP and the requested image path, including query parameters. Turn this off in Settings → Image before opening untrusted documents. Failed previews retry when you reconnect. You can also right-click to retry. Switching documents clears the temporary previews. Offline exports do not download remote images.
 
 ## Protect your work
 

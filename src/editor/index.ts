@@ -490,8 +490,8 @@ export class MarkdownEditor {
     }
   }
 
-  refreshImage(source?: string) {
-    refreshVisibleImages(this.view, source)
+  refreshImage(source?: string, failedOnly = false) {
+    refreshVisibleImages(this.view, source, failedOnly)
   }
 
   /** The URL includes angle brackets when the file name contains spaces.

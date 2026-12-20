@@ -12,7 +12,7 @@ Folby 不要求账号，没有内置广告、行为分析或自动崩溃上传�
 
 **更新。** 安装版和便携版默认在启动后及运行期间每六小时向 GitHub Releases 检查正式版本。最近一次成功检查的时间戳保存在本机。可在“偏好设置 → 存储 → 自动更新”关闭，或在“关于”手动检查。安装版在适用时获取匹配操作系统和架构的更新包。GitHub 及其分发服务会收到 IP 地址、请求时间、用户代理和请求的资源路径。更新请求不发送文稿、路径、图床令牌或设备标识。参阅 [GitHub 隐私声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)。
 
-**图片预览**　实时排版时，正文和表格中的公网 HTTPS 图片接近可见区域就会自动加载。图片服务器可以看到你的 IP 地址、请求时间和图片路径（含查询参数）。带唯一标识的链接可能被用来跟踪阅读行为。请求不带浏览器 Cookie、文稿路径或图床令牌，不跟随重定向。切换文稿时清空临时预览。打开来源不明的文件前，可在“偏好设置 → 图片”关闭“自动加载网络图片”。
+**图片预览**　实时排版时，正文和表格中的公网 HTTPS 图片接近可见区域就会自动加载。图片服务器可以看到你的 IP 地址、请求时间和图片路径（含查询参数）。带唯一标识的链接可能被用来跟踪阅读行为。请求不带浏览器 Cookie、文稿路径或图床令牌，不跟随重定向。连接失败时最多自动重试一次，恢复联网后会重新加载失败的可见图片。切换文稿时清空临时预览。打开来源不明的文件前，可在“偏好设置 → 图片”关闭“自动加载网络图片”。
 
 **上传与导出**　上传操作将选择的图片发往用户配置的本机 PicGo 服务或 HTTPS 服务，可能包含原图内嵌的拍摄信息。用于上传的 Bearer 令牌不会写入偏好设置。渲染 Mermaid 和生成独立 HTML 无需外部渲染服务。导出文件可能包含正文中的链接、注释、元数据或本地配图，分享前请复核。
 
@@ -24,4 +24,8 @@ Folby 不要求账号，没有内置广告、行为分析或自动崩溃上传�
 
 ## English summary
 
-Folby stores documents, settings, recent paths, drafts and history locally without extra app-level encryption. There is no Folby account, analytics, advertising or automatic crash upload. GitHub receives ordinary network request metadata for stable release checks and downloads. Automatic checks are enabled by default and can be disabled in **Settings → Storage → Automatic updates**. Checks do not send manuscript text, local paths, credentials or device identifiers. Remote image loads and uploads are user actions. The destination you choose receives the image, including any embedded metadata. Your OS, WebView, cloud storage and external services have their own policies. Clear history and recent entries in Settings. Back up your work before deleting the local profile.
+Folby stores documents, settings, recent paths, drafts and history locally without extra app-level encryption. There is no Folby account, analytics, advertising or automatic crash upload. GitHub receives ordinary network request metadata for stable release checks and downloads. Automatic checks are enabled by default and can be disabled in **Settings → Storage → Automatic updates**. Checks do not send manuscript text, local paths, credentials or device identifiers.
+
+Public HTTPS images load automatically near the viewport. Hosts receive your IP, request time and the image path including query parameters. Unique URLs can track when a document is viewed. Requests omit browser cookies and upload tokens and do not follow redirects. A failed connection can be retried once. Failed previews can reload when connectivity returns. Disable **Settings → Image → Load remote images automatically** before opening untrusted documents.
+
+Uploads require confirmation. The destination you choose receives the original image, including any embedded metadata. Your OS, WebView, cloud storage and external services have their own policies. Clear history and recent entries in Settings. Back up your work before deleting the local profile.
