@@ -29,6 +29,7 @@ def exercise(work, packages):
     launcher = root / "usr/share/applications/qiye.desktop"
     command = ["dpkg", f"--root={root}", f"--log={root}/dpkg.log", "--force-not-root"]
     query = ["dpkg-query", f"--admindir={admin}", "--show", "--showformat=${Version}", "qiye"]
+    previous = set()
     for package in packages:
         package = package.resolve(strict=True)
         if output("dpkg-deb", "-f", package, "Package") != "qiye":
@@ -49,6 +50,9 @@ def exercise(work, packages):
             paths.add(path)
         if not {app, launcher} <= paths or document.read_bytes() != text:
             raise RuntimeError("Incomplete package or modified document")
+        if any(path.exists() for path in previous - paths):
+            raise RuntimeError("An obsolete file survived the upgrade")
+        previous = paths
         print(f"Verified {version} and {len(paths)} installed files", flush=True)
     subprocess.run([*command, "--remove", "qiye"], check=True)
     if any(path.exists() for path in paths) or document.read_bytes() != text:
@@ -64,4 +68,3 @@ if __name__ == "__main__":
         raise SystemExit("Use an unprivileged account for this test")
     with tempfile.TemporaryDirectory(prefix="folby-dpkg-") as directory:
         exercise(Path(directory), args.packages)
-

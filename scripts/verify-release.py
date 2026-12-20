@@ -97,7 +97,8 @@ def verify_deb(path, brand, version):
     require('Exec=qiye %F' in desktop and 'Name=' + brand in desktop, 'Wrong desktop launcher')
     require(files['usr/share/doc/qiye/THIRD_PARTY_NOTICES.txt'][1]
             == (ROOT / 'THIRD_PARTY_NOTICES.txt').read_bytes(), 'Stale Linux notices')
-    require('usr/share/doc/qiye/LINUX.md' in files, 'Missing Linux notes')
+    require(files['usr/share/doc/qiye/LINUX.md'][1] == (ROOT/'docs/LINUX.md').read_bytes(),
+            'Missing or stale Linux notes')
     require(files['usr/share/doc/qiye/LICENSE'][1] == (ROOT/'LICENSE').read_bytes(),
             'Missing or stale Linux license')
     # Compare all regular files to the list that dpkg --verify uses locally.
