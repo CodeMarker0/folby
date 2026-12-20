@@ -136,6 +136,7 @@ mod tests {
         for value in [
             json!({"success":true,"result":[url]}),
             json!({"url":url}),
+            json!({"data":{"url":url,"url_viewer":"https://example.com/album"}}),
             json!({"data":{"link":url}}),
             json!({"image":{"url":url}}),
             json!({"data":[{"url":url}]}),
@@ -152,6 +153,12 @@ mod tests {
             let body = serde_json::to_vec(&json!({"list":[{"file":url}]})).unwrap();
             assert_eq!(link(&body, &selector(path).unwrap(), "").unwrap(), url);
         }
+        let variants =
+            serde_json::to_vec(&json!({"success":true,"result":{"variants":[url]}})).unwrap();
+        assert_eq!(
+            link(&variants, &selector("result.variants[0]").unwrap(), "").unwrap(),
+            url
+        );
     }
 
     #[test]

@@ -9,6 +9,7 @@ const ACCESS: &str = "__qiyeAccess";
 // JSON escaping can consume 6 bytes for one control byte.
 const DRAFT_LIMIT: usize = 6 * MAX_DOCUMENT + MIB;
 
+// Only paths to readable sidecars that could not be moved into place.
 pub(super) type RecoverySources = std::collections::HashMap<String, PathBuf>;
 
 fn recovered_id(name: &str) -> String {
@@ -53,9 +54,7 @@ fn parse_record(bytes: &[u8], path: &Path, id: &str) -> Result<Draft> {
     Ok(draft)
 }
 
-// A process can stop after sync_all but before replacement, or during the
-// Windows backup/replace sequence. Only a complete record with a matching
-// filename and internal ID can be promoted. Never overwrite a valid primary.
+// Promote only complete records with matching IDs. Never overwrite a valid primary.
 fn recover_sidecars(dir: &Path, sources: &mut RecoverySources) -> Result<()> {
     let mut candidates = vec![];
     for file in fs::read_dir(dir).map_err(disk::error)?.flatten() {
@@ -85,9 +84,7 @@ fn recover_sidecars(dir: &Path, sources: &mut RecoverySources) -> Result<()> {
             if disk::move_new(&path, &target).is_ok() {
                 continue;
             }
-            // A sync client can deny rename but still permit reads. Keep
-            // the newest complete version ahead of any older backup, even
-            // when the volume has no space to create a second copy.
+            // A sync client can block renames. Read the newest sidecar in place.
             if !target.try_exists().unwrap_or(true) {
                 sources.insert(id.to_owned(), path);
                 continue;
@@ -104,9 +101,7 @@ fn recover_sidecars(dir: &Path, sources: &mut RecoverySources) -> Result<()> {
                 continue;
             }
         }
-        // Divergent or corrupt primary: keep both. A deterministic new ID
-        // prevents repeated interruptions from creating an unbounded number
-        // of copies on every launch.
+        // A stable ID keeps repeated recovery attempts from duplicating a divergent copy.
         record.id = recovered_id(name);
         let copy = dir.join(draft_file(&record.id)?);
         if copy.try_exists().unwrap_or(true) {
@@ -261,8 +256,7 @@ impl Storage {
             return Err("草稿超过 32 MiB 上限".into());
         }
         if let Some(origin) = &draft.path {
-            // Preserve a draft even if the original volume disappeared.
-            // This only checks the grant; it never touches the original path.
+            // Check the grant without touching a potentially disconnected drive.
             self.check_grant(Path::new(origin), false)?;
         }
         let mut sources = self.draft_io()?;
@@ -275,8 +269,7 @@ impl Storage {
         let mut sources = self.draft_io()?;
         let file = draft_file(id)?;
         let dir = self.drafts_dir()?;
-        // Explicitly discarded drafts must not reappear after a failed
-        // backup cleanup. Only touch generated names for this exact ID.
+        // Remove matching sidecars before the primary so discarded drafts stay discarded.
         for entry in fs::read_dir(&dir).map_err(disk::error)?.flatten() {
             let path = entry.path();
             let Ok(name) = disk::name(&path) else {
@@ -285,20 +278,15 @@ impl Storage {
             let Some((owner, _)) = sidecar(name) else {
                 continue;
             };
-            // A divergent copy retained the deterministic ID of its source.
-            // Deleting just the copy would resurrect it at the next launch.
             let recovered = recovered_id(name);
-            // A read-only fallback may also be the sole source of a
-            // different tab. Discarding the original must not destroy it.
+            // Preserve the sole backing file of any other recovery tab.
             if id != recovered && (id != owner || sources.get(&recovered) == Some(&path)) {
                 continue;
             }
             if !entry.file_type().map_err(disk::error)?.is_file() {
                 continue;
             }
-            // An unreadable sidecar may become readable on the next launch.
-            // Refuse to confirm discard until we can distinguish it from an
-            // incomplete or mismatched record, which must be left untouched.
+            // Propagate read failures. Leave incomplete or mismatched records untouched.
             let bytes = disk::read_record(&path, DRAFT_LIMIT)?;
             if parse_record(&bytes, &path, owner).is_ok() {
                 disk::remove(&path)?;

@@ -150,7 +150,7 @@ fn custom_multipart_field_and_response_path_share_the_bounded_transport() {
     let body = wait(async {
         let client = network::client(&url, REQUEST_TIMEOUT).await.unwrap();
         let image = Raster::checked(STANDARD.decode(PNG).unwrap()).unwrap();
-        post(client, url, image, "picture[]".into(), "")
+        post(client, url, image, "picture[]".into(), None)
             .await
             .unwrap()
     });
@@ -184,7 +184,25 @@ fn unauthorized_local_documents_and_bad_pastes_fail_before_connecting() {
     );
     req.kind = Provider::Multipart;
     assert!(wait(upload(state, req)).is_err());
-    assert!(wait(fetch_remote_image(url.to_string())).is_err());
+    listener.set_nonblocking(true).unwrap();
+    assert!(listener.accept().is_err());
+}
+
+#[test]
+fn preview_limit_never_occupies_the_upload_slot() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let url = format!("http://{}/upload", listener.local_addr().unwrap());
+    let first = PREVIEWS.try_acquire().unwrap();
+    let _second = PREVIEWS.try_acquire().unwrap();
+    assert_eq!(
+        wait(fetch_remote_image(url.clone())).err().as_deref(),
+        Some(BUSY)
+    );
+    let _upload = UPLOADS.try_acquire().unwrap();
+    assert!(UPLOADS.try_acquire().is_err());
+    drop(first);
+    // An available preview slot still rejects a local PicGo URL before I/O.
+    assert_ne!(wait(fetch_remote_image(url)).err().unwrap(), BUSY);
     listener.set_nonblocking(true).unwrap();
     assert!(listener.accept().is_err());
 }
@@ -255,7 +273,7 @@ fn timeout_is_reported_without_retrying() {
             .await
             .unwrap();
         let image = Raster::checked(STANDARD.decode(PNG).unwrap()).unwrap();
-        post(client, url, image, "file".into(), "")
+        post(client, url, image, "file".into(), None)
             .await
             .unwrap_err()
     });
@@ -283,10 +301,23 @@ fn remote_preview_accepts_only_bounded_matching_raster_responses() {
         result
     };
     let frame = get(reply("200 OK", "image/png", &png)).unwrap();
+    for mime in ["application/octet-stream", "Image/PNG; charset=binary"] {
+        assert_eq!(get(reply("200 OK", mime, &png)).unwrap(), frame);
+    }
     assert_eq!(frame.strip_prefix(b"image/png\n"), Some(png.as_slice()));
     assert!(get(reply("200 OK", "text/html", &png)).is_err());
     assert!(get(reply("200 OK", "image/jpeg", &png)).is_err());
     assert!(get(reply("200 OK", "image/png", b"<svg/>")).is_err());
+    let trap = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    for status in [301, 302, 307, 308] {
+        let response = format!(
+            "HTTP/1.1 {status} Redirect\r\nLocation: http://{}/target\r\nContent-Length: 0\r\n\r\n",
+            trap.local_addr().unwrap()
+        );
+        assert!(get(response.into_bytes()).unwrap_err().contains("重定向"));
+    }
+    trap.set_nonblocking(true).unwrap();
+    assert!(trap.accept().is_err());
     assert!(get(b"HTTP/1.1 200 OK\r\nContent-Length: 16777217\r\n\r\n".to_vec()).is_err());
     assert!(get(
         b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 5\r\n\r\nXXXXX".to_vec()

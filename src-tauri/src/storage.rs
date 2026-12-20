@@ -43,16 +43,12 @@ struct Inner {
     grants: Mutex<access::Grants>,
     search_generation: AtomicU64,
     verified: Mutex<documents::VerifiedFiles>,
-    // A blocked removable or network volume must not delay another tab's
-    // local recovery write, or prevent saving preferences.
-    // A valid sidecar may be readable but temporarily impossible to move.
-    // Keep its path, not its contents, until the next recovery scan.
+    // Keep local recovery and settings independent of stalled document writes.
     draft_io: Mutex<recovery::RecoverySources>,
     settings_io: Mutex<()>,
     recent_io: Mutex<()>,
     paths: Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>,
-    // This lock covers local history only. Never hold it across a write to
-    // a user document, which could be on an unresponsive external volume.
+    // Never hold the history lock across a document write.
     writes: Mutex<history::WriteState>,
 }
 
@@ -136,8 +132,7 @@ impl Storage {
             .map_err(|_| "存储服务繁忙，请重新启动栖页".into())
     }
 
-    // Lock both names for a rename, always in the same order. Waiting for
-    // one document never holds the registry lock or blocks unrelated paths.
+    // Lock rename pairs in a fixed order after releasing the registry lock.
     fn coordinate<T>(&self, paths: &[&Path], task: impl FnOnce() -> Result<T>) -> Result<T> {
         let mut keys: Vec<PathBuf> = paths
             .iter()
@@ -176,8 +171,7 @@ impl Storage {
     }
 }
 
-// Use the runtime's blocking pool, not the WebView/main thread or the
-// asynchronous I/O workers. This also isolates slow removable volumes.
+// Keep filesystem waits off the WebView thread and async workers.
 async fn run<T, F>(state: State<'_, Storage>, task: F) -> Result<T>
 where
     T: Send + 'static,
@@ -254,8 +248,7 @@ pub async fn search_folder(
     query: String,
     case_sensitive: Option<bool>,
 ) -> Result<search::SearchResults> {
-    // Issue the generation before entering the blocking pool. Its workers
-    // need not start in submission order.
+    // Assign generations before dispatch because workers can start out of order.
     let generation = state.start_search();
     run(state, move |s| {
         s.search(

@@ -44,7 +44,7 @@ impl ImageSource {
     }
 
     pub(crate) fn data_url(self) -> Result<String> {
-        let bytes = disk::read_open(self.file, self.size, MAX_IMAGE)?;
+        let bytes = self.contents()?;
         let (_, mime) = raster(&bytes)?;
         let mut url = String::with_capacity(32 + bytes.len().div_ceil(3) * 4);
         url.push_str("data:image/");
@@ -55,7 +55,7 @@ impl ImageSource {
     }
 
     pub(super) fn into_bytes(self) -> Result<Vec<u8>> {
-        raster_frame(self.contents()?)
+        raster_frame(self.contents()?, None)
     }
 
     pub(crate) fn contents(self) -> Result<Vec<u8>> {
@@ -63,9 +63,18 @@ impl ImageSource {
     }
 }
 
-pub(crate) fn raster_frame(bytes: Vec<u8>) -> Result<Vec<u8>> {
+pub(crate) fn raster_frame(bytes: Vec<u8>, declared: Option<&str>) -> Result<Vec<u8>> {
     let (_, mime) = raster(&bytes)?;
-    Ok(disk::frame(bytes, format!("image/{mime}").as_bytes()))
+    let content_type = format!("image/{mime}");
+    if let Some(declared) = declared {
+        if declared != "application/octet-stream"
+            && declared != content_type
+            && !(declared == "image/jpg" && mime == "jpeg")
+        {
+            return Err("图片响应类型与文件内容不一致".into());
+        }
+    }
+    Ok(disk::frame(bytes, content_type.as_bytes()))
 }
 
 fn image_extension(path: &Path) -> Result<()> {

@@ -157,10 +157,6 @@ pub(super) fn read_local(
 
 fn read_impl(path: &Path, limit: usize, folder: Option<&super::local::Folder>) -> Result<Vec<u8>> {
     let (f, size) = open(path, limit, folder)?;
-    read_open(f, size, limit)
-}
-
-pub(super) fn read_open(f: File, size: usize, limit: usize) -> Result<Vec<u8>> {
     read_buffer(&f, size, limit, 0)
 }
 
@@ -335,12 +331,16 @@ impl Drop for Temporary {
     }
 }
 
-pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<()> {
+fn existing_record(path: &Path) -> Result<bool> {
     let exists = path.try_exists().map_err(error)?;
     if exists && canonical(path)? != path {
         return Err(super::DENIED.into());
     }
-    replace(path, bytes, exists, || Ok(()))
+    Ok(exists)
+}
+
+pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<()> {
+    replace(path, bytes, existing_record(path)?, || Ok(()))
 }
 
 // The caller must supply a path returned by a native save dialog. This
@@ -377,11 +377,7 @@ pub(crate) fn write_export(
 /// Serialize a large recovery record straight to a staging file. The extra
 /// allocation stays bounded even for text with many JSON escape sequences.
 pub(super) fn write_json(path: &Path, value: &impl serde::Serialize, limit: usize) -> Result<()> {
-    let exists = path.try_exists().map_err(error)?;
-    if exists && canonical(path)? != path {
-        return Err(super::DENIED.into());
-    }
-    stage_json(path, value, limit, exists)
+    stage_json(path, value, limit, existing_record(path)?)
 }
 
 pub(super) fn write_new_json(

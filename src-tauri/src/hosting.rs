@@ -1,5 +1,5 @@
-//! Explicit image transfers only. Rendering Markdown never invokes either
-//! command. No client, credentials, cookies or remote response is persisted.
+//! Rendering may fetch public HTTPS images. Uploads require an explicit action
+//! and have their own capacity. Neither operation persists credentials or replies.
 mod network;
 mod response;
 #[cfg(test)]
@@ -26,7 +26,8 @@ const BAD_IMAGE: &str = "图片格式不受支持或文件不完整";
 const MAX_REPLY: usize = 256 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(25);
 const OVERALL_TIMEOUT: Duration = Duration::from_secs(35);
-static TRANSFERS: Semaphore = Semaphore::const_new(2);
+static UPLOADS: Semaphore = Semaphore::const_new(1);
+static PREVIEWS: Semaphore = Semaphore::const_new(2);
 
 #[derive(Deserialize, PartialEq, Eq, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
@@ -84,10 +85,8 @@ impl Raster {
 
     fn prepare(state: Storage, source: Source) -> Result<Self> {
         let bytes = match source {
+            // Local uploads use the same document-relative grants as image previews.
             Source::Local { path, src } => {
-                // This is the only route from a path to an upload. Reuse the
-                // authorized, local-only Markdown preview scope, never a
-                // renderer-selected absolute filesystem path.
                 state.image_source(Path::new(&path), &src)?.contents()?
             }
             Source::Data { data_url } => storage::decode_image(&data_url)?,
@@ -178,7 +177,7 @@ async fn post(
     target: Url,
     image: Raster,
     field: String,
-    token: &str,
+    authorization: Option<HeaderValue>,
 ) -> Result<Vec<u8>> {
     // PicGo Desktop 2.4+ accepts the same multipart byte payload in field
     // "files". Neither the local filename nor any path is sent to a server.
@@ -192,7 +191,7 @@ async fn post(
         .header(header::ACCEPT, "application/json")
         .header(header::ACCEPT_ENCODING, "identity")
         .multipart(Form::new().part(field, part));
-    if let Some(value) = auth(token)? {
+    if let Some(value) = authorization {
         request = request.header(header::AUTHORIZATION, value);
     }
     let response = request.send().await.map_err(network_error)?;
@@ -207,7 +206,7 @@ async fn upload(state: Storage, request: UploadRequest) -> Result<Uploaded> {
     };
     let field = form_field(request.kind, request.field)?;
     let token = request.token.as_deref().unwrap_or_default();
-    auth(token)?;
+    let authorization = auth(token)?;
     let selector = if request.kind == Provider::Picgo {
         ""
     } else {
@@ -219,7 +218,7 @@ async fn upload(state: Storage, request: UploadRequest) -> Result<Uploaded> {
             .await
             .map_err(|_| "无法准备要上传的图片")??;
     let client = network::client(&target, REQUEST_TIMEOUT).await?;
-    let body = post(client, target, image, field, token).await?;
+    let body = post(client, target, image, field, authorization).await?;
     Ok(Uploaded {
         url: response::link(&body, &selector, token)?,
     })
@@ -227,7 +226,7 @@ async fn upload(state: Storage, request: UploadRequest) -> Result<Uploaded> {
 
 #[tauri::command]
 pub async fn upload_image(state: State<'_, Storage>, request: UploadRequest) -> Result<Uploaded> {
-    let _permit = TRANSFERS.try_acquire().map_err(|_| BUSY)?;
+    let _permit = UPLOADS.try_acquire().map_err(|_| BUSY)?;
     tokio::time::timeout(OVERALL_TIMEOUT, upload(state.inner().clone(), request))
         .await
         .map_err(|_| TIMEOUT)?
@@ -251,21 +250,12 @@ async fn fetch(client: Client, target: Url) -> Result<Vec<u8>> {
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.split(';').next())
         .map(|mime| mime.trim().to_ascii_lowercase());
-    let image = Raster::checked(limited(response, MAX_IMAGE).await?)?;
-    if let Some(mime) = declared {
-        if mime != "application/octet-stream"
-            && mime != format!("image/{}", image.mime)
-            && !(mime == "image/jpg" && image.mime == "jpeg")
-        {
-            return Err("图片响应类型与文件内容不一致".into());
-        }
-    }
-    storage::raster_frame(image.bytes)
+    storage::raster_frame(limited(response, MAX_IMAGE).await?, declared.as_deref())
 }
 
 #[tauri::command]
 pub async fn fetch_remote_image(url: String) -> Result<tauri::ipc::Response> {
-    let _permit = TRANSFERS.try_acquire().map_err(|_| BUSY)?;
+    let _permit = PREVIEWS.try_acquire().map_err(|_| BUSY)?;
     let target = network::public_url(&url)?;
     tokio::time::timeout(OVERALL_TIMEOUT, async {
         let client = network::client(&target, REQUEST_TIMEOUT).await?;

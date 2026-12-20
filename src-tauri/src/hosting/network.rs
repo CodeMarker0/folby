@@ -1,4 +1,4 @@
-//! One connection policy per user-initiated transfer. Resolve once, inspect
+//! One connection policy per transfer. Resolve once, inspect
 //! every answer and install a resolver with no network fallback. The URL's
 //! original hostname remains in place for TLS certificate checks and SNI.
 
