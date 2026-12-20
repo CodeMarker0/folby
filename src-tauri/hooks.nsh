@@ -37,7 +37,7 @@
     ${Else}
       StrCpy $9 "Permanently delete app data? This includes all files in the starter notebook (even your own writing), unsaved drafts, version history and settings.$\r$\n$\r$\nChoose No to keep this data and continue uninstalling."
     ${EndIf}
-    MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONWARNING "$9" /SD IDNO IDYES confirm_delete
+    MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONEXCLAMATION "$9" /SD IDNO IDYES confirm_delete
     StrCpy $DeleteAppDataCheckboxState 0
     confirm_delete:
     Pop $9
