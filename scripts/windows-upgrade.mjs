@@ -59,12 +59,17 @@ try {
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true')
   await expect(page.locator('.tab')).toHaveCount(2)
   const locale = await page.locator('html').getAttribute('lang')
-  const labels = {
+  let labels = {
     'zh-CN': ['恢复', '关闭窗口', '不保存'],
     en: ['Recovered', 'Close window', 'Don’t save'],
     ja: ['復元しました', 'ウィンドウを閉じる', '保存しない'],
   }[locale]
-  assert(labels, 'Expected a supported system language')
+  if (!labels) {
+    const languages = JSON.parse(await readFile('src-tauri/languages.json', 'utf8'))
+    assert(Object.hasOwn(languages, locale), 'Expected a supported system language')
+    const dict = JSON.parse(await readFile('src-tauri/locales/' + locale + '.json', 'utf8'))
+    labels = [dict['已从本机恢复未保存的草稿。'], dict['关闭窗口'], dict['不保存']]
+  }
   assert.equal((await invoke(page, 'load_settings')).language ?? 'system', 'system')
   const restored = await invoke(page, 'list_drafts')
   assert(restored.some((d) => !d.path && d.text === '无路径的草稿。'))

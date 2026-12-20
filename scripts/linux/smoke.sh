@@ -32,11 +32,11 @@ export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
 language=${FOLBY_SMOKE_LANGUAGE:-zh-CN}
 case "$language" in
-  zh-CN|en|ja)
+  zh-CN|en|ja|zh-TW|ko|de|es|fr|pt-BR|ru)
     mkdir -p "$XDG_DATA_HOME/studio.qiye.writer"
     printf '{"language":"%s"}\n' "$language" >"$XDG_DATA_HOME/studio.qiye.writer/settings.json" ;;
   system) ;;
-  *) echo 'FOLBY_SMOKE_LANGUAGE must be zh-CN, en, ja or system' >&2; exit 2 ;;
+  *) echo 'Unsupported FOLBY_SMOKE_LANGUAGE' >&2; exit 2 ;;
 esac
 unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY IBUS_ADDRESS IBUS_ADDRESS_FILE
 if [[ ${FOLBY_SMOKE_RECOVERY:-0} != 0 ]]; then
@@ -213,6 +213,25 @@ sleep .4
 if [[ -n ${FOLBY_SMOKE_SCREENSHOT:-} ]]; then
   python3 -c 'import os; from PIL import ImageGrab; ImageGrab.grab().save(os.environ["FOLBY_SMOKE_SCREENSHOT"])'
 fi
+case "${FOLBY_SMOKE_LANGUAGE:-zh-CN}" in
+  zh-CN|en|ja|system) ;;
+  *)
+    guide=$(python3 - "$FOLBY_TEST_DIR" "$FOLBY_SMOKE_LANGUAGE" <<'PY'
+import json, sys
+from pathlib import Path
+pack = Path(sys.argv[1]).parents[1] / 'src-tauri/locales' / (sys.argv[2] + '.json')
+print(json.loads(pack.read_text('utf-8'))['写作指南.md'])
+PY
+)
+    xdotool key --clearmodifiers F1
+    for _ in {1..100}; do
+      if xdotool getwindowname "$window" | grep -Fq "$guide"; then break; fi
+      sleep .1
+    done
+    xdotool getwindowname "$window" | grep -Fq "$guide"
+    echo "PASS: $FOLBY_SMOKE_LANGUAGE · $guide"
+    ;;
+esac
 second="$HOME/第二篇 Linux.md"
 printf '# 第二篇\n' > "$second"
 timeout 15s "$QIYE_BIN" "$second"

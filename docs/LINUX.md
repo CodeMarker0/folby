@@ -61,7 +61,7 @@ sudo apt install xvfb xauth xdotool xclip dbus
 bash scripts/linux/smoke.sh release/Folby_1.1.4-rc.2_amd64.deb
 ```
 
-短文测试还会粘贴包内 PNG，核对文稿中仅生成一个相对引用、图片内容与原图一致，并检查撤销后文稿的每一个字节。Folby 包还会检查新文件名的 `folby-` 前缀和内容摘要。界面语言默认设为简体中文。设置 `FOLBY_SMOKE_LANGUAGE=en` 或 `FOLBY_SMOKE_LANGUAGE=ja` 即可在英文或日文界面重复测试。如需保存截图，安装 `python3-pil`，运行时指定 `FOLBY_SMOKE_SCREENSHOT=/tmp/folby-linux.png`。脚本只捕获测试专用虚拟显示器。
+短文测试还会粘贴包内 PNG，核对文稿中仅生成一个相对引用、图片内容与原图一致，并检查撤销后文稿的每一个字节。Folby 包还会检查新文件名的 `folby-` 前缀和内容摘要。界面语言默认设为简体中文。设置 `FOLBY_SMOKE_LANGUAGE` 为 `zh-CN`、`zh-TW`、`en`、`ja`、`ko`、`de`、`es`、`fr`、`pt-BR` 或 `ru`，可在对应语言界面重复测试。新增的七种语言会额外核对 F1 指南的窗口标题。如需保存截图，安装 `python3-pil`，运行时指定 `FOLBY_SMOKE_SCREENSHOT=/tmp/folby-linux.png`。脚本只捕获测试专用虚拟显示器。
 
 脚本可用环境变量切换长文样本。旧的 `QIYE_SMOKE_*` 参数仍然可用，同时设置时优先采用 `FOLBY_SMOKE_*`。长文测试会跳到文末连续输入，并在粘贴完成 150 毫秒后触发保存。计时包含按键派发、主线程排队及约 20 毫秒粒度的磁盘轮询，因此只适合在相同环境下比较交互延迟。
 

@@ -1,12 +1,19 @@
 // Capture every translated shell at a normal and minimum viewport.
 // Layout errors include unintended clipping of controls inside dialogs.
 import { chromium } from '@playwright/test'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 const out = resolve(process.argv[2] || '.dev/locales')
 const host = process.env.FOLBY_URL || 'http://127.0.0.1:15298/'
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({ channel: process.env.CI ? undefined : 'chrome' })
+const tags = Object.keys(JSON.parse(await readFile('src-tauri/languages.json', 'utf8')))
+const extra = await Promise.all(
+  tags.map(async (tag) => {
+    const dict = JSON.parse(await readFile('src-tauri/locales/' + tag + '.json', 'utf8'))
+    return [tag, dict['版本历史']]
+  }),
+)
 const warnings = []
 const errors = []
 try {
@@ -14,6 +21,7 @@ try {
     ['en-GB', 'Version history'],
     ['ja-JP', 'バージョン履歴'],
     ['zh-CN', '版本历史'],
+    ...extra,
   ]) {
     const page = await browser.newPage({ locale, viewport: { width: 1220, height: 812 } })
     page.on('pageerror', (e) => errors.push(String(e)))
@@ -24,7 +32,7 @@ try {
       const problems = await page.evaluate(() => {
         const warnings = []
         for (const n of document.querySelectorAll(
-          '#navigation,#status,#titlebar,#toolbar,#sidebar .section-title,.prefs-nav,.prefs-page,dialog,dialog .buttons,dialog .dialog-head,dialog .setting-row,.audit-footer,.revision-toolbar,button,.menu .option',
+          '#navigation,#status,#titlebar,#toolbar,#sidebar .section-title,.prefs-nav,.prefs-page,dialog,dialog .buttons,dialog .dialog-head,dialog .setting-row,.audit-footer,.revision-toolbar,.revision-line small,button,.menu .option',
         )) {
           if (
             !n.offsetWidth ||
@@ -33,6 +41,8 @@ try {
             continue
           if (
             n.scrollWidth > n.clientWidth + 3 ||
+            (n.matches('.revision-line small') &&
+              n.clientHeight > parseFloat(getComputedStyle(n).lineHeight) + 1) ||
             (n.scrollHeight > n.clientHeight + 3 && n.matches('button,.option'))
           ) {
             warnings.push([
