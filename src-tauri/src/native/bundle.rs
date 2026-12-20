@@ -260,15 +260,8 @@ pub async fn export_bundle(
     let task = jobs.start(request.job_id.clone())?;
     let lang = Locale::parse(request.locale.as_deref());
     let Some(file) = file_dialog(&window, &state, request.name.clone(), request.path.clone())
-        .set_title(lang.text(
-            "打包 Markdown 与图片",
-            "Export Markdown with Images",
-            "Markdown と画像を書き出す",
-        ))
-        .add_filter(
-            lang.text("ZIP 压缩包", "ZIP archive", "ZIP アーカイブ"),
-            &["zip"],
-        )
+        .set_title(lang.text("打包 Markdown 与图片"))
+        .add_filter(lang.text("ZIP 压缩包"), &["zip"])
         .save_file()
         .await
     else {

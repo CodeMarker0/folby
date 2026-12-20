@@ -245,10 +245,18 @@ document.addEventListener(
   { capture: true, passive: true },
 )
 
-export function dialog(title: string, cls = '') {
+export function dialog(title: string, cls = '', onDismiss?: () => void) {
   dismiss()
   const root = el('dialog', cls)
-  const close = () => root.close()
+  const close = () => {
+    root.close()
+    onDismiss?.()
+  }
+  if (onDismiss)
+    root.oncancel = (event) => {
+      event.preventDefault()
+      close()
+    }
   root.setAttribute('aria-label', title)
   if (title) {
     const head = el('header', 'dialog-head')

@@ -367,18 +367,7 @@ const nativePrefixes = [
   '草稿内容异常，已保留原件 ',
 ] as const
 
-// This module is eagerly loaded by i18n. Accept its translator at the call
-// site instead of importing the catalogue back during module initialization.
-function nativeText(key: string) {
-  const locale = typeof document === 'undefined' ? 'zh-CN' : document.documentElement.lang
-  if (locale !== 'en' && locale !== 'ja') return key
-  return nativeMessages[key as keyof typeof nativeMessages]?.[locale === 'en' ? 0 : 1] ?? key
-}
-
-export function translateNativeError(
-  err: string,
-  translate: (key: string) => string = nativeText,
-): string {
+export function translateNativeError(err: string, translate: (key: string) => string): string {
   // CONFLICT is a control-flow marker. It must reach the save dialog intact.
   if (!err || err === 'CONFLICT') return err
   let message = err

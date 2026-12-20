@@ -37,18 +37,9 @@
   ${AndIf} $UpdateMode != 1
   ${AndIf} $PassiveMode != 1
   ${AndIfNot} ${Silent}
-    Push $9
-    ${If} $LANGUAGE = 2052
-      StrCpy $9 "永久删除应用数据？这会删除示例笔记本里的所有文稿（包括你写的内容）、未保存的草稿、历史版本和设置。$\r$\n$\r$\n选择“否”可保留这些数据并继续卸载。"
-    ${ElseIf} $LANGUAGE = 1041
-      StrCpy $9 "アプリデータを完全に削除しますか？サンプルノート内の自分で書いた文書を含むすべてのファイル、未保存の下書き、履歴、設定が削除されます。$\r$\n$\r$\n「いいえ」を選ぶとデータを残してアンインストールします。"
-    ${Else}
-      StrCpy $9 "Permanently delete app data? This includes all files in the starter notebook (even your own writing), unsaved drafts, version history and settings.$\r$\n$\r$\nChoose No to keep this data and continue uninstalling."
-    ${EndIf}
-    MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONEXCLAMATION "$9" /SD IDNO IDYES confirm_delete
+    MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONEXCLAMATION "$(un.confirmDeleteData)" /SD IDNO IDYES confirm_delete
     StrCpy $DeleteAppDataCheckboxState 0
     confirm_delete:
-    Pop $9
   ${EndIf}
 !macroend
 

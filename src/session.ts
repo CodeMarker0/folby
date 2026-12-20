@@ -20,6 +20,7 @@ import { confirmChoice, notify, report, run } from './ui'
 export interface Tab {
   id: string
   name: string
+  untitled?: number
   path: string | null
   version: string | null
   text: string
@@ -244,7 +245,7 @@ export class Session {
     try {
       const raw = await this.startupRead(call<Record<string, unknown>>('load_settings'))
       this.settings = asSettings(raw)
-      setLocale(this.settings.language)
+      if (!(await setLocale(this.settings.language))) await setLocale('en')
       if (
         raw &&
         !Object.hasOwn(raw, 'rememberPosition') &&
@@ -270,6 +271,7 @@ export class Session {
         eol: d.eol || 'LF',
       })
       if (d.path) {
+        t.untitled = undefined
         t.name = fileName(d.path)
         try {
           if (this.skipped) throw Error(tr('已跳过恢复'))
@@ -352,12 +354,21 @@ export class Session {
     return this.write
   }
 
+  translateUntitled() {
+    for (const tab of this.tabs) {
+      if (!tab.path && tab.untitled) tab.name = this.untitledName(tab.untitled)
+    }
+  }
+  private untitledName(n: number) {
+    return tr('未命名') + (n === 1 ? '' : ' ' + n)
+  }
   private blank(): Tab {
     const n = this.serial + 1
     return {
       id: draftId(),
       path: null,
-      name: tr('未命名') + (n === 1 ? '' : ' ' + n),
+      untitled: n,
+      name: this.untitledName(n),
       text: '',
       saved: '',
       eol: 'LF',

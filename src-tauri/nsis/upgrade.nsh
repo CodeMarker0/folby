@@ -6,27 +6,7 @@ Var FolbyFailedRestore
 Var FolbyUninstallCode
 Var FolbySetupLock
 
-LangString FolbyUpgradeTitle ${LANG_SIMPCHINESE} "更新 ${PRODUCTNAME}"
-LangString FolbyUpgradeTitle ${LANG_ENGLISH} "Update ${PRODUCTNAME}"
-LangString FolbyUpgradeTitle ${LANG_JAPANESE} "${PRODUCTNAME} を更新"
-LangString FolbyUpgradeText ${LANG_SIMPCHINESE} "安装程序会先卸载当前版本，再将 ${VERSION} 安装到下方位置。$\r$\n$\r$\n文稿、草稿、历史版本、偏好设置和快捷方式都会保留。"
-LangString FolbyUpgradeText ${LANG_ENGLISH} "Setup will remove the current version, then install ${VERSION} in the same folder.$\r$\n$\r$\nYour documents, drafts, version history, preferences and shortcuts will be kept."
-LangString FolbyUpgradeText ${LANG_JAPANESE} "現在のバージョンをアンインストールしてから、同じフォルダーに ${VERSION} をインストールします。$\r$\n$\r$\n文書、下書き、履歴、設定、ショートカットは保持されます。"
-LangString FolbyRegistrationError ${LANG_SIMPCHINESE} "无法确认原安装位置或卸载程序。请在 Windows 的“已安装的应用”中检查 ${PRODUCTNAME}，然后重试。"
-LangString FolbyRegistrationError ${LANG_ENGLISH} "Could not verify the previous installation or its uninstaller. Check ${PRODUCTNAME} in Windows Installed apps and try again."
-LangString FolbyRegistrationError ${LANG_JAPANESE} "以前のインストール先かアンインストーラーを確認できません。Windows の「インストールされているアプリ」で ${PRODUCTNAME} を確認してください。"
-LangString FolbyDowngradeError ${LANG_SIMPCHINESE} "已安装较新版本。为保护文稿和设置，安装程序不会降级。"
-LangString FolbyDowngradeError ${LANG_ENGLISH} "A newer version is installed. Setup will not downgrade it to protect your documents and settings."
-LangString FolbyDowngradeError ${LANG_JAPANESE} "新しいバージョンがインストールされています。文書と設定を保護するため、ダウングレードは行いません。"
-LangString FolbyPreflightError ${LANG_SIMPCHINESE} "无法准备安装文件。请关闭其他安装程序，检查目标文件夹的写入权限、同名文件及剩余空间，然后重试。"
-LangString FolbyPreflightError ${LANG_ENGLISH} "Could not prepare the installation. Close other installers and check permissions, conflicting files and free space in the destination folder."
-LangString FolbyPreflightError ${LANG_JAPANESE} "インストールを準備できません。他のセットアップを終了し、保存先の書き込み権限、同名のファイル、空き容量をご確認ください。"
-LangString FolbyInstallError ${LANG_SIMPCHINESE} "安装未完成。请检查目标文件夹后重试。"
-LangString FolbyInstallError ${LANG_ENGLISH} "Setup did not finish. Check the destination folder and try again."
-LangString FolbyInstallError ${LANG_JAPANESE} "インストールが完了しませんでした。保存先を確認し、やり直してください。"
-LangString FolbyRestoreError ${LANG_SIMPCHINESE} "安装中断，未能完全还原。保留的安装文件位于"
-LangString FolbyRestoreError ${LANG_ENGLISH} "Setup could not complete the rollback. Remaining installation files are in"
-LangString FolbyRestoreError ${LANG_JAPANESE} "復元が完了しませんでした。インストールファイルの保存先"
+!include /CHARSET=UTF8 "${TAURIDIR}\nsis\translations.nsh"
 
 !macro FolbyFail code text
   DetailPrint "${text}"

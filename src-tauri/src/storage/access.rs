@@ -266,7 +266,7 @@ impl Storage {
     // examples directory can be opened automatically at application startup.
     pub(crate) fn grant_examples(&self, path: &Path) -> Result<String> {
         let name = disk::name(path)?;
-        if !matches!(name, "栖页手记" | "Folby Notebook" | "Folby ノート") {
+        if !crate::native::is_notebook_folder(name) {
             return Err(DENIED.into());
         }
         let expected = self.0.data.join(name);

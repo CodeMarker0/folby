@@ -527,19 +527,43 @@
     text-overflow: ellipsis;
   }
 }
-:root:lang(en) .prefs-nav {
-  width: 154px;
+:root:not(:lang(zh), :lang(ja), :lang(ko)) .prefs-nav {
+  width: clamp(151px, 25vw, 179px);
 }
-:root:lang(en) .prefs-nav button {
-  padding-inline: 10px;
-  gap: 9px;
+.prefs-nav button {
+  min-width: 0;
+  height: auto;
+  min-height: 37px;
+  padding-block: 6px;
+  white-space: normal;
+  text-align: start;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.prefs-nav button svg {
+  flex: none;
+}
+.prefs-page .theme-choice {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+}
+.prefs-page .theme-choice .mini {
+  flex-shrink: 0;
+}
+.prefs-page .setting-row > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root:not(:lang(zh), :lang(ja), :lang(ko)) .prefs-nav button {
+  gap: 8px;
+  padding-inline: 9px;
 }
 @media (max-width: 740px) {
-  :root:lang(en) .prefs-nav {
-    width: 143px;
+  .prefs-nav {
     padding-inline: 8px;
   }
-  :root:lang(en) .prefs-nav button {
+  .prefs-nav button {
     font-size: 13px;
     gap: 8px;
     padding-inline: 8px;

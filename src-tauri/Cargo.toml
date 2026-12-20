@@ -1,6 +1,6 @@
 [package]
 name = "qiye"
-version = "1.1.4-rc.1"
+version = "1.1.4-rc.2"
 description = "Folby · Markdown editor"
 edition = "2021"
 authors = ["Folby"]
@@ -8,6 +8,7 @@ license = "MIT"
 default-run = "qiye"
 
 [build-dependencies]
+serde_json = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]

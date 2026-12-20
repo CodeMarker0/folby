@@ -1,13 +1,21 @@
 // Dev-server-only adapter. Release builds invoke Rust directly.
 import { fileName, joinPath } from '../src/document'
+import extensions from '../src-tauri/languages.json'
+
 const roots: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(extensions).map(([tag, { folder }]) => [tag, 'D:/' + folder])),
   'zh-CN': 'D:/栖页手记',
   en: 'D:/Folby Notebook',
   ja: 'D:/Folby ノート',
 }
 let root = roots['zh-CN']
 const samples = import.meta.glob(
-  ['../examples/**/*.md', '../examples-en/**/*.md', '../examples-ja/**/*.md'],
+  [
+    '../examples/**/*.md',
+    '../examples-en/**/*.md',
+    '../examples-ja/**/*.md',
+    '../src-tauri/notebooks/**/*.md',
+  ],
   {
     query: '?raw',
     import: 'default',
@@ -16,7 +24,10 @@ const samples = import.meta.glob(
 )
 const files = new Map(
   Object.entries(samples).map(([key, value]) => [
-    key.replace(/^\.\.\/examples(?:-(en|ja))?/, (_, language) => roots[language || 'zh-CN']),
+    key.replace(
+      /^\.\.\/(?:examples(?:-(en|ja))?|src-tauri\/notebooks\/([^/]+))/,
+      (_, language, pack) => roots[pack || language || 'zh-CN'],
+    ),
     String(value).replace(/\r\n/g, '\n'),
   ]),
 )

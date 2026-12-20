@@ -1,4 +1,4 @@
-import { t as tr } from './i18n'
+import { getLocale, t as tr } from './i18n'
 import {
   ChevronDown,
   FileText,
@@ -39,6 +39,7 @@ export class TabStrip {
     'overview',
     15,
   )
+  private locale = getLocale()
   private frame = 0
   private drag?: { id: number; tab: Tab; start: number; over: number; active: boolean }
   private suppress = false
@@ -254,6 +255,8 @@ export class TabStrip {
   }
   update() {
     const { tabs, active } = this.session
+    const translated = this.locale !== getLocale()
+    this.locale = getLocale()
     const attached = new Set(tabs)
     for (const [tab, item] of this.elements) {
       if (!attached.has(tab)) {
@@ -273,7 +276,7 @@ export class TabStrip {
       }
       const { row, name, close } = item
       if (row !== this.root.children[i]) this.root.insertBefore(row, this.root.children[i] ?? null)
-      if (name.textContent !== tab.name) {
+      if (translated || name.textContent !== tab.name) {
         name.textContent = tab.name
         label(close, tr('关闭 {name}', { name: tab.name }), 'Ctrl + W')
       }

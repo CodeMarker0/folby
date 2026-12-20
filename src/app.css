@@ -37,6 +37,36 @@
   -webkit-font-smoothing: antialiased;
   font-synthesis: style weight;
 }
+:root:lang(zh-TW) {
+  --font-ui:
+    'Segoe UI Variable Text', 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans CJK TC',
+    sans-serif;
+  --font-heading: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans CJK TC', sans-serif;
+  --font-body: var(--font-heading);
+  --font-mono:
+    'Cascadia Code', 'SFMono-Regular', Consolas, 'Noto Sans Mono CJK TC', 'MingLiU', monospace;
+}
+:root:lang(zh-TW)[data-font='serif'] {
+  --font-body: Georgia, 'Songti TC', 'PMingLiU', 'Noto Serif CJK TC', serif;
+}
+:root:lang(zh-TW)[data-font='kai'] {
+  --font-body: 'Kaiti TC', 'DFKai-SB', 'BiauKai', Georgia, serif;
+}
+:root:lang(ko) {
+  --font-ui:
+    'Segoe UI Variable Text', 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR',
+    sans-serif;
+  --font-heading: 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
+  --font-body: var(--font-heading);
+  --font-mono:
+    'Cascadia Code', 'SFMono-Regular', Consolas, 'Noto Sans Mono CJK KR', 'GulimChe', monospace;
+}
+:root:lang(ko)[data-font='serif'] {
+  --font-body: Georgia, 'AppleMyungjo', 'Batang', 'Noto Serif CJK KR', serif;
+}
+:root:lang(ko)[data-font='kai'] {
+  --font-body: 'Nanum Myeongjo', 'Batang', Georgia, serif;
+}
 :root:lang(ja) {
   --font-ui:
     'Segoe UI Variable Text', 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP',

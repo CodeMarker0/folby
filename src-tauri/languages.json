@@ -1,0 +1,9 @@
+{
+  "zh-TW": { "name": "繁體中文", "folder": "棲頁手記" },
+  "ko": { "name": "한국어", "folder": "Folby 노트" },
+  "de": { "name": "Deutsch", "folder": "Folby Notizbuch" },
+  "es": { "name": "Español", "folder": "Cuaderno de Folby" },
+  "fr": { "name": "Français", "folder": "Carnet Folby" },
+  "pt-BR": { "name": "Português (Brasil)", "folder": "Caderno do Folby" },
+  "ru": { "name": "Русский", "folder": "Блокнот Folby" }
+}

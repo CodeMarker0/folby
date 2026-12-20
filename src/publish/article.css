@@ -26,6 +26,18 @@
 }
 /* Regional CJK glyphs should follow the document language even when the
    computer has Chinese and Japanese font families installed together. */
+:root:lang(zh-TW) {
+  --sans: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans CJK TC', sans-serif;
+  --serif: Georgia, 'Songti TC', 'PMingLiU', 'Noto Serif CJK TC', serif;
+  --kai: 'Kaiti TC', 'DFKai-SB', 'BiauKai', var(--serif);
+  --mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Noto Sans Mono CJK TC', 'MingLiU', monospace;
+}
+:root:lang(ko) {
+  --sans: 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
+  --serif: Georgia, 'AppleMyungjo', 'Batang', 'Noto Serif CJK KR', serif;
+  --kai: 'Nanum Myeongjo', 'Batang', var(--serif);
+  --mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Noto Sans Mono CJK KR', 'GulimChe', monospace;
+}
 :root:lang(ja) {
   --sans: 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, 'Noto Sans CJK JP', sans-serif;
   --serif: Georgia, 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif;

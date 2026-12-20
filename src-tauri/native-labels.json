@@ -1,0 +1,178 @@
+{
+  "打开文件夹": [
+    "Open Folder",
+    "フォルダを開く"
+  ],
+  "打开文稿": [
+    "Open Document",
+    "文書を開く"
+  ],
+  "Markdown 和纯文本": [
+    "Markdown and Plain Text",
+    "Markdown とプレーンテキスト"
+  ],
+  "插入图片": [
+    "Insert Image",
+    "画像を挿入"
+  ],
+  "图片": [
+    "Images",
+    "画像"
+  ],
+  "保存文稿": [
+    "Save Document",
+    "文書を保存"
+  ],
+  "纯文本": [
+    "Plain Text",
+    "プレーンテキスト"
+  ],
+  "导出 HTML": [
+    "Export HTML",
+    "HTML を書き出す"
+  ],
+  "网页": [
+    "Web Page",
+    "ウェブページ"
+  ],
+  "打包 Markdown 与图片": [
+    "Export Markdown with Images",
+    "Markdown と画像を書き出す"
+  ],
+  "ZIP 压缩包": [
+    "ZIP archive",
+    "ZIP アーカイブ"
+  ],
+  "未命名文档": [
+    "Untitled document",
+    "名称未設定の文書"
+  ],
+  "无法生成 PDF，请检查 WebView2 版本或改用系统打印": [
+    "Unable to generate PDF. Update WebView2 or use system printing.",
+    "PDF を作成できません。WebView2 を更新するか、システム印刷をお試しください。"
+  ],
+  "生成 PDF 超时": [
+    "PDF export timed out.",
+    "PDF 書き出しがタイムアウトしました。"
+  ],
+  "已有导出任务进行中": [
+    "An export is already running.",
+    "書き出し中です。"
+  ],
+  "导出 PDF": [
+    "Export PDF",
+    "PDF を書き出す"
+  ],
+  "请选择 .pdf 文件": [
+    "Choose a .pdf file.",
+    "拡張子が .pdf のファイルを選択してください。"
+  ],
+  "关于栖页": [
+    "About Folby",
+    "Folby について"
+  ],
+  "偏好设置…": [
+    "Preferences…",
+    "環境設定…"
+  ],
+  "服务": [
+    "Services",
+    "サービス"
+  ],
+  "隐藏栖页": [
+    "Hide Folby",
+    "Folby を隠す"
+  ],
+  "隐藏其他应用": [
+    "Hide Others",
+    "ほかを隠す"
+  ],
+  "全部显示": [
+    "Show All",
+    "すべてを表示"
+  ],
+  "退出栖页": [
+    "Quit Folby",
+    "Folby を終了"
+  ],
+  "文件": [
+    "File",
+    "ファイル"
+  ],
+  "新建文稿": [
+    "New Document",
+    "新規文書"
+  ],
+  "打开文稿…": [
+    "Open Document…",
+    "文書を開く…"
+  ],
+  "打开文件夹…": [
+    "Open Folder…",
+    "フォルダを開く…"
+  ],
+  "保存": [
+    "Save",
+    "保存"
+  ],
+  "另存为…": [
+    "Save As…",
+    "別名で保存…"
+  ],
+  "关闭标签页": [
+    "Close Tab",
+    "タブを閉じる"
+  ],
+  "编辑": [
+    "Edit",
+    "編集"
+  ],
+  "撤销": [
+    "Undo",
+    "取り消す"
+  ],
+  "重做": [
+    "Redo",
+    "やり直す"
+  ],
+  "剪切": [
+    "Cut",
+    "カット"
+  ],
+  "复制": [
+    "Copy",
+    "コピー"
+  ],
+  "粘贴": [
+    "Paste",
+    "ペースト"
+  ],
+  "全选": [
+    "Select All",
+    "すべてを選択"
+  ],
+  "显示": [
+    "View",
+    "表示"
+  ],
+  "切换全屏": [
+    "Toggle Full Screen",
+    "フルスクリーンを切り替える"
+  ],
+  "窗口": [
+    "Window",
+    "ウインドウ"
+  ],
+  "最小化": [
+    "Minimize",
+    "しまう"
+  ],
+  "缩放": [
+    "Zoom",
+    "拡大／縮小"
+  ],
+  "前置全部窗口": [
+    "Bring All to Front",
+    "すべてを手前に移動"
+  ]
+}

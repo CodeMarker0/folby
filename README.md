@@ -1,6 +1,6 @@
 # Folby · 栖页
 
-**写好一篇，连图交稿。** Folby 是一款本地优先的桌面 Markdown 编辑器，用 Rust、Tauri 和 CodeMirror 构建。支持简体中文、English 和日本語。无需注册，文稿、草稿与历史保存在自己的设备上。
+**写好一篇，连图交稿。** Folby 是一款本地优先的桌面 Markdown 编辑器，用 Rust、Tauri 和 CodeMirror 构建。无需注册，文稿、草稿与历史保存在自己的设备上。
 
 [**下载正式版**](https://github.com/CodeMarker0/folby/releases/latest) · [简体中文](docs/GUIDE.md) · [English](docs/GUIDE.en.md) · [日本語](docs/GUIDE.ja.md) · [更新记录](CHANGELOG.md)
 
@@ -9,6 +9,12 @@
 ## 免费下载
 
 [GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows x64 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。
+
+## 界面语言
+
+1.1.4-rc.2 支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Português (Brasil) 和 Русский。当前正式版 1.1.3 提供简体中文、英语和日语。
+
+默认跟随系统，也可以在 **偏好设置 → 外观 → 界面语言** 中手动切换。按 F1 打开当前语言的入门指南。所有语言包随应用安装，可离线使用。
 
 ## 写作与交稿
 

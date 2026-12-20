@@ -73,8 +73,40 @@ fn localized_notebooks_are_independent_and_preserve_edits_after_upgrade() {
         assert_eq!(fs::read_to_string(doc).unwrap(), "user edits");
     }
     assert_eq!(Locale::parse(Some("zh-CN")), Locale::Zh);
-    assert_eq!(Locale::parse(Some("en_US")), Locale::En);
-    assert_eq!(Locale::parse(Some("ja-JP")), Locale::Ja);
+    assert_eq!(Locale::parse(Some("en_US")).text("保存"), "Save");
+    assert_eq!(Locale::parse(Some("ja-JP")).text("保存"), "保存");
+    assert_eq!(
+        Locale::parse(Some("zh-Hant-HK")),
+        Locale::parse(Some("zh-TW"))
+    );
+    assert_eq!(Locale::parse(Some("zh-Hans-HK")), Locale::Zh);
+    assert_eq!(Locale::parse(Some("pt_PT")), Locale::parse(Some("pt-BR")));
+    assert_eq!(Locale::parse(Some("unknown")).text("保存"), "Save");
+    let unlisted = base.join("Folby Notebook Extra");
+    fs::create_dir_all(&unlisted).unwrap();
+    assert!(state.grant_examples(&unlisted).is_err());
+    let outside = temp.path().join(NOTEBOOKS[2].1);
+    fs::create_dir_all(&outside).unwrap();
+    assert!(state.grant_examples(&outside).is_err());
+    let mut roots = std::collections::HashSet::new();
+    for (i, (tag, folder, files)) in NOTEBOOKS.iter().enumerate() {
+        let lang = Locale::parse(Some(tag));
+        assert_eq!(lang, Locale::Pack(i));
+        assert!(roots.insert(*folder));
+        let path = PathBuf::from(samples(&base, &state, lang).unwrap());
+        assert_eq!(path.file_name().unwrap(), *folder);
+        for (name, content) in &files[..2] {
+            let file = path.join(name);
+            assert!(state.authorized(&file).is_ok());
+            if i >= 2 {
+                assert_eq!(fs::read(&file).unwrap(), *content);
+            }
+            fs::write(&file, "edited").unwrap();
+            samples(&base, &state, lang).unwrap();
+            assert_eq!(fs::read_to_string(file).unwrap(), "edited");
+        }
+        assert_eq!(fs::read(path.join("assets/lake.webp")).unwrap(), LAKE.1);
+    }
 }
 
 #[test]

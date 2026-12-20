@@ -19,27 +19,42 @@ mod tests;
 type Response<T> = Result<T, String>;
 pub struct NativeData(pub PathBuf);
 
+type Notebook = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static [u8])],
+);
+include!(concat!(env!("OUT_DIR"), "/locales.rs"));
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Locale {
     Zh,
-    En,
-    Ja,
+    Pack(usize),
 }
 
 impl Locale {
     pub(crate) fn parse(tag: Option<&str>) -> Self {
-        match tag.unwrap_or_default().split(['-', '_']).next() {
-            Some("en") => Self::En,
-            Some("ja") => Self::Ja,
-            _ => Self::Zh,
-        }
+        let Some(tag) = tag else { return Self::Zh };
+        let mut parts = tag.split(['-', '_']);
+        let language = parts.next().unwrap_or_default().to_ascii_lowercase();
+        let index = if language == "zh" {
+            let variant = parts.next().unwrap_or_default().to_ascii_lowercase();
+            if !matches!(variant.as_str(), "hant" | "tw" | "hk" | "mo") {
+                return Self::Zh;
+            }
+            NOTEBOOKS.iter().position(|(code, ..)| *code == "zh-TW")
+        } else {
+            NOTEBOOKS
+                .iter()
+                .position(|(code, ..)| code.split('-').next() == Some(language.as_str()))
+        };
+        Self::Pack(index.unwrap_or(0))
     }
 
-    pub(crate) fn text(self, zh: &'static str, en: &'static str, ja: &'static str) -> &'static str {
+    pub(crate) fn text(self, key: &'static str) -> &'static str {
         match self {
-            Self::Zh => zh,
-            Self::En => en,
-            Self::Ja => ja,
+            Self::Zh => key,
+            Self::Pack(i) => native_label(i, key),
         }
     }
 }
@@ -224,22 +239,15 @@ pub async fn pick(
     let lang = Locale::parse(locale.as_deref());
     let chosen: Vec<_> = if folder {
         picker
-            .set_title(lang.text("打开文件夹", "Open Folder", "フォルダを開く"))
+            .set_title(lang.text("打开文件夹"))
             .pick_folder()
             .await
             .into_iter()
             .collect()
     } else {
         picker
-            .set_title(lang.text("打开文稿", "Open Document", "文書を開く"))
-            .add_filter(
-                lang.text(
-                    "Markdown 和纯文本",
-                    "Markdown and Plain Text",
-                    "Markdown とプレーンテキスト",
-                ),
-                DOCUMENTS,
-            )
+            .set_title(lang.text("打开文稿"))
+            .add_filter(lang.text("Markdown 和纯文本"), DOCUMENTS)
             .pick_files()
             .await
             .unwrap_or_default()
@@ -253,8 +261,8 @@ pub async fn pick_image(window: WebviewWindow, locale: Option<String>) -> Respon
     let lang = Locale::parse(locale.as_deref());
     let Some(file) = AsyncFileDialog::new()
         .set_parent(&window)
-        .set_title(lang.text("插入图片", "Insert Image", "画像を挿入"))
-        .add_filter(lang.text("图片", "Images", "画像"), IMAGES)
+        .set_title(lang.text("插入图片"))
+        .add_filter(lang.text("图片"), IMAGES)
         .pick_file()
         .await
     else {
@@ -299,15 +307,12 @@ pub async fn pick_save(
 ) -> Response<Option<String>> {
     let lang = Locale::parse(locale.as_deref());
     let chosen = file_dialog(&window, &state, name, dir)
-        .set_title(lang.text("保存文稿", "Save Document", "文書を保存"))
+        .set_title(lang.text("保存文稿"))
         .add_filter(
             "Markdown",
             &["md", "markdown", "mdown", "mkd", "mkdn", "mdx"],
         )
-        .add_filter(
-            lang.text("纯文本", "Plain Text", "プレーンテキスト"),
-            &["txt"],
-        )
+        .add_filter(lang.text("纯文本"), &["txt"])
         .save_file()
         .await;
     let state = state.inner().clone();
@@ -326,11 +331,8 @@ pub async fn publish_html(
 ) -> Response<Option<String>> {
     let lang = Locale::parse(locale.as_deref());
     let Some(file) = file_dialog(&window, &state, name, dir)
-        .set_title(lang.text("导出 HTML", "Export HTML", "HTML を書き出す"))
-        .add_filter(
-            lang.text("网页", "Web Page", "ウェブページ"),
-            &["html", "htm"],
-        )
+        .set_title(lang.text("导出 HTML"))
+        .add_filter(lang.text("网页"), &["html", "htm"])
         .save_file()
         .await
     else {
@@ -434,11 +436,14 @@ pub async fn starter_folder(
     blocking(move || samples(&base, &state, Locale::parse(locale.as_deref()))).await
 }
 
+pub(crate) fn is_notebook_folder(name: &str) -> bool {
+    name == "栖页手记" || NOTEBOOKS.iter().any(|(_, folder, _)| *folder == name)
+}
+
 fn samples(base: &Path, state: &Storage, lang: Locale) -> Response<String> {
     let (folder, files) = match lang {
         Locale::Zh => ("栖页手记", SAMPLES),
-        Locale::En => ("Folby Notebook", SAMPLES_EN),
-        Locale::Ja => ("Folby ノート", SAMPLES_JA),
+        Locale::Pack(i) => (NOTEBOOKS[i].1, NOTEBOOKS[i].2),
     };
     let root = base.join(folder);
     if !root.try_exists().map_err(|e| e.to_string())? {

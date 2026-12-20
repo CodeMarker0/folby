@@ -1,4 +1,4 @@
-import { t as tr, locales, localeNames } from './i18n'
+import { t as tr, locales, localeNames, setLocale } from './i18n'
 import { productName, version } from '../src-tauri/tauri.conf.json'
 import { hint } from './keyboard'
 import {
@@ -16,16 +16,21 @@ import {
   Images,
   type IconNode,
 } from 'lucide'
-import { btn, confirmChoice, dialog, el, icon, notify, spacer } from './ui'
+import { btn, confirmChoice, dialog, el, icon, notify, report, spacer } from './ui'
 import { call } from './host'
 import type { Session } from './session'
 import { defaults, type Settings } from './document'
 
 import { updatePanel } from './update-panel'
 import { imagePreferences } from './image-preferences'
-export function preferences(session: Session, apply: () => void, images = false) {
+export function preferences(
+  session: Session,
+  apply: () => void,
+  restoreFocus: () => void,
+  images = false,
+) {
   const s = session.settings
-  const { root, content: body, show, close } = dialog(tr('偏好设置'), 'preferences')
+  const { root, content: body, show, close } = dialog(tr('偏好设置'), 'preferences', restoreFocus)
   const nav = el('nav', 'prefs-nav')
   nav.setAttribute('role', 'tablist')
   nav.setAttribute('aria-label', tr('设置分类'))
@@ -86,12 +91,30 @@ export function preferences(session: Session, apply: () => void, images = false)
     select.setAttribute('aria-label', name)
     for (const [value, label] of options)
       select.add(new Option(label, String(value), false, s[key] === value))
-    select.onchange = () => {
-      s[key] = options[select.selectedIndex][0]
+    select.onchange = async () => {
+      const value = options[select.selectedIndex][0]
+      if (key !== 'language') {
+        s[key] = value
+        apply()
+        return
+      }
+      const language = value as Settings['language']
+      const previous = s.language
+      try {
+        if (!(await setLocale(language))) {
+          select.value = String(s.language)
+          return
+        }
+      } catch (error) {
+        select.value = previous
+        report(error)
+        return
+      }
+      s.language = language
       apply()
-      if (key === 'language') {
+      if (root.open) {
         close()
-        preferences(session, apply)
+        preferences(session, apply, restoreFocus)
       }
     }
     add(name, select)

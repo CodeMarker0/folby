@@ -1,4 +1,4 @@
-import { t as tr, getLocale, setLocale } from './i18n'
+import { t as tr, getLocale, setLocale, systemLocale } from './i18n'
 import { fixedButton, translateShell } from './ui'
 import './app.css'
 import './presentation.css'
@@ -93,7 +93,9 @@ import {
   type Items,
 } from './ui'
 
-setLocale('system')
+// The saved preference determines which additional pack to load.
+const initial = systemLocale()
+void setLocale(initial === 'zh-CN' || initial === 'ja' ? initial : 'en')
 $('#brand strong').textContent = productName
 let nativeMenu = false
 const doc = document.documentElement
@@ -194,7 +196,7 @@ const editor = new MarkdownEditor($('#page'), {
       await insertImage(tab, data, insertion)
     }),
 })
-const openImageSettings = () => preferences(session, apply, true)
+const openImageSettings = () => preferences(session, apply, restoreEditorFocus, true)
 const imageTools = new ImageTools(editor, session, openImageSettings)
 const format = new Format(editor, () => insertImage(session.active))
 const side = new Sidebar(session, {
@@ -501,18 +503,23 @@ function updateStatus() {
   )
 }
 
+function restoreEditorFocus() {
+  // A native dialog can restore focus before the browser restores the caret.
+  if (editor.view.hasFocus) editor.view.focus()
+}
 function userSettings() {
-  preferences(session, apply)
+  preferences(session, apply, restoreEditorFocus)
 }
 let appliedLocale = ''
 function apply() {
   const s = session.settings
   configureUpdates(s.autoUpdate)
   imageTools.configure(s.autoLoadImages)
-  setLocale(s.language)
   if (appliedLocale !== getLocale()) {
     appliedLocale = getLocale()
+    session.translateUntitled()
     translateShell()
+    $('#dropzone strong').textContent = tr('松开以打开文稿、文件夹或插入图片')
     side.translate()
     format.update()
     if (session.active) {
@@ -555,6 +562,13 @@ function apply() {
   displayMode()
   session.remember()
 }
+window.addEventListener('languagechange', () => {
+  if (ready && session.settings.language === 'system')
+    run(async () => {
+      if (await setLocale('system')) apply()
+    })
+})
+
 function toggleSource() {
   source = !source
   apply()

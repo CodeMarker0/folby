@@ -1,4 +1,7 @@
+mod build_locales;
+
 fn main() {
+    build_locales::generate();
     // GCC 16 WinLibs adds a second manifest via its endfile spec. Override
     // only that token and preserve the rest of the toolchain's own spec.
     if std::env::var("TARGET").is_ok_and(|t| t.ends_with("windows-gnu")) {

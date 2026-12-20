@@ -34,7 +34,7 @@ fn suggested_name(name: &str, locale: Locale) -> String {
         clean = clean[..clean.len() - 4].trim_end_matches([' ', '.']);
     }
     if clean.is_empty() {
-        clean = locale.text("未命名文档", "Untitled document", "名称未設定の文書");
+        clean = locale.text("未命名文档");
     }
     let base = clean
         .split('.')
@@ -102,11 +102,7 @@ fn render(
     };
     use windows_core::{Interface, HSTRING};
 
-    let failure = lang.text(
-        "无法生成 PDF，请检查 WebView2 版本或改用系统打印",
-        "Unable to generate PDF. Update WebView2 or use system printing.",
-        "PDF を作成できません。WebView2 を更新するか、システム印刷をお試しください。",
-    );
+    let failure = lang.text("无法生成 PDF，请检查 WebView2 版本或改用系统打印");
     let dir = tempfile::Builder::new()
         .prefix("folby-pdf-")
         .tempdir()
@@ -153,11 +149,7 @@ fn render(
     let completed = rx
         .recv_timeout(Duration::from_secs(120))
         .map_err(|error| match error {
-            mpsc::RecvTimeoutError::Timeout => lang.text(
-                "生成 PDF 超时",
-                "PDF export timed out.",
-                "PDF 書き出しがタイムアウトしました。",
-            ),
+            mpsc::RecvTimeoutError::Timeout => lang.text("生成 PDF 超时"),
             _ => failure,
         })?
         .ok_or(failure)?;
@@ -175,16 +167,12 @@ pub async fn export_pdf(
 ) -> Result<Option<String>, String> {
     static BUSY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let lang = Locale::parse(locale.as_deref());
-    let _job = BUSY.try_lock().map_err(|_| {
-        lang.text(
-            "已有导出任务进行中",
-            "An export is already running.",
-            "書き出し中です。",
-        )
-    })?;
+    let _job = BUSY
+        .try_lock()
+        .map_err(|_| lang.text("已有导出任务进行中"))?;
     let Some(file) = rfd::AsyncFileDialog::new()
         .set_parent(&window)
-        .set_title(lang.text("导出 PDF", "Export PDF", "PDF を書き出す"))
+        .set_title(lang.text("导出 PDF"))
         .add_filter("PDF", &["pdf"])
         .set_file_name(suggested_name(&name, lang))
         .save_file()
@@ -194,13 +182,7 @@ pub async fn export_pdf(
     };
     let path = file.path().to_owned();
     if !is_pdf_target(&path) {
-        return Err(lang
-            .text(
-                "请选择 .pdf 文件",
-                "Choose a .pdf file.",
-                "拡張子が .pdf のファイルを選択してください。",
-            )
-            .into());
+        return Err(lang.text("请选择 .pdf 文件").into());
     }
     // Use the same checks as HTML exports, including a second destination
     // fingerprint after rendering. Failure leaves an existing file intact.
@@ -245,11 +227,11 @@ mod tests {
             assert_eq!(Path::new(&result).components().count(), 1);
         }
         assert_eq!(
-            suggested_name(" .. * / ", Locale::En),
+            suggested_name(" .. * / ", Locale::parse(Some("en"))),
             "Untitled document.pdf"
         );
         assert_eq!(
-            suggested_name("\u{feff}", Locale::Ja),
+            suggested_name("\u{feff}", Locale::parse(Some("ja"))),
             "名称未設定の文書.pdf"
         );
         assert_eq!(suggested_name("", Locale::Zh), "未命名文档.pdf");
