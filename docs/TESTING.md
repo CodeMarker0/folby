@@ -19,9 +19,12 @@ python scripts/test_release.py
 
 ## 桌面与输入法
 
+在配置好 Windows 构建工具后，运行 `.\scripts\windows-qa.ps1` 会创建单独的应用标识，在临时目录运行测试副本。脚本核对键入表头并回车、撤销重做、表格内引用、源码快捷键与标题排版，最后保存并重新打开带 BOM 和 CRLF 的中文路径文稿。可以把脚本输出的 `bin` 目录作为下列 Node.js 命令的第一个位置参数，用于其他测试。
+
 Windows 原生脚本在临时目录内复制程序并使用独立的 WebView2 配置。桌面程序具有单实例行为。先完整退出日常使用的 Folby，或使用应用标识不同的专用测试构建。不要在存有个人文稿的目录执行安装、卸载或异常中断测试。
 
 ```powershell
+node scripts/windows-editing.mjs
 node scripts/windows-writing.mjs
 node scripts/windows-images.mjs
 node scripts/windows-bundle.mjs
