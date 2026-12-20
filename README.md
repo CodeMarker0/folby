@@ -2,7 +2,7 @@
 
 **写好一篇，连图交稿。** Folby 是一款本地优先的桌面 Markdown 编辑器，用 Rust、Tauri 和 CodeMirror 构建。支持简体中文、English 和日本語。无需注册，文稿、草稿与历史保存在自己的设备上。
 
-[简体中文](docs/GUIDE.md) · [English](docs/GUIDE.en.md) · [日本語](docs/GUIDE.ja.md) · [更新记录](CHANGELOG.md)
+[**下载正式版**](https://github.com/CodeMarker0/folby/releases/latest) · [简体中文](docs/GUIDE.md) · [English](docs/GUIDE.en.md) · [日本語](docs/GUIDE.ja.md) · [更新记录](CHANGELOG.md)
 
 ![Folby 在 Windows 上编辑含插图的 Markdown 文章](docs/screenshots/windows-light.png)
 
@@ -16,7 +16,9 @@
 - 版本历史支持逐段对比，勾选需要找回的内容，其他修改留在原处。
 - 发稿检查定位丢失的插图、失效的标题链接、未闭合的代码围栏和无法渲染的图表。
 - 连图打包将文稿和可用的本地配图放进一个 ZIP，仅调整副本的图片路径。
-- 支持代码高亮、KaTeX 公式、离线 Mermaid 图表、独立 HTML 和系统打印。网络图片需主动加载，图床支持本地 PicGo 和 HTTPS multipart 接口。
+- 表格可以粘贴图片、编辑公式和跳转脚注。代码块显示行号，支持语法高亮和离线 Mermaid 预览。
+- 公网 HTTPS 图片靠近屏幕时自动加载，可在偏好设置中关闭。右键本地图片可上传到 PicGo 或 HTTPS 图床。
+- 支持导出独立 HTML 和打印。
 
 首次打开可按 F1 阅读内置指南。按 `Ctrl + /` 切换源码模式。在实时排版模式下输入 `| 名称 | 说明 |` 后按 Enter 建表。在空行输入 `/` 插入内容块，按 `Ctrl + Shift + P` 打开命令面板，按 `Ctrl + Shift + J` 检查文稿。macOS 上大部分快捷键使用 ⌘ 替代 Ctrl。
 

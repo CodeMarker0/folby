@@ -4,15 +4,15 @@ Folby edits local Markdown files. Your text, recovery drafts and version history
 
 ## Start writing
 
-On Windows x64, run `Folby_1.1.3-beta.2_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep the loader and `Folby.portable` next to it. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
+On Windows x64, run `Folby_1.1.3_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep the loader and `Folby.portable` next to it. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
 
 **Windows upgrades and removal** Save your work and close all copies of Folby, including portable ones. Run the new installer in the same location. The 1.1.3 installer and uninstaller stop if the editor is still open in your session. A normal uninstall keeps local data. If you select **Delete the application data** and confirm, the entire starter notebook, including your own files there, recovery drafts, history and settings will be permanently deleted. Save important files to your Documents folder first. Choose **No** to keep your data and continue uninstalling.
 
-On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.3-beta.2_amd64.deb` and run `qiye`. The universal macOS DMG targets macOS 13.3 and later. This test build has no Developer ID signature or notarization.
+On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.3_amd64.deb` and run `qiye`. The universal macOS DMG targets macOS 13.3 and later. This test build has no Developer ID signature or notarization.
 
 **Automatic updates** Check GitHub for stable releases at startup and every six hours. Installed copies verify the download and update on normal exit. Portable copies show a link. Turn this off in Settings → Storage or use About to check manually. Linux may require authorization.
 
-After three backticks, type a language such as py and press Tab to complete it. Use Alt + Down inside a code block to change the language. Backspace removes both ends of an empty block. Ctrl + Enter continues after the block.
+After three backticks, type a language such as py and press Tab to complete it. Use Alt + Down inside a code block to change the language. Backspace removes both ends of an empty block. Line numbers restart at 1 in each block and stay out of copied code. Press Ctrl + Enter to continue on the line after the closing fence.
 
 Choose **Settings → Appearance → Language** for English, Japanese, Simplified Chinese or the system preference. Press F1 to open a guide in the chosen language. Use the command palette to open the corresponding sample folder. Samples are editable. Save personal work in a separate folder.
 
@@ -36,7 +36,7 @@ Toggle source mode with **Ctrl + /** (⌘ + / on Mac). Ctrl + E still works. Hea
 
 In formatted mode, type `| Name | Notes |` on its own line and press Enter at the end. Folby inserts the separator and focuses the first empty cell. In source mode, Enter inserts a line break. Cells preview links, reference links and footnotes. Ctrl-click or ⌘-click to follow them. A cell beginning with `> Quote` displays a single-line quotation in Folby.
 
-Type `/` on an empty line to insert a list, math, a table or a Mermaid diagram. Click a rendered item to edit its Markdown. In a table, Tab and Shift + Tab move between cells. Escape returns to the document. Select a heading in the outline to jump there. Use the disclosure arrow to fold a branch. Right-click a heading to copy or move the section together with all its subheadings.
+Type `/` on an empty line to insert a list, math, a table or a Mermaid diagram. Click a rendered item to edit its Markdown. In a table, click a cell to paste an image, use the image toolbar button or type a formula. Use `$x^2$` inline or `$$x^2$$` for a whole cell. Tab and Shift + Tab move between cells and reveal the preview. Escape returns to the document. Select a heading in the outline to jump there. Use the disclosure arrow to fold a branch. Right-click a heading to copy or move the section together with all its subheadings.
 
 The editor accepts UTF-8 text up to 32 MiB and preserves a UTF-8 BOM and conventional line endings. Layout for very long lines can be split on screen without inserting newlines into the file. Large tables and unsupported syntax may remain visible as source.
 
@@ -54,7 +54,9 @@ On Windows, choose Export PDF to use the document heading as the suggested file 
 
 By default, images stay local. Right-click a picture to preview it or upload it to your configured host. In **Settings → Image**, choose a running local PicGo service or a public HTTPS multipart endpoint. For PicGo, set the local port. The standard port is 36677. For multipart, the default field is `file`. A response such as `{"data":{"url":"https://cdn.example.com/lake.webp"}}` uses the response path `data.url`.
 
-Use an endpoint without embedded secrets or a query string. Enter any Bearer token in the confirmation dialog for that upload. The original picture, including metadata, will be sent. You can undo the link change. The host retains its uploaded copy. A remote image loads only upon explicit confirmation and its temporary preview expires when you leave the document.
+Use an endpoint without embedded secrets or a query string. Enter any Bearer token in the confirmation dialog for that upload. The original picture, including metadata, will be sent. You can undo the link change. The host retains its uploaded copy.
+
+Public HTTPS images in the text and tables load automatically as they approach the viewport. Image hosts receive your IP and the requested image path, including query parameters. Turn this off in Settings → Image before opening untrusted documents. Right-click a failed preview to retry. Switching documents clears the temporary previews. Offline exports do not download remote images.
 
 ## Protect your work
 

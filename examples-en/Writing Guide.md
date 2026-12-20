@@ -35,7 +35,7 @@ For reading, export a self-contained HTML file or choose PDF in the system print
 
 Open *Morning Lake* and press `Ctrl + Shift + J`. Review any missing files or broken heading links. Choose **Bundle with images** and check the file list before sharing. Extract the ZIP in another location and open `article.md`. Your local images travel with the text.
 
-Right-click an image to enlarge it, copy its address or upload it using the host you configured. Remote previews require your consent.
+Right-click an image to enlarge it, copy its address or upload it using the host you configured. Public HTTPS images load automatically. You can turn this off in Settings → Image.
 
 ## Recover one paragraph
 

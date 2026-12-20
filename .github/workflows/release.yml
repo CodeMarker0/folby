@@ -176,20 +176,32 @@ jobs:
           cd delivery
           sha256sum -c SHA256SUMS.txt
           flags=()
-          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease --latest=false); fi
-          cat > ../notes.md <<'NOTES'
-          Folby 是免费的 MIT 开源 Markdown 编辑器，提供实时排版、源码编辑、表格、代码高亮、Mermaid、图片与本地历史恢复。安装前请保存文稿并退出旧版。Windows 用户可直接运行 x64-setup.exe，或解压 portable.zip 使用便携版。Linux 使用 amd64.deb，macOS 使用 universal.dmg。
+          if [[ "$VERSION" == *-* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          base="https://github.com/$GH_REPO/releases/download/$TAG/Folby_${VERSION}_"
+          cat > ../notes.md <<NOTES
+          **[Windows 安装版](${base}x64-setup.exe)** · [Windows 便携版](${base}x64-portable.zip) · [macOS](${base}universal.dmg) · [Linux](${base}amd64.deb)
 
-          **未签名提示**　Windows 文件尚无受信任的 Authenticode 发布者签名。macOS 构建未完成 Developer ID 签名与公证。请从本仓库下载，用 SHA256SUMS.txt 核对 SHA-256。Tauri 更新包签名用于客户端校验，不能代替操作系统发布者证书。
+          [使用手册](${base}handbook.html) · [English](${base}guide_en.html) · [日本語](${base}guide_ja.html) · [源码](${base}source.zip)
 
-          Free, open-source Markdown editor for Windows, Linux and macOS. Windows builds are unsigned. macOS builds are not notarized. Check SHA256SUMS.txt before installation. Automatic updates only follow stable releases.
-
-          [Code signing policy](https://github.com/CodeMarker0/folby#code-signing-policy) · [Privacy policy](https://github.com/CodeMarker0/folby/blob/master/PRIVACY.md) · [Changelog](https://github.com/CodeMarker0/folby/blob/master/CHANGELOG.md)
           NOTES
-          echo >> ../notes.md
-          echo '### SHA-256' >> ../notes.md
-          echo '```text' >> ../notes.md
+          unzip -p "Folby_${VERSION}_source.zip" "Folby-${VERSION}/CHANGELOG.md" |
+            awk -v v="$VERSION" '/^## / { show = ($2 == v); next } show { print }' >> ../notes.md
+          cat >> ../notes.md <<'NOTES'
+          安装前请保存文稿并退出旧版。Windows 发布者未签名，macOS 未完成 Developer ID 签名与公证。请核对 SHA-256。客户端另行验证更新包签名。
+
+          Windows builds are unsigned. macOS builds are unsigned and not notarized. HTTPS images load automatically by default. You can disable this in Settings → Image.
+
+          [Signing policy](https://github.com/CodeMarker0/folby#code-signing-policy) · [Privacy](https://github.com/CodeMarker0/folby/blob/master/PRIVACY.md) · [Changelog](https://github.com/CodeMarker0/folby/blob/master/CHANGELOG.md)
+
+          <details>
+          <summary>SHA-256</summary>
+
+          ```text
+          NOTES
           cat SHA256SUMS.txt >> ../notes.md
-          echo '```' >> ../notes.md
+          printf '\n```\n\n</details>\n' >> ../notes.md
           gh release create "$TAG" --verify-tag --draft --title "Folby $VERSION" --notes-file ../notes.md "${flags[@]}" ./*
+          if [[ "$VERSION" != *-* ]]; then flags+=(--latest); fi
           gh release edit "$TAG" --draft=false "${flags[@]}"

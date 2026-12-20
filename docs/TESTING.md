@@ -13,6 +13,7 @@ cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --release --locked --lib
 python scripts/test_release.py
+python scripts/test_tag_release.py
 ```
 
 交互测试默认使用本机 Chrome。在 CI 环境下先运行 `npx playwright install chromium`。测试服务独占回环端口 15303，WebKit 使用 15304。先用 `npx playwright install webkit` 安装 WebKit，然后设置 `FOLBY_WEBKIT=1` 再运行全套。Chromium 用 CDP 驱动组合输入，WebKit 在实际焦点、原生选区和 DOM 上回放组合及输入事件。系统候选窗、输入法进程、键盘布局和面板位置要另行实测。
@@ -27,6 +28,8 @@ Windows 原生脚本在临时目录内复制程序并使用独立的 WebView2 �
 node scripts/windows-editing.mjs
 node scripts/windows-writing.mjs
 node scripts/windows-images.mjs
+node scripts/windows-media.mjs
+python scripts/test_nsis_registration.py
 node scripts/windows-bundle.mjs
 node scripts/windows-large.mjs
 node scripts/windows-ime-boundary.mjs src-tauri/target/release 0
@@ -34,6 +37,8 @@ node scripts/windows-ime-boundary.mjs src-tauri/target/release 9
 ```
 
 自动化组合输入可以复核选区、提交、取消、焦点与撤销边界。仍需用真实输入法验证候选窗和平台快捷键。Linux 的 Xvfb、IBus、Fcitx5 和崩溃恢复测试见 [Linux 说明](LINUX.md)。
+
+`windows-media.mjs` 校验表格中的本地及内嵌图片、公式、行号和文末续写。在隔离构建目录参数之后加 `--online` 可实测本仓库 HTTPS 样图的自动加载。`test_nsis_registration.py` 需要 Windows 和 NSIS，在独立临时注册表项中验证首次登记失败、回滚和重试。
 
 修改文件与图片功能时，请核对 UTF-8 BOM、换行、含空格及非 ASCII 的路径、磁盘冲突和另存为。图床联调使用专用的环回接收端，不要提交真实凭据、原图或含隐私的跟踪记录。
 
