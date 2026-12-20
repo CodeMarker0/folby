@@ -329,7 +329,7 @@ export function preferences(session: Session, apply: () => void, images = false)
       tr('写作'),
       [
         [tr('显示命令面板'), 'Ctrl Shift P'],
-        [tr('切换源码'), 'Ctrl E'],
+        [tr('切换源码'), 'Ctrl /'],
         [tr('查找与替换'), 'Ctrl H'],
         [tr('中文排版检查'), 'Ctrl Shift L'],
         [tr('跳转到行'), 'Ctrl G'],

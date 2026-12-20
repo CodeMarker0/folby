@@ -17,6 +17,20 @@ it('uses macOS modifiers consistently, including Option-modified characters', ()
   expect(shortcut(press('s', { ctrlKey: true }), true)).toBe('')
   expect(shortcut(press('s', { ctrlKey: true, shiftKey: true }), false)).toBe('c-s-s')
 })
+it('maps slash across layouts and keeps the legacy source shortcut', () => {
+  expect(hint('Ctrl + /', true)).toBe('⌘/')
+  for (const key of ['/', '、', '／', 'Unidentified']) {
+    expect(shortcut(press(key, { code: 'Slash', ctrlKey: true }), false)).toBe('c-/')
+  }
+  expect(shortcut(press('/', { code: 'Slash', metaKey: true }), true)).toBe('c-/')
+  expect(shortcut(press('Divide', { code: 'NumpadDivide', ctrlKey: true }), false)).toBe('c-/')
+  expect(shortcut(press('-', { code: 'Slash', ctrlKey: true }), false)).toBe('c--')
+  expect(shortcut(press('e', { ctrlKey: true }), false)).toBe('c-e')
+  expect(shortcut(press('/', { code: 'Slash' }), false)).toBe('/')
+  expect(shortcut(press('/', { ctrlKey: true, isComposing: true }), false)).toBe('')
+  expect(shortcut(press('?', { code: 'Slash', shiftKey: true, ctrlKey: true }), false)).not.toBe('c-/')
+})
+
 it('does not dispatch a shortcut while TSF or IBus is composing', () => {
   expect(shortcut(press('s', { ctrlKey: true, isComposing: true }), false)).toBe('')
   expect(isPreedit(press('Process'))).toBe(true)

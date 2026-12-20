@@ -43,6 +43,15 @@ export function shortcut(e: KeyboardEvent, apple = mac) {
   if (apple && e.ctrlKey && !e.metaKey && key !== 'tab') return ''
   if (e.getModifierState('AltGraph')) return ''
   const ctrl = e.ctrlKey || e.metaKey
+  // Some CJK layouts send full-width punctuation or a missing key value.
+  // Respect other layouts when this physical key means e.g. minus.
+  if (
+    ctrl &&
+    !e.altKey &&
+    !e.shiftKey &&
+    (e.code === 'NumpadDivide' || (e.code === 'Slash' && ['', 'unidentified', '、', '／'].includes(key)))
+  )
+    return 'c-/'
   const prefix = (ctrl ? 'c-' : '') + (e.altKey ? 'a-' : '') + (e.shiftKey ? 's-' : '')
   const combination = prefix + key
   if (apple) {

@@ -264,7 +264,7 @@ const statusBtn = fixedButton(
 const countBtn = fixedButton('文稿统计', undefined, showStats, '', '', 'stat-text')
 const position = el('span', 'position')
 const focusBtn = fixedButton('专注模式', Focus, toggleFocus, 'F8', '', '', 16)
-const sourceBtn = fixedButton('源码模式', CodeXml, toggleSource, 'Ctrl + E', '', '', 17)
+const sourceBtn = fixedButton('源码模式', CodeXml, toggleSource, 'Ctrl + /', '', '', 17)
 const typewriterBtn = fixedButton('打字机模式', TextCursorInput, toggleTypewriter, 'F9', '', '', 16)
 const modeLabel = fixedButton('文稿信息', undefined, showStats, '', 'Markdown', 'mode-label')
 const goalBtn = fixedButton('设定写作目标', Target, goal, '', '', 'goal', 14)
@@ -862,7 +862,7 @@ function commandPalette() {
     { name: tr('快速打开'), glyph: Search, keys: 'Ctrl P', fn: () => side.quick() },
     { name: tr('显示或隐藏侧边栏'), glyph: PanelLeft, keys: 'Ctrl \\', fn: () => side.toggle() },
     { name: tr('跳转到标题'), glyph: ListTree, keys: 'Ctrl Shift G', fn: () => side.jumpMenu() },
-    { name: tr('切换源码模式'), glyph: CodeXml, keys: 'Ctrl E', fn: toggleSource, checked: source },
+    { name: tr('切换源码模式'), glyph: CodeXml, keys: 'Ctrl /', fn: toggleSource, checked: source },
     { name: tr('切换专注模式'), glyph: Focus, keys: 'F8', fn: toggleFocus, checked: focused },
     {
       name: tr('切换打字机模式'),
@@ -1000,6 +1000,7 @@ function keys(e: KeyboardEvent) {
     'c-p': () => side.quick(),
     'c-s-p': commandPalette,
     'c-a-p': () => publish(true),
+    'c-/': toggleSource,
     'c-e': toggleSource,
     'c-,': userSettings,
     'c-\\': () => side.toggle(),
@@ -1048,6 +1049,7 @@ function keys(e: KeyboardEvent) {
   if (!fn) return
   e.preventDefault()
   e.stopImmediatePropagation()
+  if (fn === toggleSource && e.repeat) return
   dismiss()
   run(fn)
 }
