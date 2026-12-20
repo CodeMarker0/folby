@@ -5,9 +5,9 @@ Windows x64     简体中文   /   English   /   日本語
 
 将整个 ZIP 解压到可写文件夹，双击 Folby.exe。按 F1 打开写作指南，按
 Ctrl + N 新建，按 Ctrl + S 保存。离线手册在 docs\Handbook_zh-CN.html。
-此候选版本未签名，运行需要 Microsoft Edge WebView2 运行时。
+Windows 版未做发布者签名，运行需要 Microsoft Edge WebView2 运行时。
 
-请保留 Folby.portable 和 WebView2Loader.dll。程序旁的 QiyeData 目录
+请保留 Folby.portable 和所有随附文件。程序旁的 QiyeData 目录
 保存偏好、草稿、快照和示例。文稿保存在你选择的位置。草稿和历史是
 本机明文。分享程序时请使用原始 ZIP，以免把个人资料一起发出去。
 
@@ -20,10 +20,10 @@ English
 
 Extract the whole ZIP to a writable folder. Open Folby.exe. Press F1
 for the writing guide, Ctrl + N for a new document and Ctrl + S to save.
-Open docs\Guide_en.html for offline help. This unsigned release candidate
-requires the Microsoft Edge WebView2 Runtime.
+Open docs\Guide_en.html for offline help. The Windows build is unsigned
+and requires the Microsoft Edge WebView2 Runtime.
 
-Keep Folby.portable and WebView2Loader.dll beside the program. Settings,
+Keep Folby.portable and all other bundled files in place. Settings,
 recovery drafts, snapshots and examples live in QiyeData. Documents stay
 where you save them. Drafts and history are stored as plain text.
 Share the original ZIP to keep your personal files private.
@@ -38,10 +38,10 @@ your files, images and history before retiring the old copy.
 
 ZIP を書き込み可能なフォルダにすべて展開し、Folby.exe を起動します。
 F1 で執筆ガイドを開き、Ctrl + N で新規作成、Ctrl + S で保存できます。
-オフラインの説明書は docs\Guide_ja.html にあります。このリリース候補版は
+オフラインの説明書は docs\Guide_ja.html にあります。Windows 版は
 未署名です。Microsoft Edge WebView2 ランタイムが必要です。
 
-Folby.portable と WebView2Loader.dll はプログラムと同じ場所に置いてください。
+Folby.portable を含め、同梱ファイルの配置は変更しないでください。
 設定、復元用の下書き、履歴、サンプルは QiyeData に保存されます。文書の
 保存先は自分で選べます。下書きと履歴は平文です。個人データが含まれない
 よう、配布するときは元の ZIP を使用してください。

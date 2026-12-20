@@ -4,7 +4,7 @@ Folby edits local Markdown files. Your text, recovery drafts and version history
 
 ## Start writing
 
-On Windows x64, run `Folby_1.1.4_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep the loader and `Folby.portable` next to it. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
+On Windows x64, run `Folby_1.1.4_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep `Folby.portable` and all bundled files in place. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
 
 **Windows upgrades and removal** Save your work and close all copies of Folby, including portable ones. Run the new installer in the same location. The installer and uninstaller stop if the editor is still open in your session. A normal uninstall keeps local data. If you select **Delete the application data** and confirm, the entire starter notebook, including your own files there, recovery drafts, history and settings will be permanently deleted. Save important files to your Documents folder first. Choose **No** to keep your data and continue uninstalling.
 
