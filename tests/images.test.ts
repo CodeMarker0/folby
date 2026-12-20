@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import { asSettings, defaults } from '../src/document'
-import { destination, endpoint, ManualImages, publicHttps } from '../src/image-policy'
+import { destination, endpoint, publicHttps } from '../src/image-policy'
 test('rejects secrets, mixed protocols, and internal targets in persisted endpoints', () => {
   const examples = [
     'file:///C:/x.png',
@@ -52,21 +52,8 @@ test('opt-in transfer settings stay provider specific', () => {
   })
   expect(asSettings({ picgoPort: 65536 }).picgoPort).toBe(36677)
 })
-test('remote previews are bounded, reusable only within their session and release handles', async () => {
-  const cache = new ManualImages(8, 2)
-  const controller = new AbortController()
-  const a = new Blob(['one'])
-  cache.add('a', a)
-  const first = cache.get('a', controller.signal)
-  expect(await (await fetch(first)).text()).toBe('one')
-  cache.add('b', new Blob(['two']))
-  cache.add('c', new Blob(['three']))
-  expect(cache.has('a')).toBe(false)
-  expect(cache.has('b')).toBe(true)
-  cache.add('d', new Blob(['123456789']))
-  expect(cache.has('d')).toBe(false)
-  cache.clear()
-  expect(cache.get('c', controller.signal)).toBe('')
-  controller.abort()
-  await expect(fetch(first)).rejects.toThrow()
+test('automatic previews default on, can be disabled and never enable uploads', () => {
+  expect(asSettings({}).autoLoadImages).toBe(true)
+  expect(asSettings({ autoLoadImages: false }).autoLoadImages).toBe(false)
+  expect(destination(asSettings({ autoLoadImages: true }))).toBeUndefined()
 })

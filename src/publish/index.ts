@@ -182,7 +182,8 @@ async function renderArticle(
     depth += token.nesting
     weight += token.type === 'math_block' ? 64 : 1
     if (token.children) {
-      for (const child of token.children) weight += child.type === 'math_inline' ? 64 : 1
+      for (const child of token.children)
+        weight += child.type === 'math_inline' || child.type === 'math_block' ? 64 : 1
     }
     const end = i + 1
     if (end < tokens.length && (depth || weight < 2048)) continue

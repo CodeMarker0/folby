@@ -66,6 +66,7 @@ export class Preedit {
 
 interface Pending {
   before: EditorState
+  addedLine: boolean
   scroll: ReturnType<EditorView['scrollSnapshot']>
   edit: Preedit
   changes?: ChangeSet
@@ -84,6 +85,7 @@ export class BodyComposition {
     private view: EditorView,
     private current: () => string,
     private completed: (restored: string | null, changes?: ChangeSet) => void,
+    needsLine: (state: EditorState) => boolean,
   ) {
     const dom = view.contentDOM
     const signal = this.listeners.signal
@@ -93,8 +95,12 @@ export class BodyComposition {
       if (this.pending) return
       const before = view.state
       const { from, to } = before.selection.main
+      // Materialise a virtual exit line before the browser owns the
+      // preedit node. Moving it after the first letter breaks composition.
+      const addedLine = !nativeDelete && needsLine(before)
       this.pending = {
         before,
+        addedLine,
         scroll: view.scrollSnapshot(),
         edit: new Preedit(this.current(), from, to),
         ended: false,
@@ -103,8 +109,16 @@ export class BodyComposition {
       // Chromium restart composition after the first letter. Collapse it in
       // the text model before the first mutation. This also covers widgets.
       view.dispatch({
-        changes: nativeDelete || from === to ? undefined : { from, to },
-        selection: nativeDelete || from === to ? undefined : { anchor: from },
+        changes: addedLine
+          ? { from, insert: '\n' }
+          : nativeDelete || from === to
+            ? undefined
+            : { from, to },
+        selection: addedLine
+          ? { anchor: from + 1 }
+          : nativeDelete || from === to
+            ? undefined
+            : { anchor: from },
         userEvent: 'input.type',
         effects: composing.of(true),
         annotations: isolateHistory.of('before'),
@@ -182,7 +196,10 @@ export class BodyComposition {
     this.pending = undefined
     const { edit, before, scroll } = pending
     const view = this.view
-    if (edit.shouldRestore(this.current())) {
+    if (
+      edit.shouldRestore(this.current()) ||
+      (pending.addedLine && this.current() === edit.original + '\n')
+    ) {
       // Restore the previous history as well. Cancelling must leave neither
       // an empty undo step nor a redo step which could delete the selection.
       const focused = view.hasFocus

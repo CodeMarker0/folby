@@ -367,6 +367,14 @@ td > blockquote {
   margin: 0;
   padding: 0 0 0 0.72em;
 }
+:is(th, td) img {
+  max-height: 12em;
+  object-fit: contain;
+  border-radius: 6px;
+}
+:is(th, td) .katex-display {
+  margin: 0.25em 0;
+}
 th {
   color: var(--heading);
   background: var(--wash);

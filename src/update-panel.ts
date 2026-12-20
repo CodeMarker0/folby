@@ -52,28 +52,25 @@ export function updatePanel(root: HTMLDialogElement) {
     action.textContent = tr('检查更新')
     switch (s.state) {
       case 'idle':
-        label.textContent = tr('从 GitHub Releases 检查正式版。')
+        label.textContent = 'GitHub Releases'
         break
       case 'checking':
-        label.textContent = tr('正在检查并验证更新…')
+        label.textContent = tr('正在检查更新…')
         break
       case 'available':
-        label.textContent = tr('发现新版本 {version}', { version: s.version })
-        action.textContent = tr('下载更新')
-        break
       case 'manual':
         label.textContent = tr('发现新版本 {version}', { version: s.version })
-        action.textContent = tr('查看下载')
+        action.textContent = s.state === 'manual' ? tr('查看下载') : tr('下载更新')
         break
       case 'ready':
-        label.textContent = tr('已验证 {version}，将在正常退出后安装。', { version: s.version })
+        label.textContent = tr('退出后安装 {version}', { version: s.version })
         action.textContent = tr('准备就绪')
         break
       case 'current':
         label.textContent = tr('已是最新版本。')
         break
       case 'failed':
-        label.textContent = tr('无法检查或验证更新，请稍后重试。')
+        label.textContent = tr('无法检查或验证更新')
         action.textContent = tr('重试')
     }
   })

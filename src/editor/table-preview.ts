@@ -1,10 +1,24 @@
 import { syntaxTree } from '@codemirror/language'
-import type { EditorState } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { t } from '../i18n'
 import { hint } from '../keyboard'
+import { tableFormula } from '../table-math'
 import { quotePrefix } from '../table-quote'
 import { labelKey, references } from './references'
+import { editorOptions } from './types'
+import { FormulaWidget, ImageWidget } from './widgets'
+
+// CodeMirror owns only the outer TableWidget. Its embedded image widgets
+// need the same cancellation and URL cleanup on cell edits and unmount.
+const images = new WeakMap<HTMLElement, ImageWidget>()
+export function clearTablePreviews(root: HTMLElement) {
+  if (!root.firstElementChild) return
+  for (const box of root.querySelectorAll<HTMLElement>('[data-qy-image-offset]')) {
+    images.get(box)?.destroy(box)
+    images.delete(box)
+  }
+}
 
 const marks = new Map([
   ['StrongEmphasis', 'strong'],
@@ -75,11 +89,13 @@ function notePreview(id: string, note: { pos: number; text: string }) {
 // pipes, so translate them for display only after slicing the original text.
 export function showCell(
   el: HTMLTableCellElement,
-  state: EditorState,
+  view: EditorView,
   from: number,
   text: string,
   metadataEnd: number,
 ) {
+  clearTablePreviews(el)
+  const { state } = view
   const dependencies: Dependency[] = []
   const slice = (start: number, end: number) =>
     text.slice(start - from, end - from).replace(/\\\|/g, '|')
@@ -92,19 +108,20 @@ export function showCell(
   }
 
   function reference(node: SyntaxNode, depth: number) {
+    const image = node.name === 'Image'
     const [open, close, destination] = node.getChildren('LinkMark')
-    if (!open || !close || open.to >= close.from) return
+    if (!open || !close || (!image && open.to >= close.from)) return
+    const label = slice(open.to, close.from)
     const url = node.getChild('URL')
     let target = url && slice(url.from, url.to)
     if (!target) {
       // An explicit empty destination [text]() is never a shortcut.
       if (destination) return
       const definitions = references(state, metadataEnd)
-      const label = slice(open.to, close.from)
       const alias = node.getChild('LinkLabel')
       const name = alias && slice(alias.from + 1, alias.to - 1)
       const key = labelKey(name || label)
-      const id = !alias && label.startsWith('^') ? label.slice(1) : undefined
+      const id = !image && !alias && label.startsWith('^') ? label.slice(1) : undefined
       const note = id === undefined ? undefined : definitions.notes.get(id)
       const resolved = definitions.links.get(key)
       // Track missing definitions too, so writing one later updates the cell.
@@ -112,6 +129,14 @@ export function showCell(
       if (id && note) return notePreview(id, note)
       if (!resolved) return
       target = resolved
+    }
+    if (image) {
+      const src = target.replace(/^<(.*)>$/, '$1')
+      const widget = new ImageWidget(src, label, null, state.facet(editorOptions).resolveImage)
+      const box = widget.toDOM(view)
+      box.dataset.qyImageOffset = String(node.from - from)
+      images.set(box, widget)
+      return box
     }
     const link = linkPreview(target)
     if (!link) return
@@ -121,7 +146,10 @@ export function showCell(
   }
 
   function preview(node: SyntaxNode, depth: number) {
-    if (node.name === 'Link' || node.name === 'Autolink') return reference(node, depth)
+    if (node.name === 'Link' || node.name === 'Autolink' || node.name === 'Image')
+      return reference(node, depth)
+    if (node.name === 'InlineMath')
+      return new FormulaWidget(slice(node.from + 1, node.to - 1), null, false).toDOM(view)
     if (node.name === 'URL') {
       const url = slice(node.from, node.to)
       if (!/^(?:https?:\/\/|www\.)/i.test(url)) return
@@ -158,11 +186,14 @@ export function showCell(
 
   el.replaceChildren()
   const quote = quotePrefix(text)
+  const parent = quote ? document.createElement('blockquote') : el
   if (quote) {
-    const block = document.createElement('blockquote')
-    block.className = 'qy-quote'
-    render(block, cell, from + quote.length, to, 0)
-    el.append(block)
-  } else render(el, cell, from, to, 0)
+    parent.className = 'qy-quote'
+    el.append(parent)
+  }
+  const start = from + quote.length
+  const display = text.startsWith('$$', quote.length) && tableFormula(slice(start, to))
+  if (display) parent.append(new FormulaWidget(display, null, true).toDOM(view))
+  else render(parent, cell, start, to, 0)
   return dependencies
 }

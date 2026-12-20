@@ -62,7 +62,7 @@ export class ImagePool {
     if (item.status === 'expired') return
     item.status = 'expired'
     if (this.items.get(item.key) === item) this.items.delete(item.key)
-    if (!item.users && item.url) {
+    if (item.url) {
       URL.revokeObjectURL(item.url)
       item.url = undefined
     }
@@ -78,8 +78,12 @@ export class ImagePool {
       else used += item.bytes
     }
   }
-  clear() {
-    for (const item of this.items.values()) if (!item.users) this.retire(item)
+  forget(path: string, src: string) {
+    const item = this.items.get(JSON.stringify([path, src]))
+    if (item) this.retire(item)
+  }
+  clear(all = false) {
+    for (const item of this.items.values()) if (all || !item.users) this.retire(item)
     this.queue = this.queue.filter((item) => item.status === 'pending')
   }
   private pump() {
@@ -119,6 +123,10 @@ export class ImagePool {
       return valid && !signal.aborted ? src : ''
     }
     if (!path || !local(src)) return ''
+    return this.acquire(path, src, signal)
+  }
+  async acquire(path: string, src: string, signal: AbortSignal) {
+    if (signal.aborted) return ''
     const key = JSON.stringify([path, src])
     let entry = this.items.get(key)
     if (!entry) {

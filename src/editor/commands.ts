@@ -8,7 +8,7 @@ import {
 } from '@codemirror/state'
 import type { SyntaxNode } from '@lezer/common'
 import type { EditorCommand } from './types'
-import { toggleFence, wrapFence } from './fences'
+import { terminalFence, toggleFence, wrapFence } from './fences'
 
 const formats = {
   bold: ['**', '**', 'StrongEmphasis'],
@@ -50,6 +50,7 @@ export function activeCommands(state: EditorState) {
     if (/^(ATX|Setext)Heading/.test(n.name)) active.add(('h' + n.name.slice(-1)) as EditorCommand)
   }
   if (active.has('task')) active.delete('bullet')
+  if (active.has('codeBlock') && terminalFence(state)) active.delete('codeBlock')
   return active
 }
 
@@ -229,7 +230,7 @@ function makeBlock(state: EditorState, action: EditorCommand, value?: string): T
   if (action === 'hr') return replaceSelected(state, before + '---' + after)
   if (action === 'codeBlock') {
     const language = (value || '').replace(/[^\w+#.-]/g, '')
-    const toggle = toggleFence(state, language)
+    const toggle = !terminalFence(state) && toggleFence(state, language)
     if (toggle) return toggle
     const diagram = language === 'mermaid'
     const code =
@@ -255,10 +256,19 @@ export function format(
   value?: string,
 ): TransactionSpec | null {
   if (state.readOnly) return null
+  if (['codeBlock', 'mathBlock', 'hr', 'table'].includes(action)) return makeBlock(state, action, value)
+  // Format the empty paragraph below a final fence, not the delimiter.
+  if (terminalFence(state)) {
+    const from = state.doc.length
+    const exit = state.update({ changes: { from, insert: '\n' }, selection: { anchor: from + 1 } })
+    const spec = format(exit.state, action, value)
+    if (!spec?.changes) return null
+    const changes = exit.state.changes(spec.changes)
+    return changes.empty ? null : { ...spec, changes: exit.changes.compose(changes) }
+  }
   if (Object.hasOwn(formats, action)) return toggleInline(state, action as keyof typeof formats)
   if (headings.test(action) || ['paragraph', 'bullet', 'ordered', 'quote', 'task'].includes(action))
     return transformLines(state, action)
   if (action === 'link' || action === 'image') return makeLink(state, action === 'image', value)
-  if (['codeBlock', 'mathBlock', 'hr', 'table'].includes(action)) return makeBlock(state, action, value)
   return null
 }

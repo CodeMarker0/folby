@@ -129,6 +129,7 @@ export const defaults = {
   font: 'sans' as 'sans' | 'serif' | 'kai' | 'mono',
   autosave: false,
   autoUpdate: true,
+  autoLoadImages: true,
   spellcheck: false,
   restore: true,
   sidebar: true,

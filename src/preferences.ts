@@ -100,6 +100,7 @@ export function preferences(session: Session, apply: () => void, images = false)
     key:
       | 'autosave'
       | 'autoUpdate'
+      | 'autoLoadImages'
       | 'spellcheck'
       | 'restore'
       | 'typewriter'
@@ -245,32 +246,18 @@ export function preferences(session: Session, apply: () => void, images = false)
   content.append(reset)
   content = page(tr('编辑'), PenLine)
   toggle('wheelZoom', tr('按住 Ctrl 滚动调整字号'))
-  toggle('typewriter', tr('打字机模式'), tr('输入时尽量让光标停在页面中间。'))
+  toggle('typewriter', tr('打字机模式'), tr('输入时保持当前行居中'))
   toggle('spellcheck', tr('系统拼写检查'))
   toggle('toc', tr('导出 HTML 时添加目录'))
   content.append(el('h3', '', tr('会话')))
 
-  toggle('restore', tr('启动时恢复标签页'), tr('仅加载当前文稿，其他文稿切换时再读取。'))
-  toggle(
-    'rememberPosition',
-    tr('记住阅读位置'),
-    tr('恢复上次的光标、选区和滚动位置，文件改动后从头开始。'),
-  )
+  toggle('restore', tr('启动时恢复标签页'))
+  toggle('rememberPosition', tr('记住阅读位置'))
   content = page(tr('存储'), HardDrive)
-  toggle('autosave', tr('自动保存'), tr('停止输入 2 秒后写回已有文件。新文稿请先手动保存。'))
-  content.append(
-    el(
-      'div',
-      'privacy-note',
-      tr('恢复草稿始终开启。草稿和历史版本仅保存在本机，未经加密。每份文稿最多保留 40 个历史版本。'),
-    ),
-  )
+  toggle('autosave', tr('自动保存'), tr('停笔 2 秒后保存已有文件'))
+  content.append(el('div', 'privacy-note', tr('草稿和每篇最多 40 个历史版本保存在本机，未经加密。')))
   content.append(el('h3', '', tr('软件更新')))
-  toggle(
-    'autoUpdate',
-    tr('自动更新'),
-    tr('启动后及每隔 6 小时检查一次。安装版在正常退出时更新，便携版仅提示下载。'),
-  )
+  toggle('autoUpdate', tr('自动更新'), tr('每 6 小时检查一次'))
   content.append(updatePanel(root))
   content.append(el('h3', '', tr('本地数据')))
   add(
@@ -310,10 +297,10 @@ export function preferences(session: Session, apply: () => void, images = false)
       tr('清除'),
       'secondary',
     ),
-    tr('历史快照仅存储在本机。'),
   )
   const imageIndex = pages.length
   content = page(tr('图片'), Images)
+  toggle('autoLoadImages', tr('自动加载网络图片'), tr('仅限公网 HTTPS。图片来源可看到你的 IP 地址。'))
   const imagePanel = el('div', 'image-preferences')
   imagePreferences(imagePanel, s, apply)
   content.append(imagePanel)

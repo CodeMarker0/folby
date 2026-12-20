@@ -196,7 +196,6 @@ export class Format {
     if (key === 'table' && this.buttons.get(key)?.offsetWidth)
       return this.tablePicker(this.buttons.get(key)!)
     this.editor.command(key)
-    this.editor.focus()
   }
   private diagram() {
     this.editor.command('codeBlock', 'mermaid')

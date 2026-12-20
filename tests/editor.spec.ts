@@ -40,12 +40,14 @@ async function start(page: Page, text: string) {
       text: sample,
       resolveImage: (src) => {
         window.editorEvents.push('resolve ' + src)
-        return src === '插图/湖 上.png'
-          ? 'data:image/svg+xml;base64,' +
-              btoa(
-                '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="120"><rect fill="blue" width="360" height="120"/></svg>',
-              )
-          : ''
+        if (src !== '插图/湖 上.png') return ''
+        const image = document.createElement('canvas')
+        image.width = 360
+        image.height = 120
+        const ctx = image.getContext('2d')!
+        ctx.fillStyle = 'blue'
+        ctx.fillRect(0, 0, image.width, image.height)
+        return image.toDataURL('image/png')
       },
       onImageFile: (file) => window.editorEvents.push('paste ' + file.name),
       onLink: (href) => window.editorEvents.push('link ' + href),
@@ -207,7 +209,7 @@ test('heading navigation, nested lists, empty task and code fence continuation',
   await page.keyboard.type('```js')
   await page.keyboard.press('Enter')
   await page.keyboard.type('const x = 1')
-  expect(await source(page)).toBe('- [ ] 睡觉\n```js\nconst x = 1\n```')
+  expect(await source(page)).toBe('- [ ] 睡觉\n```js\nconst x = 1\n```\n')
 })
 
 test('IME composition remains intact inside a formatting pair', async ({ page }) => {

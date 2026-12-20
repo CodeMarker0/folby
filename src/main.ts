@@ -54,7 +54,8 @@ import {
   ScanLine,
 } from 'lucide'
 import { MarkdownEditor } from './editor'
-import { ImagePool, exportImage } from './media'
+import { escapeCell, focusedTable } from './editor/table'
+import { exportImage } from './media'
 import { TabStrip } from './tabs'
 import { Stats } from './stats'
 import { IdleController } from './idle'
@@ -178,8 +179,7 @@ const editor = new MarkdownEditor($('#page'), {
     selectionStatus()
   },
   onLink: (href) => run(() => follow(href)),
-  resolveImage: (src, signal) =>
-    imageTools.resolve(src, signal) || previewImages.get(session.active?.path, src, signal),
+  resolveImage: (src, signal) => imageTools.resolve(src, signal),
   onImageFile: (file) =>
     run(async () => {
       const tab = session.active
@@ -379,7 +379,7 @@ function switchTab(last?: Tab) {
     editor.setText(t.text)
     if (t.point) resumePoint(editor.view, t.point)
   }
-  previewImages.clear()
+  imageTools.release()
   updateTabs()
   updateStatus()
   statsController.update(true)
@@ -507,6 +507,7 @@ let appliedLocale = ''
 function apply() {
   const s = session.settings
   configureUpdates(s.autoUpdate)
+  imageTools.configure(s.autoLoadImages)
   setLocale(s.language)
   if (appliedLocale !== getLocale()) {
     appliedLocale = getLocale()
@@ -654,7 +655,6 @@ async function follow(href: string) {
     else notify(tr('未找到这个标题'))
   }
 }
-const previewImages = new ImagePool()
 const idleController = new IdleController({
   active: () => document.hasFocus(),
   hidden: () => document.hidden,
@@ -662,7 +662,7 @@ const idleController = new IdleController({
     if (windows && win) await call('webview_idle', { idle })
   },
   release: () => {
-    previewImages.clear()
+    imageTools.release()
     statsController.release()
     releasePreviews(session.tabs, 0)
   },
@@ -670,21 +670,23 @@ const idleController = new IdleController({
 for (const event of ['focus', 'blur']) window.addEventListener(event, () => idleController.refresh())
 document.addEventListener('visibilitychange', () => idleController.refresh())
 function captureInsertion(tab: Tab) {
-  const { from, to } = editor.view.state.selection.main
+  const { view } = editor
+  const selection = view.state.selection
   const revision = tab.revision
-  return () => {
-    const current = editor.view.state.selection.main
-    return (
+  const cell = focusedTable(view)?.captureInsertion()
+  return {
+    cell,
+    valid: () =>
       tab === session.active &&
       !session.closing &&
       !editor.composing &&
+      !view.state.readOnly &&
       revision === tab.revision &&
-      current.from === from &&
-      current.to === to
-    )
+      view.state.selection.eq(selection) &&
+      (cell ? cell.valid() : !focusedTable(view)),
   }
 }
-async function insertImage(t: Tab, dataUrl?: string, valid = captureInsertion(t)) {
+async function insertImage(t: Tab, dataUrl?: string, { valid, cell } = captureInsertion(t)) {
   if (t !== session.active || session.closing) {
     notify(tr('文稿已切换，请重新插入图片'))
     return
@@ -712,12 +714,20 @@ async function insertImage(t: Tab, dataUrl?: string, valid = captureInsertion(t)
     notify(tr('图片已保存为 {src}', { src }))
     return
   }
-  const { state } = editor.view
-  const { from, to } = state.selection.main
-  const prefix = state.doc.lineAt(from).from === from ? '' : '\n\n'
-  const suffix = state.doc.lineAt(to).to === to ? '\n' : '\n\n'
-  const label = editor.selection.text.replace(/[\[\]\n]/g, '').slice(0, 120) || tr('图片')
-  editor.insert(prefix + '![' + label + '](' + src + ')' + suffix)
+  const selected = cell?.text ?? editor.selection.text
+  const label =
+    selected
+      .slice(0, 120)
+      .replace(/[\[\]\\\r\n]/g, '')
+      .replace(/[\ud800-\udfff]/gu, '') || tr('图片')
+  const image = '![' + label + '](' + src + ')'
+  if (cell) return cell.insert(image)
+  const { doc, selection } = editor.view.state
+  const { from, to } = selection.main
+  if (editor.inTableRow()) return editor.insert(escapeCell(image))
+  const prefix = doc.lineAt(from).from === from ? '' : '\n\n'
+  const suffix = doc.lineAt(to).to === to ? '\n' : '\n\n'
+  editor.insert(prefix + image + suffix)
 }
 
 let publishing = false
@@ -933,7 +943,7 @@ function about() {
     logo,
     el('h2', '', tr('{app} · 栖页', { app: productName })),
     el('p', '', version + tr('   ·   本地 Markdown 编辑器')),
-    el('small', '', tr('使用 Rust、Tauri 和 CodeMirror 构建。文稿、设置和版本历史保存在本机。')),
+    el('small', '', tr('文稿和历史保存在本机。')),
     updatePanel(root),
   )
   show()

@@ -1,0 +1,51 @@
+/* Numbers belong to logical Markdown lines, never the text selection. */
+.qy-live .cm-line:has(.qy-code-continuation) {
+  --qy-code-width: 2ch;
+  background: var(--qy-code-bg);
+  padding-right: 1.25em;
+  font: 0.87em/1.7 var(--font-mono);
+}
+.qy-editor.qy-live .cm-line:is([data-qy-code-line], :has(.qy-code-continuation)) {
+  position: relative;
+  padding-left: calc(var(--qy-code-width) + 3.1em);
+  line-height: 1.7;
+}
+.qy-live .cm-line:is([data-qy-code-line], :has(.qy-code-continuation))::before {
+  content: attr(data-qy-code-line);
+  content: attr(data-qy-code-line) / '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: calc(var(--qy-code-width) + 2.45em);
+  padding-right: 0.82em;
+  text-align: right;
+  border-right: 1px solid var(--border);
+  font-size: 0.84em;
+  line-height: 2.02;
+  color: var(--faint, var(--muted));
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.qy-live .qy-code-close + .cm-line.qy-blank {
+  line-height: var(--line-height);
+}
+/* Existing files without a final LF still have a clickable end position. */
+.qy-live .cm-line.qy-code-terminal {
+  position: relative;
+  padding: 0.72em 0 0;
+  background: transparent;
+  font: inherit;
+}
+.qy-live .cm-line.qy-code-terminal::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.72em;
+  border-radius: 0 0 10px 10px;
+  background: var(--qy-code-bg);
+  pointer-events: none;
+}

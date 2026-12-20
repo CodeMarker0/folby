@@ -53,7 +53,34 @@ test('open full size with the hover menu, configure PicGo, cancel and upload jus
   )
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('test-synthetic')
 })
-test('opening remote image is offline, one explicit fetch supports redisplay and expires on tab switch', async ({
+async function mockRemote(page: Page, mode: 'normal' | 'offline' | 'slow' = 'normal') {
+  await page.evaluate(async (mode) => {
+    const { simulate } = await import('/tests/devHost.ts' as string)
+    const data = await (await fetch('/examples/插图/湖上.webp')).arrayBuffer()
+    let calls = 0
+    simulate('fetch_remote_image', async ({ url }: { url: string }) => {
+      document.body.dataset.count = String(++calls)
+      document.body.dataset.remote = url
+      if (calls === 1 && mode === 'offline') throw Error('offline')
+      if (mode === 'slow')
+        await new Promise((resolve) =>
+          document.addEventListener('finish-image', resolve, { once: true }),
+        )
+      return new Blob(['image/webp\n', data]).arrayBuffer()
+    })
+  }, mode)
+}
+const remoteText =
+  '![预览](' + remote + ')\n\n| 名称 | 预览 |\n| --- | --- |\n| 湖 | ![表格](' + remote + ') |\n\n下一段'
+
+async function toggleImages(page: Page, enabled: boolean) {
+  await page.keyboard.press('Control+,')
+  await page.getByRole('tab', { name: '图片', exact: true }).click()
+  await page.getByLabel('自动加载网络图片').setChecked(enabled)
+  await page.keyboard.press('Escape')
+}
+
+test('HTTPS previews load once for body and table, reuse on redisplay and expire on tab change', async ({
   page,
 }) => {
   const network: string[] = []
@@ -61,33 +88,80 @@ test('opening remote image is offline, one explicit fetch supports redisplay and
     network.push(r.request().url())
     return r.abort()
   })
-  await page.evaluate(async () => {
-    const { simulate } = await import('/tests/devHost.ts' as string)
-    const data = await (await fetch('/examples/插图/湖上.webp')).arrayBuffer()
-    let count = 0
-    simulate('fetch_remote_image', async () => {
-      document.body.dataset.count = String(++count)
-      return new Blob(['image/webp\n', data]).arrayBuffer()
-    })
-  })
+  await mockRemote(page)
   await page.keyboard.press('Control+n')
-  await page.keyboard.insertText('![预览](' + remote + ')\n\n下一段')
-  await expect(image(page)).toHaveClass(/qy-image-error/)
-  await action(page, '加载这张网络图片')
-  await click(page, '取消')
-  await expect(page.locator('body')).not.toHaveAttribute('data-count')
-  await action(page, '加载这张网络图片')
-  await click(page, '加载图片')
-  await expect(image(page).locator('img')).toBeVisible()
-  await page.keyboard.press('Control+e')
-  await page.keyboard.press('Control+e')
-  await expect(image(page).locator('img')).toBeVisible()
-  await page.keyboard.press('Control+Tab')
-  await page.keyboard.press('Control+Tab')
-  await expect(image(page)).toHaveClass(/qy-image-error/)
+  await page.keyboard.insertText(remoteText)
+  const loaded = page.locator('.qy-image img[src^="blob:"]')
+  await expect(loaded).toHaveCount(2)
+  await expect(loaded.last()).toBeVisible()
+  await expect(page.locator('body')).toHaveAttribute('data-remote', remote)
+  expect(
+    await loaded.evaluateAll((imgs) => new Set(imgs.map((el) => el.getAttribute('src'))).size),
+  ).toBe(1)
+  await page.keyboard.press('Control+/')
+  await expect(page.locator('.cm-line')).toHaveText(remoteText.split('\n'))
+  await page.keyboard.press('Control+/')
+  await expect(loaded).toHaveCount(2)
   await expect(page.locator('body')).toHaveAttribute('data-count', '1')
+  await page.keyboard.press('Control+Tab')
+  await page.keyboard.press('Control+Tab')
+  await expect(loaded).toHaveCount(2)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '2')
   expect(network).toEqual([])
 })
+
+test('disabling remote images discards in-flight data and survives restart', async ({ page }) => {
+  await mockRemote(page, 'slow')
+  await page.keyboard.press('Control+n')
+  await page.keyboard.insertText(remoteText)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '1')
+  await toggleImages(page, false)
+  await page.evaluate(() => document.dispatchEvent(new Event('finish-image')))
+  await expect(page.locator('.qy-image-error')).toHaveCount(2)
+  await page.waitForFunction(
+    () => JSON.parse(localStorage.getItem('settings') || '{}').autoLoadImages === false,
+  )
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true')
+  await mockRemote(page)
+  await page.keyboard.press('Control+n')
+  await page.keyboard.insertText(remoteText)
+  await expect(page.locator('.qy-image-error')).toHaveCount(2)
+  await expect(page.locator('body')).not.toHaveAttribute('data-count')
+  await toggleImages(page, true)
+  await expect(page.locator('.qy-image img[src^="blob:"]')).toHaveCount(2)
+  await expect(page.locator('body')).toHaveAttribute('data-count', '1')
+})
+
+test('offline previews can retry without editing the document', async ({ page }) => {
+  await mockRemote(page, 'offline')
+  await page.keyboard.press('Control+n')
+  await page.keyboard.insertText('![湖](' + remote + ')\n\nEnd')
+  await expect(image(page)).toHaveClass(/qy-image-error/)
+  await action(page, '重新加载图片')
+  await expect(image(page).locator('img[src^="blob:"]')).toBeVisible()
+  await expect(page.locator('body')).toHaveAttribute('data-count', '2')
+})
+
+test('HTTP, credentials, local targets and code examples never request a preview', async ({ page }) => {
+  await mockRemote(page)
+  await page.keyboard.press('Control+n')
+  const disallowed = [
+    'http://example.com/a.png',
+    'https://127.1/a.png',
+    'https://usr@cdn.example.com/a.png',
+    'https://localhost/a.png',
+  ]
+  const doc =
+    disallowed.map((src) => '![x](' + src + ')').join('\n\n') +
+    '\n\n~~~md\n![sample](' +
+    remote +
+    ')\n~~~\n\nEnd'
+  await page.keyboard.insertText(doc)
+  await expect(page.locator('.qy-image-error')).toHaveCount(disallowed.length)
+  await expect(page.locator('body')).not.toHaveAttribute('data-count')
+})
+
 test('while a delayed upload is running, a subsequent edit wins', async ({ page }) => {
   await page.keyboard.press('Control+,')
   await page.getByRole('tab', { name: '图片', exact: true }).click()

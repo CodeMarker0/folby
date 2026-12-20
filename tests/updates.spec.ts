@@ -47,7 +47,7 @@ test('offline errors can be retried, downloads stay pending without replacing ed
   await page.getByRole('button', { name: '检查更新' }).click()
   await page.getByRole('button', { name: '重试' }).click()
   await page.getByRole('button', { name: '下载更新' }).click()
-  await expect(page.getByText('已验证 2.0.0，将在正常退出后安装。')).toBeVisible()
+  await expect(page.getByText('退出后安装 2.0.0')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content')).toContainText('未保存的内容')
 })

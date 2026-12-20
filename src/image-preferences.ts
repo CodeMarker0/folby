@@ -16,15 +16,7 @@ export function imagePreferences(root: HTMLElement, s: ImageSettings, apply: () 
   const service = el('label', 'setting-row')
   service.append(el('strong', '', provider), choose)
   const details = el('section', 'host-details')
-  root.append(
-    el(
-      'p',
-      'host-intro',
-      t('粘贴图片保存在文稿旁。右键单张图片可上传，打开文稿不会自动访问图床或远程图片。'),
-    ),
-    service,
-    details,
-  )
+  root.append(el('p', 'host-intro', t('粘贴的图片保存在文稿旁，右键可上传。')), service, details)
   choose.onchange = () => {
     s.imageHost = choose.value as ImageSettings['imageHost']
     render()
@@ -75,9 +67,7 @@ export function imagePreferences(root: HTMLElement, s: ImageSettings, apply: () 
         },
         5,
       ).inputMode = 'numeric'
-      details.append(
-        el('p', 'host-intro', t('请先启动 PicGo 的本地 HTTP 服务。仅连接 127.0.0.1 的 /upload 接口。')),
-      )
+      details.append(el('p', 'host-intro', t('请先启动 PicGo 本地 HTTP 服务。')))
     } else if (s.imageHost === 'multipart') {
       input(
         t('上传地址'),
@@ -107,9 +97,7 @@ export function imagePreferences(root: HTMLElement, s: ImageSettings, apply: () 
         el(
           'p',
           'host-intro',
-          t(
-            '仅限公网 HTTPS，地址中请勿填写密钥或查询参数。路径留空时自动查找。上传时可输入 Bearer 令牌，令牌不写入设置。',
-          ),
+          t('使用公网 HTTPS 地址，不含密钥或查询参数。留空自动识别返回路径。上传时可输入一次性令牌。'),
         ),
       )
     }

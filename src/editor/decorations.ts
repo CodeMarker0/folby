@@ -24,9 +24,11 @@ import { TableWidget } from './table'
 import { isDiagramLanguage, limits } from '../diagrams'
 import { DiagramWidget, showRenderedDiagram } from './diagram'
 import { imeActive } from './composition'
+import { longLines } from './long-lines'
 import { metadataEnd } from './metadata'
 import { labelKey, references } from './references'
 import { editorOptions } from './types'
+import './code-lines.css'
 import {
   BulletWidget,
   CodeHeader,
@@ -367,6 +369,26 @@ function formatInline(view: EditorView) {
       const b = Math.min(last, doc.lineAt(to).number)
       for (let i = a; i <= b; i++) line(doc.line(i).from, cls)
     }
+    const numberCode = (start: number, stop: number) => {
+      const width = Math.max(2, String(stop - start + 1).length)
+      const style = '--qy-code-width:' + width + 'ch'
+      const splits = state.field(longLines, false)
+      for (let n = Math.max(first, start); n <= Math.min(last, stop); n++) {
+        const row = doc.line(n)
+        ranges.push(
+          Decoration.line({
+            attributes: {
+              'data-qy-code-line': String(n - start + 1),
+              style,
+            },
+          }).range(row.from),
+        )
+        if (splits?.size) {
+          const part = splits.iter(row.from)
+          if (part.value && part.from < row.to) mark(part.from, row.to, 'qy-code-continuation')
+        }
+      }
+    }
     for (let i = first; i <= last; i++) {
       const row = doc.line(i)
       if (options.focusMode && (row.from > focusTo || row.to < focusFrom)) line(row.from, 'qy-dim')
@@ -489,6 +511,7 @@ function formatInline(view: EditorView) {
         } else if (name === 'FencedCode' || name === 'CodeBlock') {
           if (name === 'CodeBlock') {
             lines(from, to, 'qy-code')
+            numberCode(doc.lineAt(from).number, doc.lineAt(to).number)
             return false
           }
           const node = ref.node,
@@ -502,12 +525,14 @@ function formatInline(view: EditorView) {
           if (!closed && !language && to - header.to <= 512 && !doc.sliceString(header.to, to).trim())
             return false
           lines(from, to, 'qy-code')
+          numberCode(header.number + 1, doc.lineAt(to).number - (closed ? 1 : 0))
           line(from, 'qy-code-open')
           const editing = touches(state, from, header.to + 1)
           hide(from, header.to, editing, new CodeHeader(language, to - from, !!closed, state.readOnly))
           if (closed) {
             const reveal = touches(state, closing.from - 1, closing.to)
             line(closing.from, reveal ? 'qy-code-close' : 'qy-code-close qy-end')
+            if (!reveal && closing.to === doc.length) line(closing.from, 'qy-code-terminal')
             hide(closing.from, closing.to, reveal)
           }
           return false

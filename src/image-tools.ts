@@ -1,21 +1,12 @@
-import {
-  CloudUpload,
-  Copy,
-  Download,
-  Ellipsis,
-  EyeOff,
-  Image as ImageIcon,
-  Settings2,
-  Scan,
-} from 'lucide'
+import { CloudUpload, Copy, RefreshCw, Ellipsis, Image as ImageIcon, Settings2, Scan } from 'lucide'
 import type { MarkdownEditor } from './editor'
-import { destination, ManualImages, publicHttps, type ImageHost } from './image-policy'
-import { imageBlob, local } from './media'
+import { destination, publicHttps, type ImageHost } from './image-policy'
+import { imageBlob, ImagePool, local } from './media'
 import { call } from './host'
 import { progress } from './progress'
 import type { Session } from './session'
 import { t } from './i18n'
-import { btn, confirmChoice, dialog, el, label, menu, notify, palette, type Items } from './ui'
+import { btn, dialog, el, label, menu, notify, palette, type Items } from './ui'
 
 function confirmUpload(src: string, host: ImageHost) {
   return new Promise<string | null>((resolve) => {
@@ -82,12 +73,17 @@ function showResult(url: string) {
 }
 
 export class ImageTools {
-  private remote = new ManualImages()
+  private local = new ImagePool()
+  private autoLoad = false
+  private remote = new ImagePool(
+    async (_, url) => imageBlob(await call<ArrayBuffer>('fetch_remote_image', { url })),
+    16 * 1024 * 1024,
+    10,
+  )
   private epoch = 0
   private hovered?: HTMLElement
   private trigger = btn('', Ellipsis, () => this.show(), '', '', 'image-actions')
   private uploading = false
-  private fetching = false
   constructor(
     private editor: MarkdownEditor,
     private session: Session,
@@ -134,14 +130,27 @@ export class ImageTools {
       true,
     )
   }
+  release() {
+    this.local.clear()
+    this.remote.clear()
+  }
   reset() {
     this.epoch++
-    this.remote.clear()
+    this.remote.clear(true)
     this.hovered = undefined
     this.trigger.hidden = true
   }
+  configure(autoLoad: boolean) {
+    if (autoLoad === this.autoLoad) return
+    this.autoLoad = autoLoad
+    if (!autoLoad) this.remote.clear(true)
+    this.editor.refreshImage()
+  }
   resolve(src: string, signal: AbortSignal) {
-    return this.remote.get(src, signal)
+    const url = this.autoLoad && publicHttps(src)
+    return url
+      ? this.remote.acquire('', url, signal)
+      : this.local.get(this.session.active?.path, src, signal)
   }
   list() {
     const boxes = Array.from(
@@ -171,23 +180,15 @@ export class ImageTools {
     if (!src || !box?.isConnected) return
     const rect = box.getBoundingClientRect()
     const range = this.editor.imageRange(box)
-    const cached = this.remote.has(src)
-    const remote = !!publicHttps(src)
+    const url = this.autoLoad && publicHttps(src)
     const items: Items = [
       !!box.querySelector('img[src]') && { name: t('放大查看'), glyph: Scan, fn: () => this.zoom(box) },
-      remote &&
-        !cached && {
-          name: t('加载这张网络图片'),
-          glyph: Download,
-          disabled: this.fetching,
-          fn: () => this.download(src),
-        },
-      remote &&
-        cached && {
-          name: t('清除网络预览'),
-          glyph: EyeOff,
+      !!url &&
+        box.classList.contains('qy-image-error') && {
+          name: t('重新加载图片'),
+          glyph: RefreshCw,
           fn: () => {
-            this.remote.remove(src)
+            this.remote.forget('', url)
             this.editor.refreshImage(src)
           },
         },
@@ -236,31 +237,6 @@ export class ImageTools {
     content.append(preview)
     show()
   }
-  private async download(src: string) {
-    const epoch = this.epoch
-    if (this.fetching || !publicHttps(src)) return
-    if (
-      (await confirmChoice(
-        t('从网络加载图片？'),
-        t('这将向以下地址发送一次请求。仅在本页临时预览。') + '\n\n' + src,
-        [t('加载图片'), t('取消')],
-      )) !== 0 ||
-      epoch !== this.epoch
-    )
-      return
-    this.fetching = true
-    const task = progress(t('正在加载图片…'), new URL(src).hostname)
-    try {
-      const image = imageBlob(await call<ArrayBuffer>('fetch_remote_image', { url: src }))
-      if (epoch !== this.epoch) return
-      this.remote.add(src, image)
-      this.editor.refreshImage(src)
-      notify(t('网络图片已载入'))
-    } finally {
-      task.close()
-      this.fetching = false
-    }
-  }
   private async upload(box: HTMLElement, range: NonNullable<ReturnType<MarkdownEditor['imageRange']>>) {
     if (this.uploading) return
     const tab = this.session.active
@@ -299,7 +275,7 @@ export class ImageTools {
         return
       }
       this.editor.view.dispatch({
-        changes: { from: range.urlFrom, to: range.urlTo, insert: url },
+        changes: { from: range.urlFrom, to: range.urlTo, insert: url.replaceAll('|', '%7C') },
         userEvent: 'input.upload',
       })
       if (document.activeElement === document.body || this.editor.view.hasFocus) this.editor.focus()

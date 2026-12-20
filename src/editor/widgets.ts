@@ -155,9 +155,41 @@ export class CodeHeader extends LocalizedWidget {
 
 const imageLifetimes = new WeakMap<HTMLElement, AbortController>()
 const imageRefreshers = new WeakMap<HTMLElement, () => void>()
-export function refreshVisibleImages(view: EditorView, source: string) {
+const resolvedPreview = /^(?:blob:|data:image\/(?:png|jpeg|gif|webp|bmp|avif);base64,)/i
+
+// A table is a single block in CodeMirror's viewport. Observe its images
+// individually, sharing a single observer with prose in the same scroller.
+const observers = new WeakMap<HTMLElement, IntersectionObserver>()
+const waiting = new WeakMap<Element, () => void>()
+function whenNear(view: EditorView, box: HTMLElement, signal: AbortSignal, load: () => void) {
+  const root = view.scrollDOM
+  let observer = observers.get(root)
+  if (!observer) {
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) if (entry.isIntersecting) waiting.get(entry.target)?.()
+      },
+      { root, rootMargin: '300px' },
+    )
+    observers.set(root, observer)
+  }
+  const stop = () => {
+    observer.unobserve(box)
+    waiting.delete(box)
+  }
+  waiting.set(box, () => {
+    stop()
+    signal.removeEventListener('abort', stop)
+    if (!signal.aborted && box.isConnected) load()
+  })
+  signal.addEventListener('abort', stop, { once: true })
+  observer.observe(box)
+}
+
+export function refreshVisibleImages(view: EditorView, source?: string) {
   for (const box of view.contentDOM.querySelectorAll<HTMLElement>('.qy-image[data-qy-src]')) {
-    if (box.dataset.qySrc === source) imageRefreshers.get(box)?.()
+    const src = box.dataset.qySrc!
+    if (source === undefined ? /^https:\/\//i.test(src) : src === source) imageRefreshers.get(box)?.()
   }
 }
 export class ImageWidget extends LocalizedWidget {
@@ -169,7 +201,7 @@ export class ImageWidget extends LocalizedWidget {
   constructor(
     readonly source: string,
     readonly alt: string,
-    readonly offset: number,
+    readonly offset: number | null,
     readonly resolver: EditorOptions['resolveImage'],
   ) {
     super()
@@ -186,7 +218,8 @@ export class ImageWidget extends LocalizedWidget {
     const box = document.createElement('span')
     box.className = 'qy-image'
     if (this.source.length <= 4096) box.dataset.qySrc = this.source
-    reveal(box, view, this.offset)
+    // A table cell owns its own native selection and click handler.
+    if (this.offset !== null) reveal(box, view, this.offset)
     const refresh = () => this.load(box, view)
     imageRefreshers.set(box, refresh)
     refresh()
@@ -217,21 +250,30 @@ export class ImageWidget extends LocalizedWidget {
       if (!lifetime.signal.aborted) view.requestMeasure()
     }
     // Always go through the shell's local-path and remote-image policy.
-    Promise.resolve()
-      .then(() => (lifetime.signal.aborted ? '' : this.resolver?.(this.source, lifetime.signal)))
-      .then((url) => {
+    const resolve = async () => {
+      try {
+        const url = await this.resolver?.(this.source, lifetime.signal)
         if (lifetime.signal.aborted || !box.isConnected) return
-        if (url) img.src = url
+        // Never let a raw network address bypass the shell's resolver.
+        if (url && resolvedPreview.test(url)) img.src = url
         else fail()
-      })
-      .catch(fail)
+      } catch {
+        fail()
+      }
+    }
+    queueMicrotask(() => {
+      if (lifetime.signal.aborted || !box.isConnected) return
+      if (/^https:\/\//i.test(this.source) && typeof IntersectionObserver !== 'undefined')
+        whenNear(view, box, lifetime.signal, resolve)
+      else void resolve()
+    })
   }
 }
 
 export class FormulaWidget extends LocalizedWidget {
   constructor(
     readonly formula: string,
-    readonly offset: number,
+    readonly offset: number | null,
     readonly display: boolean,
   ) {
     super()
@@ -245,7 +287,7 @@ export class FormulaWidget extends LocalizedWidget {
     const el = document.createElement(this.display ? 'div' : 'span')
     el.className = this.display ? 'qy-math qy-math-block' : 'qy-math'
     el.textContent = this.formula
-    reveal(el, view, this.offset)
+    if (this.offset !== null) reveal(el, view, this.offset)
     void Promise.all([import('katex'), import('katex/dist/katex.min.css')])
       .then(([{ default: katex }]) => {
         if (!el.isConnected) return

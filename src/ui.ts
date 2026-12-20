@@ -195,6 +195,7 @@ function keyList(body: HTMLElement, target?: HTMLInputElement) {
 export function menu(anchor: Anchor, items: Items, cls = '', initial = false, onClose?: Fn) {
   const list = el('div', 'menu ' + cls)
   list.setAttribute('role', 'menu')
+  list.onmousedown = (e) => e.preventDefault()
   for (const item of items) {
     if (item === null) list.append(el('hr'))
     else if (item) list.append(row(item, dismiss))

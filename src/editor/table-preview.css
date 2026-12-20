@@ -7,3 +7,28 @@
 .qy-live .qy-table .qy-note {
   font-weight: 600;
 }
+
+.qy-table .qy-image {
+  vertical-align: middle;
+}
+.qy-table .qy-image img {
+  max-height: 12em;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.qy-table .qy-image-error {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.qy-table .qy-math:not(.qy-math-block) {
+  display: inline-block;
+  vertical-align: middle;
+  overflow: auto hidden;
+}
+.qy-table .qy-math-block {
+  overflow: auto hidden;
+  padding-block: 0.15em;
+}
+.qy-table .qy-math-block .katex-display {
+  margin: 0.25em 0;
+}

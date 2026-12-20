@@ -116,7 +116,7 @@ for (const sourceMode of [false, true]) {
       expect(await source(page)).toBe(ticks + 'python')
       await page.keyboard.press('Enter')
       await page.keyboard.insertText('def run(): pass')
-      const expected = ticks + 'python\ndef run(): pass' + (sourceMode ? '' : '\n' + ticks)
+      const expected = ticks + 'python\ndef run(): pass' + (sourceMode ? '' : '\n' + ticks + '\n')
       expect(await source(page)).toBe(expected)
       await expect(page.locator('.qy-token-keyword').first()).toHaveText('def')
     },
@@ -148,7 +148,7 @@ test('typing an alias and pressing Enter preserves the spelling and follows ordi
   await expect(option(page, 'Python')).toBeVisible()
   await page.keyboard.press('Enter')
   await page.keyboard.insertText(body)
-  expect(await source(page)).toBe('~~~py\n' + body + '\n~~~')
+  expect(await source(page)).toBe('~~~py\n' + body + '\n~~~\n')
   await expect(page.locator(lang)).toHaveText('Python')
   await expect(page.locator('.qy-code .qy-token-keyword').first()).toHaveText('def')
 })

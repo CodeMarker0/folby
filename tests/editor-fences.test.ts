@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state'
-import { format } from '../src/editor/commands'
+import { activeCommands, format } from '../src/editor/commands'
 import { completeFence, deleteFence, fencedBlock, fenceHistory, leaveFence } from '../src/editor/fences'
 import { markdownSupport } from '../src/editor/language'
 import { editorOptions } from '../src/editor/types'
@@ -143,10 +143,60 @@ describe('live Markdown code block boundaries', () => {
     expect(leaveFence(state(adjacent, withTyped.selection.main.head), true)).toBeNull()
   })
 
+  it('reserves one exit line at the end, reuses blank lines, and removes only its own padding', () => {
+    for (const [suffix, after] of [
+      ['', '\n'],
+      ['\n', '\n'],
+      ['\n正文', '\n\n正文'],
+      ['\n\n正文', '\n\n正文'],
+      ['\n\n\n正文', '\n\n\n正文'],
+    ]) {
+      const sample = '  ~~~js' + suffix
+      const s = state(sample, 7)
+      const completed = apply(s, completeFence(s, s.doc.line(1), '  ', '~~~'))
+      expect(completed.doc.toString()).toBe('  ~~~js\n  \n  ~~~' + after)
+      const outside = apply(completed, leaveFence(completed))
+      expect(outside.doc.eq(completed.doc)).toBe(true)
+      expect(outside.doc.lineAt(outside.selection.main.head).text).toBe('')
+      expect(erase(completed, -1).doc.toString()).toBe(suffix)
+    }
+  })
+
+  it('distinguishes a typed closer from a literal example, a later block and source input', () => {
+    const type = (doc: string, at: number, raw = false) => {
+      const s = state(doc, at, at, raw)
+      return s.update({ ...s.replaceSelection('~'), userEvent: 'input.type' }).state.doc.toString()
+    }
+    expect(type('~~~js\nx\n~~', 10)).toBe('~~~js\nx\n~~~\n')
+    expect(type('~~~js\nx\n~~', 10, true)).toBe('~~~js\nx\n~~~')
+    expect(type('~~~~md\nx\n~~', 11)).toBe('~~~~md\nx\n~~~')
+    expect(type('~~~md\nx\n~~\n~~~\n正文', 10)).toBe('~~~md\nx\n~~~\n~~~\n正文')
+  })
+
   it('switches existing code to Mermaid without deleting attributes, code or neighboring prose', () => {
     const text = '前文\n```js title="示例"\nflowchart LR\nA-->B\n```\n后文'
     const changed = toolbar(state(text, text.indexOf('flowchart')), 'mermaid')
     expect(changed.doc.toString()).toBe(text.replace('```js', '```mermaid'))
+  })
+
+  it('keeps the closing marker intact when formatting or repeating insertion at an old EOF', () => {
+    const text = '~~~rust\nfn main() {}\n~~~'
+    const old = state(text, text.length)
+    expect(activeCommands(old).has('codeBlock')).toBe(false)
+    for (const [command, prefix] of [
+      ['bold', '****'],
+      ['h2', '## '],
+      ['task', '- [ ] '],
+    ] as const) {
+      expect(apply(old, format(old, command)).doc.toString()).toBe(text + '\n' + prefix)
+    }
+    let current = old
+    for (let i = 0; i < 3; i++) {
+      const added = toolbar(current)
+      expect(added.doc.toString()).toBe(text + '\n\n```\n\n```\n')
+      current = erase(added, -1)
+      expect(current.doc.toString()).toBe(text)
+    }
   })
 
   it('leaves literal delete and enter behavior to source mode, and protects read-only documents', () => {

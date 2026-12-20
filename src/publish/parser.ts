@@ -2,6 +2,7 @@ import MarkdownIt, { type Delimiter, type StateBlock, type StateInline, type Tok
 import footnotes from 'markdown-it-footnote'
 import { t } from '../i18n'
 import { quotePrefix } from '../table-quote'
+import { tableFormula } from '../table-math'
 import { isDiagramLanguage } from '../diagrams'
 
 // Use markdown-it's delimiter stack so code spans, escaped markers and nested
@@ -133,14 +134,21 @@ function withoutMetadata(source: string) {
   return text.slice(front[0].length)
 }
 
-// Use the raw cell prefix to distinguish escaped markers from real quotes.
-function tableQuote(block: Token) {
+// Check the raw cell to keep escaped markers and inline code literal.
+function tablePreview(block: Token) {
   const children = block.children
   const first = children?.[0]
-  if (!children || first?.type !== 'text') return
+  if (!children) return
   const prefix = quotePrefix(block.content)
-  if (!prefix || !first.content.startsWith(prefix)) return
-  first.content = first.content.slice(prefix.length)
+  const formula = tableFormula(block.content.slice(prefix.length))
+  if (formula) {
+    const math = new MarkdownIt.Token('math_block', '', 0)
+    math.content = formula
+    children.splice(0, children.length, math)
+  } else if (prefix && first?.type === 'text' && first.content.startsWith(prefix)) {
+    first.content = first.content.slice(prefix.length)
+  } else return
+  if (!prefix) return
   children.unshift(new MarkdownIt.Token('blockquote_open', 'blockquote', 1))
   children.push(new MarkdownIt.Token('blockquote_close', 'blockquote', -1))
 }
@@ -218,11 +226,11 @@ export function parse(markdown: string) {
     }
     if (block.type === 'inline') {
       const before = tokens[i - 1]?.type
-      if (before === 'td_open' || before === 'th_open') tableQuote(block)
+      if (before === 'td_open' || before === 'th_open') tablePreview(block)
       else taskList(tokens, i)
     }
     for (const span of block.children ?? []) {
-      if (span.type === 'math_inline') math = true
+      if (span.type === 'math_inline' || span.type === 'math_block') math = true
       if (span.type === 'image') {
         const url = String(span.attrGet('src') || '')
         images.set(url, (images.get(url) ?? 0) + 1)

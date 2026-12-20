@@ -29,12 +29,19 @@ import { BodyComposition, imeActive } from './composition'
 import { codeLanguageCompletions } from './code-language-picker'
 import { blockDecorations, liveMarkdown } from './decorations'
 import { previewDiagram } from './diagram'
-import { completeFence, deleteFence, fenceHistory, leaveFence } from './fences'
+import {
+  completeFence,
+  crossFence,
+  deleteFence,
+  fenceHistory,
+  leaveFence,
+  terminalFence,
+} from './fences'
 import { highlighting } from './language'
 import { longLines } from './long-lines'
 import { documentMarkdown, refreshWindow, structure } from './manuscript'
 import { findPanel, showSearch, searchPanelState, restorePanel } from './search'
-import { focusedTable } from './table'
+import { focusedTable, tableImagePosition } from './table'
 import { createTableOnEnter } from './table-create'
 import { refreshVisibleImages } from './widgets'
 import {
@@ -117,7 +124,7 @@ function closeFence(view: EditorView, exit = false) {
   if (exit) return false
   const line = state.doc.lineAt(head)
   if (head !== line.to) return false
-  const fence = /^( {0,3})(`{3,}|~{3,}|\$\$)[\w+#.-]*\s*$/.exec(line.text)
+  const fence = /^( {0,3})(`{3,}|~{3,}|\$\$)[ \t]*[\w+#.-]*\s*$/.exec(line.text)
   if (!fence) return false
   const block = syntaxTree(state).resolve(line.from + fence[1].length, 1)
   const parent = block.name === 'CodeMark' ? block.parent : block
@@ -303,6 +310,7 @@ export class MarkdownEditor {
         if (changes) this.options.onChange?.(this.markdown, changes)
         this.options.onSelection?.(this.selection)
       },
+      terminalFence,
     )
   }
 
@@ -340,6 +348,10 @@ export class MarkdownEditor {
           },
         }),
         keymap.of([
+          { key: 'ArrowDown', run: (view) => crossFence(view, true, true) },
+          { key: 'ArrowUp', run: (view) => crossFence(view, false, true) },
+          { key: 'ArrowRight', run: (view) => crossFence(view, true, false) },
+          { key: 'ArrowLeft', run: (view) => crossFence(view, false, false) },
           { key: 'Home', run: (view) => firstColumn(view, 'Home') },
           { key: 'Mod-Enter', run: (view) => closeFence(view, true) },
           { key: 'Enter', run: (view) => closeFence(view) || firstColumn(view, 'Enter') },
@@ -478,16 +490,19 @@ export class MarkdownEditor {
     }
   }
 
-  refreshImage(source: string) {
+  refreshImage(source?: string) {
     refreshVisibleImages(this.view, source)
   }
 
   /** The URL includes angle brackets when the file name contains spaces.
    * Reference-style images have no independent URL to replace. */
   imageRange(element: Element) {
-    const box = element.closest('.qy-image')
+    const box = element.closest<HTMLElement>('.qy-image')
     if (!box || !this.view.contentDOM.contains(box)) return
-    const pos = this.view.posAtDOM(box)
+    const pos = box.hasAttribute('data-qy-image-offset')
+      ? tableImagePosition(box)
+      : this.view.posAtDOM(box)
+    if (pos == null) return
     const { state } = this.view
     for (let node: SyntaxNode | null = syntaxTree(state).resolve(pos, 1); node; node = node.parent) {
       if (node.name !== 'Image' || node.from !== pos) continue
@@ -501,6 +516,15 @@ export class MarkdownEditor {
         source: state.sliceDoc(url.from, url.to).replace(/^<(.*)>$/, '$1'),
       }
     }
+  }
+
+  inTableRow() {
+    const { state } = this.view
+    const { from, to } = state.selection.main
+    for (let node: SyntaxNode | null = syntaxTree(state).resolve(from, 1); node; node = node.parent) {
+      if (node.name === 'TableHeader' || node.name === 'TableRow') return to <= node.to
+    }
+    return false
   }
 
   command(action: EditorCommand, value?: string): boolean {
@@ -531,6 +555,7 @@ export class MarkdownEditor {
       case 'replace':
         return showSearch(view, true)
     }
+    if (action === 'mathBlock' && this.inTableRow()) action = 'math'
     const change = format(view.state, action, value)
     if (!change) return false
     view.dispatch(change)

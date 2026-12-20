@@ -98,6 +98,7 @@ const typed = StateField.define<boolean>({
 export const fenceHistory = [
   generated,
   typed,
+  EditorState.transactionFilter.of(completeTypedClose),
   EditorState.transactionExtender.of((tr) => {
     const state = tr.startState
     if (
@@ -165,6 +166,58 @@ function tracked(state: EditorState, open: Line, close: Line) {
   return frame
 }
 
+const markerLine = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
+
+export function terminalFence(state: EditorState) {
+  const { doc } = state
+  const { head, empty } = state.selection.main
+  return (
+    empty &&
+    head === doc.length &&
+    !state.facet(editorOptions).source &&
+    markerLine.test(doc.lineAt(head).text) &&
+    fencedBlock(state, head)?.close?.to === head
+  )
+}
+
+// A final delimiter in a file without a trailing LF is a visual exit line.
+// Delay writing the newline until the user actually types there.
+function completeTypedClose(tr: Transaction): TransactionSpec | readonly TransactionSpec[] {
+  if (!tr.docChanged || (!tr.isUserEvent('input.type') && !tr.isUserEvent('input.paste'))) return tr
+  const state = tr.startState
+  const { head, empty } = state.selection.main
+  if (
+    !empty ||
+    state.readOnly ||
+    state.facet(editorOptions).source ||
+    state.field(imeActive, false) ||
+    state.selection.ranges.length !== 1
+  )
+    return tr
+  const { doc } = state
+  const line = doc.lineAt(head)
+  if (head !== line.to || line.length > 256) return tr
+  const end = tr.newSelection.main.head
+  if (end <= head || tr.newDoc.length - doc.length !== end - head) return tr
+  const first = tr.newDoc.sliceString(head, head + 1)
+  if (first !== '\n' && terminalFence(state))
+    return [tr, { changes: { from: head, insert: '\n' }, sequential: true }]
+  if ((first !== '`' && first !== '~') || end - head > 64) return tr
+  const typed = markerLine.exec(tr.newDoc.sliceString(line.from, end))?.[1]
+  if (!typed) return tr
+  const block = fencedBlock(state, head)
+  if (!block || block.open.number === line.number || !typed.startsWith(block.marker)) return tr
+  const { open, close } = block
+  if (close && (close.number !== line.number + 1 || !tracked(state, open, close))) return tr
+  const last = tr.newDoc.line(close?.number ?? line.number)
+  const after = last.to === tr.newDoc.length || tr.newDoc.line(last.number + 1).length ? '\n' : ''
+  if (last.to === end && !after) return tr
+  return [
+    tr,
+    { changes: { from: end, to: last.to, insert: after }, selection: { anchor: end }, sequential: true },
+  ]
+}
+
 export function wrapFence(
   state: EditorState,
   content: string,
@@ -193,11 +246,12 @@ export function wrapFence(
 export function completeFence(state: EditorState, line: Line, indent: string, marker: string) {
   const body = '\n' + indent
   const insert = body + body + marker
+  const after = line.number === state.doc.lines || state.doc.line(line.number + 1).length ? '\n' : ''
   return changeFence(
     state,
-    { from: line.to, insert },
+    { from: line.to, insert: insert + after },
     EditorSelection.single(line.to + body.length),
-    new Padding(0, 0, false).range(line.from, line.to + insert.length),
+    new Padding(0, after.length, false).range(line.from, line.to + insert.length),
   )
 }
 
@@ -221,8 +275,7 @@ export function leaveFence(state: EditorState, duplicateOnly = false): Transacti
     return null
   const { doc } = state
   const line = doc.lineAt(head)
-  if (duplicateOnly && (head !== line.to || !/^ {0,3}(?:`{3,}|~{3,})[ \t]*$/.test(line.text)))
-    return null
+  if (duplicateOnly && (head !== line.to || !markerLine.test(line.text))) return null
   const block = fencedBlock(state, head)
   if (!block?.close) return null
   const { open, close, marker } = block
@@ -237,11 +290,45 @@ export function leaveFence(state: EditorState, duplicateOnly = false): Transacti
       )
     }
   }
-  if (duplicateOnly) return null
+  // Leave splitting two independent blocks to ordinary Enter.
+  if (
+    duplicateOnly &&
+    (close.number !== line.number || (close.number < doc.lines && doc.line(close.number + 1).length))
+  )
+    return null
   const target = EditorSelection.single(close.to + 1)
   return close.to < doc.length && !doc.line(close.number + 1).length
     ? { selection: target, scrollIntoView: true, userEvent: 'select' }
     : changeFence(state, { from: close.to, insert: '\n' }, target)
+}
+
+// A hidden closing line is not an editable line of code. Check the visual
+// move first so a soft wrap within the last code line remains navigable.
+export function crossFence(view: EditorView, forward: boolean, vertical: boolean) {
+  const { state } = view
+  const {
+    doc,
+    selection: { main },
+  } = state
+  if (
+    !main.empty ||
+    state.facet(editorOptions).source ||
+    view.compositionStarted ||
+    state.field(imeActive, false)
+  )
+    return false
+  const row = doc.lineAt(main.head)
+  if (!vertical && main.head !== (forward ? row.to : row.from)) return false
+  const n = row.number + (forward ? 1 : -1)
+  if (n < 1 || n > doc.lines) return false
+  const line = doc.line(n)
+  if (!markerLine.test(line.text)) return false
+  const block = fencedBlock(state, line.from)
+  if (!block?.close || block.close.number !== n) return false
+  if (vertical && doc.lineAt(view.moveVertically(main, forward).head).number === row.number) return false
+  const anchor = forward ? Math.min(doc.length, line.to + 1) : Math.max(block.open.to, line.from - 1)
+  view.dispatch({ selection: { anchor }, scrollIntoView: true, userEvent: 'select' })
+  return true
 }
 
 function unwrap(state: EditorState, open: Line, close: Line, deleting = false) {

@@ -63,6 +63,26 @@ it('bounds IPC requests and cancels queued images from a previous viewport', asy
   for (const ac of controllers) ac.abort()
   pool.clear()
 })
+
+it('clearing a tab releases active images and drops late replies and queued requests', async () => {
+  const signal = new AbortController().signal
+  const revoke = vi.spyOn(URL, 'revokeObjectURL')
+  const create = vi.spyOn(URL, 'createObjectURL')
+  const read = vi.fn(async () => new Blob(['preview']))
+  const pool = new ImagePool(read, 1024, 4, 1)
+  const current = await pool.acquire('', 'https://example.com/a.png', signal)
+  await pause(0) // Let the reader release its one slot.
+  pool.clear()
+  expect(revoke).not.toHaveBeenCalled()
+  const pending = pool.acquire('', 'https://example.com/b.png', signal)
+  const queued = pool.acquire('', 'https://example.com/c.png', signal)
+  pool.clear(true)
+  expect(await Promise.all([pending, queued])).toEqual(['', ''])
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(create).toHaveBeenCalledTimes(1)
+  expect(revoke).toHaveBeenCalledWith(current)
+})
+
 it('does not request remote or oversized sources, and failed reads do not poison the cache', async () => {
   const io = vi.fn(async () => new Blob(['png'])).mockRejectedValueOnce(Error('missing'))
   const pool = new ImagePool(io)

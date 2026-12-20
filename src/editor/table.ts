@@ -12,7 +12,7 @@ import { editorShortcut } from './shortcuts'
 import { markdownSupport } from './language'
 import { references } from './references'
 import { showSearch } from './search'
-import { changedReferences, followCellReference, showCell } from './table-preview'
+import { changedReferences, clearTablePreviews, followCellReference, showCell } from './table-preview'
 import type { EditorCommand } from './types'
 import './table-preview.css'
 
@@ -171,13 +171,20 @@ class TableView {
   private preview(el: HTMLTableCellElement, cell?: Cell) {
     const dependencies = showCell(
       el,
-      this.view.state,
+      this.view,
       this.from + (cell?.from ?? 0),
       cell?.text ?? '',
       this.metadataEnd,
     )
     if (dependencies.length) this.dependencies.set(el, dependencies)
     else this.dependencies.delete(el)
+  }
+
+  imagePosition(el: HTMLTableCellElement, offset: number) {
+    const row = (el.parentElement as HTMLTableRowElement).rowIndex
+    const cell = this.model.rows[row]?.[el.cellIndex]
+    if (cell && Number.isSafeInteger(offset) && offset >= 0 && offset < cell.text.length)
+      return this.from + cell.from + offset
   }
 
   private refreshReferences() {
@@ -349,11 +356,39 @@ class TableView {
     this.exit(gap ? next + 1 : next)
   }
 
-  // A focused cell owns a separate native selection. Formatting the outer
-  // editor's stale selection here could change an unrelated paragraph.
+  // A native picker can blur a cell. Never fall back to the outer caret.
+  captureInsertion() {
+    const field = this.active
+    if (!field || this.preedit) return
+    const { row, column } = this
+    const from = field.selectionStart ?? 0
+    const to = field.selectionEnd ?? from
+    const valid = () =>
+      this.root.isConnected &&
+      !this.view.state.readOnly &&
+      this.row === row &&
+      this.column === column &&
+      (this.active === field
+        ? field.selectionStart === from && field.selectionEnd === to
+        : !this.active && this.view.root.activeElement === document.body)
+    return {
+      valid,
+      text: field.value.slice(from, to),
+      insert: (markdown: string) => {
+        if (!valid()) return
+        if (!this.active) this.focus(row, column, [from, to])
+        const input = this.active!
+        input.setRangeText(markdown, from, to, 'end')
+        input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }))
+        input.blur()
+      },
+    }
+  }
+
   formatCell(action: EditorCommand, value?: string) {
     const field = this.active
     if (!field || this.view.state.readOnly) return false
+    if (action === 'mathBlock') action = 'math'
     if (!['bold', 'italic', 'strike', 'highlight', 'underline', 'code', 'link', 'math'].includes(action))
       return false
     const state = EditorState.create({
@@ -464,7 +499,7 @@ class TableView {
       // Backspace or cut must still be committed.
       if (input.inputType === 'deleteContentBackward' && this.preedit?.clearingCandidate) return
       if (this.preedit) finish()
-      else change()
+      else change(input.inputType === 'insertFromPaste')
     }
     field.onkeydown = (event) => this.key(event)
     field.onblur = () => {
@@ -476,6 +511,7 @@ class TableView {
       this.view.requestMeasure()
     }
     this.dependencies.delete(el)
+    clearTablePreviews(el)
     el.replaceChildren(field)
     this.active = field
     field.focus({ preventScroll: true })
@@ -503,6 +539,12 @@ export function focusTableCell(
   return true
 }
 
+export function tableImagePosition(box: HTMLElement) {
+  const cell = box.closest<HTMLTableCellElement>('td, th')
+  const root = cell?.closest<HTMLElement>('[data-qy-table]')
+  if (cell && root) return tables.get(root)?.imagePosition(cell, Number(box.dataset.qyImageOffset))
+}
+
 export function focusedTable(view: EditorView) {
   const el = view.root.activeElement
   if (!(el instanceof HTMLInputElement) || !view.dom.contains(el)) return
@@ -523,7 +565,7 @@ export class TableWidget extends WidgetType {
     super()
   }
   ignoreEvent(event: Event) {
-    // Delegate deliberate navigation to the editor's regular link handler.
+    if (event.type === 'paste' && (event as ClipboardEvent).clipboardData?.files.length) return false
     return !followCellReference(event)
   }
   eq(other: this) {
@@ -542,6 +584,10 @@ export class TableWidget extends WidgetType {
       old.readOnly === view.state.readOnly &&
       !!tables.get(dom)?.update(this.from, this.source, this.metadataEnd)
     )
+  }
+  destroy(dom: HTMLElement) {
+    clearTablePreviews(dom)
+    tables.delete(dom)
   }
   toDOM(view: EditorView) {
     const dom = document.createElement('div')

@@ -219,8 +219,10 @@ test('table preview leaves code, comparisons, escaped markers, images and unsafe
   await expect(table.locator('td').nth(2)).toHaveText('> 文字')
   await expect(table.locator('td').nth(4)).toHaveText('<img src="x" onerror="throw 1">')
   await expect(table.locator('td').nth(10)).toHaveText('[未定义][no]')
+  await expect(table.locator('.qy-image-error')).toHaveText('图')
   expect(await source(page)).toBe(sample)
-  expect(await events(page)).toEqual([])
+  // The editor consults the permission-aware resolver for a cached copy.
+  expect(await events(page)).toEqual(['https://images.invalid/pic.png'])
 })
 
 test('table aliases resolve outside the long-manuscript viewport and stay usable in read-only mode', async ({
@@ -264,4 +266,288 @@ test('IME cancel and commit inside a link keep the rest of the table intact', as
   await field.press('Escape')
   await page.evaluate(() => window.tableEditor.command('undo'))
   expect(await source(page)).toBe(doc)
+})
+
+const png =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWMwatryHwAEugJoIULKMgAAAABJRU5ErkJggg=='
+const illustrated = [
+  '开头',
+  '',
+  '| 前缀\\| ![山](<图 集/雪.png> "标题") | $x^2$ |',
+  '| --- | --- |',
+  '| > [![湖][ref]](#湖) | > $$ \\frac{a}{b} $$ |',
+  '| ![](' + png + ') | 距离 $\\|x-y\\|$ |',
+  '',
+  '[ref]: lake.png',
+].join('\n')
+
+declare global {
+  interface Window {
+    mediaRequests: { src: string; signal: AbortSignal }[]
+    resolveSlow: () => void
+    approvedImage?: boolean
+    captureTablePdf: (name: string) => Promise<null>
+    observedImages: () => number
+  }
+}
+
+async function withMedia(page: Page, text: string) {
+  await mount(page, '')
+  await page.evaluate(
+    ({ text, png }) => {
+      window.mediaRequests = []
+      window.tableEditor.configure({
+        resolveImage(src, signal) {
+          window.mediaRequests.push({ src, signal })
+          if (src === 'slow.png')
+            return new Promise<string>((resolve) => {
+              window.resolveSlow = () => resolve(png)
+            })
+          if (/^https:/.test(src) && window.approvedImage === false) return src
+          return png
+        },
+      })
+      window.tableEditor.setText(text)
+    },
+    { text, png },
+  )
+}
+const activeImages = (page: Page) =>
+  page.evaluate(() => window.mediaRequests.filter((r) => !r.signal.aborted).map((r) => r.src))
+
+test('cell images, reference aliases and math share body behavior while clicks edit the cell', async ({
+  page,
+}) => {
+  await withMedia(page, illustrated)
+  const table = page.locator('.qy-table')
+  await expect(table.locator('img[src]')).toHaveCount(3)
+  await expect(table.locator('img').first()).toHaveAttribute('alt', '山')
+  await expect(table.locator('img').last()).toHaveAttribute('alt', '')
+  await expect(table.locator('.katex annotation')).toHaveText(['x^2', '\\frac{a}{b}', '|x-y|'])
+  await expect(table.locator('.qy-quote .katex-display')).toHaveCount(1)
+  expect(await table.locator('.qy-math-block').evaluate((el) => getComputedStyle(el).overflowY)).toBe(
+    'hidden',
+  )
+  expect(await activeImages(page)).toEqual(['图 集/雪.png', 'lake.png', png])
+  const image = table.locator('img[alt="湖"]')
+  await image.click({ modifiers: ['Control'] })
+  expect(await events(page)).toEqual(['#湖'])
+  expect(await image.evaluate((el) => window.tableEditor.imageRange(el))).toBeUndefined()
+  await image.click()
+  const field = table.locator('input')
+  await expect(field).toHaveValue('> [![湖][ref]](#湖)')
+  expect(await activeImages(page)).toEqual(['图 集/雪.png', png])
+  await field.press('Tab')
+  await expect(field).toHaveValue('> $$ \\frac{a}{b} $$')
+  await field.press('Escape')
+  await table.locator('.katex').first().click()
+  await expect(field).toHaveValue('$x^2$')
+  await field.press('Escape')
+  expect(await source(page)).toBe(illustrated)
+})
+
+test('editing an earlier cell or the document before the table keeps image upload ranges exact', async ({
+  page,
+}) => {
+  const sample =
+    '说明\n\n| 字段 | 内容 |\n|---|---|\n| 缩略图 | a\\|b ![小](one.png) ![大](<two 2.png>) |'
+  await withMedia(page, sample)
+  const table = page.locator('.qy-table')
+  const image = table.locator('img[alt="大"]')
+  await table.locator('td').first().click()
+  await table.locator('input').fill('另一张图片')
+  await table.locator('input').press('Escape')
+  await page.evaluate(() =>
+    window.tableEditor.view.dispatch({ changes: { from: 0, insert: '第一段🌱\n\n' } }),
+  )
+  const text = await source(page)
+  expect(await image.evaluate((el) => window.tableEditor.imageRange(el))).toEqual({
+    from: text.indexOf('![大]'),
+    to: text.indexOf('.png>)') + 6,
+    urlFrom: text.indexOf('<two'),
+    urlTo: text.indexOf('.png>)') + 5,
+    source: 'two 2.png',
+  })
+  expect(await page.evaluate(() => window.mediaRequests.length)).toBe(2)
+})
+
+test('aborts obsolete cell images on typing, reference changes, mode switches and editor disposal', async ({
+  page,
+}) => {
+  const sample =
+    '开头\n\n| 来源 | 备注 |\n|---|---|\n| ![旧](slow.png) | ![引用][id] |\n\n[id]: first.png'
+  await withMedia(page, sample)
+  const table = page.locator('.qy-table')
+  await table.locator('td').first().click()
+  const field = table.locator('input')
+  await field.fill('![新](now.png)')
+  await field.press('Escape')
+  await page.evaluate(() => window.resolveSlow())
+  await expect(table.locator('img[alt="新"][src]')).toHaveCount(1)
+  await expect(table.locator('img[alt="旧"]')).toHaveCount(0)
+  expect(await activeImages(page)).toEqual(['first.png', 'now.png'])
+  await page.evaluate(() => {
+    const e = window.tableEditor
+    e.view.dispatch({
+      changes: { from: e.text.indexOf('first.png'), to: e.text.length, insert: 'next.png' },
+    })
+  })
+  expect(await activeImages(page)).toEqual(['now.png', 'next.png'])
+  await page.evaluate(() => window.tableEditor.configure({ source: true }))
+  expect(await activeImages(page)).toEqual([])
+  await page.evaluate(() => window.tableEditor.configure({ source: false }))
+  await expect(table.locator('img[src]')).toHaveCount(2)
+  await page.evaluate(() => window.tableEditor.destroy())
+  expect(await activeImages(page)).toEqual([])
+})
+
+test('table images use the shell resolver for HTTPS and never fetch a raw URL in the browser', async ({
+  page,
+}) => {
+  const remote = 'https://cdn.example.org/picture.png'
+  const network: string[] = []
+  await page.route('https://cdn.example.org/**', (route) => {
+    network.push(route.request().url())
+    return route.abort()
+  })
+  const sample =
+    '说明\n\n![正文](' +
+    remote +
+    ')\n\n| 远程 | 引用 |\n|---|---|\n| ![甲](' +
+    remote +
+    ') | ![乙][link] |\n\n[link]: ' +
+    remote
+  await withMedia(page, sample)
+  const table = page.locator('.qy-table')
+  await expect(table.locator('img[src^="data:image/png"]')).toHaveCount(2)
+  await expect(page.locator('.cm-line img[alt="正文"]')).toHaveAttribute('src', png)
+  expect(await activeImages(page)).toEqual([remote, remote, remote])
+  await page.evaluate((url) => {
+    window.approvedImage = false
+    window.tableEditor.refreshImage(url)
+  }, remote)
+  await expect(table.locator('.qy-image-error')).toHaveText(['甲', '乙'])
+  await expect(page.locator('.cm-line .qy-image-error')).toHaveText('正文')
+  await page.evaluate((url) => {
+    window.approvedImage = true
+    window.tableEditor.refreshImage(url)
+  }, remote)
+  await expect(table.locator('img[src^="data:image/png"]')).toHaveCount(2)
+  expect(network).toEqual([])
+  expect(await source(page)).toBe(sample)
+})
+
+test('prices, incomplete dollar markers and code stay literal alongside valid and invalid formulas', async ({
+  page,
+}) => {
+  const sample = [
+    '| 摘记 | 公式 |',
+    '|---|---|',
+    '| $5 and $6, $a+b$ | `$X$ $$Y$$` |',
+    '| $$ | $$$$ |',
+    '| \\$5 | 保留 $$x$$ 原文 |',
+    '| $\\notARealMacro{z}$ | $$x \\| y$$ |',
+    '| $\\includegraphics{https://blocked.invalid/pic.png}$ | `![图](x.png)` |',
+  ].join('\n')
+  await withMedia(page, sample)
+  const table = page.locator('.qy-table')
+  await expect(table.locator('.qy-formula-error')).toContainText('\\notARealMacro')
+  await expect(table.locator('td').first()).toContainText('$5 and $6, ')
+  await expect(table.locator('td').nth(1)).toHaveText('$X$ $$Y$$')
+  await expect(table.locator('td').nth(5)).toHaveText('保留 $$x$$ 原文')
+  await expect(table.locator('.katex-display annotation')).toHaveText('x | y')
+  await expect(table.locator('img,script,iframe')).toHaveCount(0)
+  expect(await activeImages(page)).toEqual([])
+  expect(await source(page)).toBe(sample)
+})
+
+test('the print article has the same decoded table images and formulas as the editor', async ({
+  page,
+  browserName,
+}) => {
+  await withMedia(page, illustrated)
+  await expect(page.locator('.qy-table img[src]')).toHaveCount(3)
+  await expect(page.locator('.qy-table .katex')).toHaveCount(3)
+  let captured = false
+  await page.exposeFunction('captureTablePdf', async () => {
+    await page.emulateMedia({ media: 'print' })
+    const table = page.locator('#folby-pdf table')
+    await expect(table.locator('img[src^="data:image/png"]')).toHaveCount(3)
+    expect(
+      await table
+        .locator('img')
+        .evaluateAll((items: HTMLImageElement[]) => items.map((img) => [img.alt, img.naturalWidth])),
+    ).toEqual([
+      ['山', 1],
+      ['湖', 1],
+      ['', 1],
+    ])
+    await expect(table.locator('.katex')).toHaveCount(3)
+    await expect(table.locator('blockquote .katex-display')).toHaveCount(1)
+    await expect(table.locator('math mfrac')).toHaveCount(1)
+    if (browserName === 'chromium') {
+      const bytes = await page.pdf({ preferCSSPageSize: true, printBackground: true })
+      expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
+      expect(bytes.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
+    }
+    captured = true
+    await page.emulateMedia({ media: 'screen' })
+    return null
+  })
+  const outcome = await page.evaluate(
+    async ({ sample, png }) => {
+      const modulePath = '/src/publish/index.ts'
+      const { printMarkdown }: typeof import('../src/publish') = await import(modulePath)
+      return printMarkdown(sample, {
+        resolveImage: async () => png,
+        validateDataImage: async (url) => url === png,
+        exportPdf: window.captureTablePdf,
+      })
+    },
+    { sample: illustrated, png },
+  )
+  expect(outcome.warnings).toEqual([])
+  expect(captured).toBe(true)
+  await expect(page.locator('#folby-pdf,iframe')).toHaveCount(0)
+  expect(await source(page)).toBe(illustrated)
+})
+
+test('long tables resolve HTTPS previews near the viewport and release all queued observations', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 940, height: 550 })
+  await withMedia(page, '')
+  const count = 120
+  const image = (i: number) => 'https://cdn.example.org/' + i + '.png'
+  const lines = Array.from({ length: count }, (_, i) => '| ' + i + ' | ![](' + image(i) + ') |')
+  const sample = '开头\n\n| 行 | 网络图片 |\n|---|---|\n' + lines.join('\n') + '\n\n结尾'
+  await page.evaluate((source) => {
+    const waiting = new Set<Element>()
+    const { observe, unobserve } = IntersectionObserver.prototype
+    IntersectionObserver.prototype.observe = function (el) {
+      if (el.matches('.qy-image')) waiting.add(el)
+      observe.call(this, el)
+    }
+    IntersectionObserver.prototype.unobserve = function (el) {
+      waiting.delete(el)
+      unobserve.call(this, el)
+    }
+    window.observedImages = () => waiting.size
+    window.tableEditor.setText(source)
+  }, sample)
+  const boxes = page.locator('.qy-table .qy-image')
+  await expect(boxes).toHaveCount(count)
+  await expect(boxes.first().locator('img')).toHaveAttribute('src', png)
+  const initial = await activeImages(page)
+  expect(initial).toContain(image(0))
+  expect(initial.length).toBeLessThan(40)
+  expect(await page.evaluate(() => window.observedImages())).toBeGreaterThan(70)
+  await boxes.nth(85).scrollIntoViewIfNeeded()
+  await expect(boxes.nth(85).locator('img')).toHaveAttribute('src', png)
+  const after = await activeImages(page)
+  expect(after).toContain(image(85))
+  expect(after).not.toContain(image(45))
+  await page.evaluate(() => window.tableEditor.configure({ source: true }))
+  expect(await activeImages(page)).toEqual([])
+  expect(await page.evaluate(() => window.observedImages())).toBe(0)
 })

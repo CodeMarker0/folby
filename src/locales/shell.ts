@@ -59,7 +59,10 @@ export const shellMessages = {
   '行 {row}，列 {col}': ['Ln {row}, Col {col}', '{row} 行、{col} 列'],
   '选中 {n} 字  /  ': ['{n} selected  /  ', '{n} 字を選択  /  '],
   '选中 {n} 字符  /  ': ['{n} {n|character|characters} selected  /  ', '{n} 文字を選択  /  '],
-  '{count} 字  ·  {minutes} 分钟': ['{count} {count|word|words}  ·  {minutes} min', '{count} 字  ·  {minutes} 分'],
+  '{count} 字  ·  {minutes} 分钟': [
+    '{count} {count|word|words}  ·  {minutes} min',
+    '{count} 字  ·  {minutes} 分',
+  ],
   '{count} / {goal} 字 · 修改写作目标': [
     '{count} / {goal} {goal|word|words} · Edit goal',
     '{count} / {goal} 字 · 目標を編集',
@@ -168,9 +171,9 @@ export const shellMessages = {
   无效的行号: ['Invalid line number', '行番号が無効です'],
   '{app} · 栖页': ['{app}', '{app}'],
   '   ·   本地 Markdown 编辑器': ['   ·   Local Markdown editor', '   ·   ローカル Markdown エディタ'],
-  '使用 Rust、Tauri 和 CodeMirror 构建。文稿、设置和版本历史保存在本机。': [
-    'Built with Rust, Tauri and CodeMirror. Your documents, settings and version history stay on this device.',
-    'Rust、Tauri、CodeMirror を使用。文書、設定、バージョン履歴はこの端末に保存されます。',
+  '文稿和历史保存在本机。': [
+    'Documents and history stay on this device.',
+    '文書と履歴はこの端末に保存されます。',
   ],
   导出: ['Export', '書き出し'],
   更多操作: ['More actions', 'その他の操作'],
@@ -247,32 +250,21 @@ export const shellMessages = {
   恢复默认排版: ['Reset typography', '組版を初期設定に戻す'],
   编辑: ['Editing', '編集'],
   '按住 Ctrl 滚动调整字号': ['Ctrl + scroll to resize text', 'Ctrl とスクロールで文字サイズを変更'],
-  '输入时尽量让光标停在页面中间。': [
-    'Keep the current line near the middle while typing.',
-    '入力中の行を画面の中央付近に保ちます。',
-  ],
+  输入时保持当前行居中: ['Keep the current line centered', '入力行を中央に表示'],
   系统拼写检查: ['System spell check', 'システムのスペルチェック'],
   '导出 HTML 时添加目录': ['Include contents in HTML', 'HTML に目次を追加'],
   会话: ['Session', 'セッション'],
   启动时恢复标签页: ['Reopen tabs on startup', '起動時にタブを復元'],
-  '仅加载当前文稿，其他文稿切换时再读取。': [
-    'Load the active document first. Others load when selected.',
-    '現在の文書を先に開き、他の文書は選択時に読み込みます。',
-  ],
   记住阅读位置: ['Remember reading position', '最後に読んだ位置を記憶'],
-  '恢复上次的光标、选区和滚动位置，文件改动后从头开始。': [
-    'Restore the cursor, selection and scroll position unless the file has changed.',
-    'カーソル、選択範囲、スクロール位置を復元します。ファイルに変更があれば先頭から開きます。',
-  ],
   存储: ['Storage', '保存'],
   自动保存: ['Autosave', '自動保存'],
-  '停止输入 2 秒后写回已有文件。新文稿请先手动保存。': [
-    'Save existing files after 2 seconds of inactivity. Save new documents manually once.',
-    '入力が止まって 2 秒後に保存します。新しい文書は最初に手動で保存してください。',
+  '停笔 2 秒后保存已有文件': [
+    'Save existing files after 2 seconds of inactivity',
+    '入力停止から 2 秒後に既存のファイルを保存',
   ],
-  '恢复草稿始终开启。草稿和历史版本仅保存在本机，未经加密。每份文稿最多保留 40 个历史版本。': [
-    'Draft recovery is always on. Drafts and up to 40 previous versions per file are stored locally without encryption.',
-    '下書きの復元は常に有効です。下書きと文書ごとに最大 40 件の履歴を、この端末に暗号化せず保存します。',
+  '草稿和每篇最多 40 个历史版本保存在本机，未经加密。': [
+    'Drafts and up to 40 versions per document are stored locally without encryption.',
+    '下書きと各文書の履歴（最大 40 件）は端末に暗号化せず保存されます。',
   ],
   本地数据: ['Local data', 'ローカルデータ'],
   清除最近打开记录: ['Clear recent files list', '最近使ったファイルの一覧を消去'],
@@ -287,10 +279,6 @@ export const shellMessages = {
     'この操作は取り消せません。保存済みの文書と復元用の下書きは残ります。',
   ],
   已清空历史: ['Version history cleared', '履歴を消去しました'],
-  '历史快照仅存储在本机。': [
-    'Previous versions are stored only on this device.',
-    '履歴はこの端末だけに保存されます。',
-  ],
   快捷键: ['Shortcuts', 'キー操作'],
   文稿: ['Documents', '文書'],
   新建: ['New', '新規作成'],
