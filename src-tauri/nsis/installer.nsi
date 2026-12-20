@@ -352,7 +352,7 @@ Section Install
   SetOutPath "$INSTDIR"
   IfErrors folby_preflight_failed
   !insertmacro FolbyFiles FolbyPreflightFile
-  !insertmacro RequireClosedEditor
+  !insertmacro RequireClosedEditor staged
   Call FolbyUninstallPrevious
   {{#each resources_dirs}}
     CreateDirectory "$INSTDIR\\{{this}}"
@@ -381,7 +381,7 @@ Section Install
   IntOp $InstalledSize $InstalledSize + ${ESTIMATEDSIZE}
   !insertmacro FolbyRegister "${VERSION}" "$InstalledSize"
   IfErrors folby_publish_failed
-  Call FolbyCleanup
+  Call CleanupUpgradeStage
 
   ; Preserve existing shortcut choices on an in-place update.
   ${If} $PreviousInstallDir == ""
@@ -405,7 +405,7 @@ Section Install
   Goto folby_installed
 
   folby_preflight_failed:
-    Call FolbyCleanup
+    Call CleanupUpgradeStage
     !insertmacro FolbyFail 5 "$(FolbyPreflightError)"
   folby_publish_failed:
     Call FolbyRollback

@@ -1,7 +1,7 @@
 ﻿; Tauri's silent Restart Manager path can terminate a running editor. Stop
 ; before it reaches that path, including when the user has a portable copy open.
 ; tauri-plugin-single-instance owns <identifier>-sim for the app's lifetime.
-!macro RequireClosedEditor
+!macro RequireClosedEditor phase
   Push $9
   System::Call 'kernel32::OpenMutexW(i 0x00100000, i 0, w "${BUNDLEID}-sim") p .r9'
   ${If} $9 != 0
@@ -13,16 +13,24 @@
     ${EndIf}
     DetailPrint "$9"
     Pop $9
+    !if "${phase}" == "staged"
+      Call CleanupUpgradeStage
+    !endif
     SetErrorLevel 2
+    ; Abort leaves an installation-failed page waiting for a click. A
+    ; passive updater has no operator to dismiss it and must not run /R.
+    ${If} $PassiveMode = 1
+      Quit
+    ${EndIf}
     Abort
   ${EndIf}
   Pop $9
 !macroend
 !macro NSIS_HOOK_PREINSTALL
-  !insertmacro RequireClosedEditor
+  !insertmacro RequireClosedEditor initial
 !macroend
 !macro NSIS_HOOK_PREUNINSTALL
-  !insertmacro RequireClosedEditor
+  !insertmacro RequireClosedEditor uninstall
   ; The starter notebook is editable and lives inside AppData. Keep the
   ; explicit /DELETEAPPDATA contract for unattended management only.
   ${If} $DeleteAppDataCheckboxState = 1

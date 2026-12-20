@@ -34,6 +34,10 @@ LangString FolbyRestoreError ${LANG_JAPANESE} "復元が完了しませんでし
     MessageBox MB_ICONSTOP|MB_OK "${text}" /SD IDOK
   ${EndIf}
   SetErrorLevel ${code}
+  ${If} $PassiveMode = 1
+    Call CleanupUpgradeStage
+    Quit
+  ${EndIf}
   Abort
 !macroend
 
@@ -215,7 +219,7 @@ FunctionEnd
   Delete "$FolbyStage\prior\${file}"
 !macroend
 
-Function FolbyCleanup
+Function CleanupUpgradeStage
   ${If} $FolbyStage != ""
   ${AndIf} $FolbyFailedRestore != 1
     SetOutPath "$INSTDIR"
@@ -227,7 +231,7 @@ Function FolbyCleanup
 FunctionEnd
 
 Function .onInstFailed
-  Call FolbyCleanup
+  Call CleanupUpgradeStage
 FunctionEnd
 
 Function FolbyRollback
@@ -240,7 +244,7 @@ Function FolbyRollback
   ${If} $FolbyFailedRestore = 1
     !insertmacro FolbyFail 8 "$(FolbyRestoreError)$\r$\n$FolbyStage"
   ${EndIf}
-  Call FolbyCleanup
+  Call CleanupUpgradeStage
 FunctionEnd
 
 Function FolbyUninstallPrevious
@@ -253,7 +257,7 @@ Function FolbyUninstallPrevious
   ${If} $0 != '"$INSTDIR\uninstall.exe"'
   ${OrIf} $1 != "$ExistingVersion"
   ${OrIfNot} ${FileExists} "$FolbyStage\prior\uninstall.exe"
-    Call FolbyCleanup
+    Call CleanupUpgradeStage
     !insertmacro FolbyFail 3 "$(FolbyRegistrationError)"
   ${EndIf}
   ClearErrors
