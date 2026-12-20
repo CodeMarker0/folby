@@ -1,6 +1,7 @@
 import MarkdownIt, { type Delimiter, type StateBlock, type StateInline, type Token } from 'markdown-it'
 import footnotes from 'markdown-it-footnote'
 import { t } from '../i18n'
+import { quotePrefix } from '../table-quote'
 import { isDiagramLanguage } from '../diagrams'
 
 // Use markdown-it's delimiter stack so code spans, escaped markers and nested
@@ -132,6 +133,18 @@ function withoutMetadata(source: string) {
   return text.slice(front[0].length)
 }
 
+// Use the raw cell prefix to distinguish escaped markers from real quotes.
+function tableQuote(block: Token) {
+  const children = block.children
+  const first = children?.[0]
+  if (!children || first?.type !== 'text') return
+  const prefix = quotePrefix(block.content)
+  if (!prefix || !first.content.startsWith(prefix)) return
+  first.content = first.content.slice(prefix.length)
+  children.unshift(new MarkdownIt.Token('blockquote_open', 'blockquote', 1))
+  children.push(new MarkdownIt.Token('blockquote_close', 'blockquote', -1))
+}
+
 function taskList(tokens: Token[], i: number) {
   if (tokens[i - 1]?.type !== 'paragraph_open' || tokens[i - 2]?.type !== 'list_item_open') return
   const children = tokens[i].children
@@ -203,7 +216,11 @@ export function parse(markdown: string) {
       if (isDiagramLanguage(block.info)) diagrams.push(block)
       else code = true
     }
-    if (block.type === 'inline') taskList(tokens, i)
+    if (block.type === 'inline') {
+      const before = tokens[i - 1]?.type
+      if (before === 'td_open' || before === 'th_open') tableQuote(block)
+      else taskList(tokens, i)
+    }
     for (const span of block.children ?? []) {
       if (span.type === 'math_inline') math = true
       if (span.type === 'image') {

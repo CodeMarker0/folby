@@ -362,6 +362,11 @@ td {
   vertical-align: top;
   overflow-wrap: anywhere;
 }
+th > blockquote,
+td > blockquote {
+  margin: 0;
+  padding: 0 0 0 0.72em;
+}
 th {
   color: var(--heading);
   background: var(--wash);
