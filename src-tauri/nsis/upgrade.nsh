@@ -183,7 +183,6 @@ FunctionEnd
 
 !macro FolbyRegister version size
   ClearErrors
-  WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" "$INSTDIR"
   WriteRegStr SHCTX "${UNINSTKEY}" "MainBinaryName" "${MAINBINARYNAME}.exe"
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "${PRODUCTNAME}"
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayIcon" '"$INSTDIR\${MAINBINARYNAME}.exe"'
@@ -199,6 +198,44 @@ FunctionEnd
     WriteRegStr SHCTX "${UNINSTKEY}" "URLUpdateInfo" "${HOMEPAGE}"
     WriteRegStr SHCTX "${UNINSTKEY}" "HelpLink" "${HOMEPAGE}"
   !endif
+  ; The previous install path may still exist after a normal uninstall.
+  ; Change it only once every uninstall value has been written.
+  ${If} ${Errors}
+    SetErrors
+  ${Else}
+    WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" "$INSTDIR"
+  ${EndIf}
+!macroend
+
+!macro FolbyPublishRegistration
+  ${If} $PreviousInstallDir == ""
+    ; Match SetContext's registry view and keep the new key open until commit.
+    !if "${ARCH}" == "x86"
+      StrCpy $3 0x200
+    !else
+      StrCpy $3 0x100
+    !endif
+    IntOp $1 $3 | 2 ; KEY_SET_VALUE
+    System::Call 'advapi32::RegCreateKeyExW(p 0x80000001, w "${UNINSTKEY}", i 0, p 0, i 0, i r1, p 0, *p .r0, *i .r1) i .r2'
+    ${IfThen} $2 <> 0 ${|} Goto folby_publish_failed ${|}
+    ${If} $1 != 1 ; REG_CREATED_NEW_KEY
+      System::Call 'advapi32::RegCloseKey(p r0)'
+      Goto folby_publish_failed
+    ${EndIf}
+  ${EndIf}
+  !insertmacro FolbyRegister "${VERSION}" "$InstalledSize"
+  ${If} ${Errors}
+    ${If} $PreviousInstallDir == ""
+      ; Nonrecursive: never delete a subtree added by another process.
+      System::Call 'advapi32::RegDeleteKeyExW(p 0x80000001, w "${UNINSTKEY}", i r3, i 0) i .r1'
+      System::Call 'advapi32::RegCloseKey(p r0)'
+      ${IfThen} $1 <> 0 ${|} StrCpy $FolbyFailedRestore 1 ${|}
+    ${EndIf}
+    Goto folby_publish_failed
+  ${EndIf}
+  ${If} $PreviousInstallDir == ""
+    System::Call 'advapi32::RegCloseKey(p r0)'
+  ${EndIf}
 !macroend
 
 !macro FolbyRestoreFile file

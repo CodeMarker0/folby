@@ -379,8 +379,7 @@ Section Install
 
   ${GetSize} "$INSTDIR" "/M=uninstall.exe /S=0K /G=0" $InstalledSize $InstalledFileCount $InstalledDirCount
   IntOp $InstalledSize $InstalledSize + ${ESTIMATEDSIZE}
-  !insertmacro FolbyRegister "${VERSION}" "$InstalledSize"
-  IfErrors folby_publish_failed
+  !insertmacro FolbyPublishRegistration
   Call CleanupUpgradeStage
 
   ; Preserve existing shortcut choices on an in-place update.
