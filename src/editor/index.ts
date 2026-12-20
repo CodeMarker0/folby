@@ -33,6 +33,7 @@ import { longLines } from './long-lines'
 import { documentMarkdown, refreshWindow, structure } from './manuscript'
 import { findPanel, showSearch, searchPanelState, restorePanel } from './search'
 import { focusedTable } from './table'
+import { createTableOnEnter } from './table-create'
 import { refreshVisibleImages } from './widgets'
 import {
   editorOptions,
@@ -297,6 +298,7 @@ export class MarkdownEditor {
         longLines,
         findPanel,
         interactions,
+        createTableOnEnter,
         centerTyping,
         EditorView.domEventHandlers({
           keydown: (event) => {

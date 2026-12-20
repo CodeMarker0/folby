@@ -374,7 +374,38 @@
   padding-right: 0.25em;
   font-size: 0.87em;
 }
-.qy-source .qy-token-heading,
+/* Keep the source font and every literal marker. A matching line-number
+   class aligns the number with the first line, even when the title wraps. */
+.qy-source :is(.qy-h1, .qy-number-h1) {
+  --qy-heading-scale: 1.9;
+}
+.qy-source :is(.qy-h2, .qy-number-h2) {
+  --qy-heading-scale: 1.6;
+}
+.qy-source :is(.qy-h3, .qy-number-h3) {
+  --qy-heading-scale: 1.36;
+}
+.qy-source :is(.qy-h4, .qy-number-h4) {
+  --qy-heading-scale: 1.2;
+}
+.qy-source :is(.qy-h5, .qy-number-h5) {
+  --qy-heading-scale: 1.11;
+}
+.qy-source :is(.qy-h6, .qy-number-h6) {
+  --qy-heading-scale: 1.04;
+}
+.qy-source .cm-line.qy-heading {
+  font-size: calc(1em * var(--qy-heading-scale));
+  line-height: 1.55;
+  padding-block: 0.14em;
+}
+.qy-source .cm-lineNumbers .cm-gutterElement {
+  line-height: calc(var(--font-size) * 0.9 * 1.7);
+}
+.qy-source .cm-lineNumbers .qy-heading-number {
+  line-height: calc(var(--font-size) * 0.9 * var(--qy-heading-scale) * 1.83);
+}
+.qy-source .qy-heading,
 .qy-source .qy-token-bold {
   font-weight: 700;
 }
@@ -388,7 +419,7 @@
   color: var(--qy-code-text);
 }
 .qy-source .qy-token-link,
-.qy-source .qy-token-heading {
+.qy-source .qy-heading .qy-token-heading.qy-token-mark {
   color: var(--accent);
 }
 :is(.qy-source, .qy-code) .qy-token-keyword {

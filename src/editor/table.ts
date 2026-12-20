@@ -2,16 +2,19 @@ import { getLocale, t } from '../i18n'
 import { redo, undo } from '@codemirror/commands'
 import { EditorState } from '@codemirror/state'
 import { WidgetType, type EditorView } from '@codemirror/view'
-import { parser, GFM } from '@lezer/markdown'
+import type { Tree } from '@lezer/common'
 import { CodeXml, Columns2, Rows2, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2 } from 'lucide'
 import { iconButton } from './dom'
 import { format } from './commands'
 import { Preedit } from './composition'
 import { isPreedit } from '../keyboard'
 import { editorShortcut } from './shortcuts'
-import { extras, markdownSupport } from './language'
+import { markdownSupport } from './language'
+import { references } from './references'
 import { showSearch } from './search'
+import { changedReferences, followCellReference, showCell } from './table-preview'
 import type { EditorCommand } from './types'
+import './table-preview.css'
 
 type Cell = { from: number; to: number; text: string }
 type Model = { rows: Cell[][]; separator: Cell[]; width: number }
@@ -19,7 +22,7 @@ type Alignment = 'left' | 'center' | 'right'
 
 // Keep exact offsets for in-place edits, including empty cells. Parsing by
 // split('|') would corrupt escaped pipes, padding, and optional outer bars.
-function parseRow(line: string, offset: number): Cell[] {
+export function parseRow(line: string, offset: number): Cell[] {
   const bounds = [-1]
   for (let i = 0; i < line.length; i++) {
     if (line[i] === '\\') i++
@@ -64,35 +67,9 @@ export function escapeCell(text: string) {
   return result
 }
 
-const inline = parser.configure([GFM, extras])
-const marks = new Map<string, [string, number, number]>([
-  ['StrongEmphasis', ['strong', 2, 2]],
-  ['Emphasis', ['em', 1, 1]],
-  ['InlineCode', ['code', 1, 1]],
-  ['Underline', ['u', 3, 4]],
-  ['Strikethrough', ['s', 2, 2]],
-  ['Highlight', ['mark', 2, 2]],
-])
-
-// A cell is never inserted as HTML, even if the Markdown contains HTML.
-function showCell(el: HTMLElement, text: string) {
-  el.replaceChildren()
-  text = text.replace(/\\\|/g, '|')
-  let index = 0
-  for (const span of inline.parseInline(text, 0)) {
-    const mark = marks.get(inline.nodeSet.types[span.type].name)
-    if (!mark) continue
-    const [tag, start, end] = mark
-    const child = document.createElement(tag)
-    child.textContent = text.slice(span.from + start, span.to - end)
-    el.append(text.slice(index, span.from), child)
-    index = span.to
-  }
-  el.append(text.slice(index))
-}
-
 class TableView {
   private table = document.createElement('table')
+  private dependencies = new Map<HTMLTableCellElement, ReturnType<typeof showCell>>()
   private model: Model
   private row = 0
   private column = 0
@@ -131,6 +108,7 @@ class TableView {
     private view: EditorView,
     private from: number,
     private source: string,
+    private metadataEnd: number,
   ) {
     this.model = parseTable(source)
     root.className = 'qy-table'
@@ -162,10 +140,10 @@ class TableView {
         const el = document.createElement(r ? 'td' : 'th')
         el.style.textAlign = align(this.model.separator[c])
         row.append(el)
-        showCell(el, cells[c]?.text ?? '')
+        this.preview(el, cells[c])
         if (!view.state.readOnly) {
           el.onmousedown = (event) => {
-            if (event.button !== 0 || event.target === this.active) return
+            if (event.button !== 0 || event.target === this.active || followCellReference(event)) return
             event.preventDefault()
             this.focus(r, c)
           }
@@ -173,6 +151,28 @@ class TableView {
       }
     })
     this.updateTools()
+  }
+
+  private preview(el: HTMLTableCellElement, cell?: Cell) {
+    const dependencies = showCell(
+      el,
+      this.view.state,
+      this.from + (cell?.from ?? 0),
+      cell?.text ?? '',
+      this.metadataEnd,
+    )
+    if (dependencies.length) this.dependencies.set(el, dependencies)
+    else this.dependencies.delete(el)
+  }
+
+  private refreshReferences() {
+    if (!this.dependencies.size) return
+    const definitions = references(this.view.state, this.metadataEnd)
+    for (const [el, dependencies] of this.dependencies) {
+      if (!changedReferences(dependencies, definitions)) continue
+      const row = (el.parentElement as HTMLTableRowElement).rowIndex
+      this.preview(el, this.model.rows[row][el.cellIndex])
+    }
   }
 
   private updateTools() {
@@ -186,10 +186,12 @@ class TableView {
     )
   }
 
-  update(from: number, source: string) {
+  update(from: number, source: string, metadataEnd: number) {
+    this.metadataEnd = metadataEnd
     if (source === this.source) {
       this.from = from
       this.root.dataset.qyTable = String(from)
+      this.refreshReferences()
       return true
     }
     const next = parseTable(source)
@@ -206,10 +208,11 @@ class TableView {
         if (this.active && r === this.row && c === this.column) {
           if (escapeCell(this.active.value).trim() !== text)
             this.active.value = text.replace(/\\\|/g, '|')
-        } else showCell(el, text)
+        } else this.preview(el, next.rows[r][c])
       }
     }
     this.model = next
+    this.refreshReferences()
     this.updateTools()
     return true
   }
@@ -233,8 +236,7 @@ class TableView {
   private replace(cells: string[][], row: number, column: number) {
     const next = cells.map((line) => '| ' + line.join(' | ') + ' |').join('\n')
     this.commit(0, this.source.length, next)
-    const el = this.view.dom.querySelector<HTMLElement>('[data-qy-table="' + this.from + '"]')
-    if (el) tables.get(el)?.focus(row, column)
+    focusTableCell(this.view, this.from, row, column)
   }
 
   private resize(axis: 'row' | 'column', add: boolean) {
@@ -276,8 +278,16 @@ class TableView {
     this.view.focus()
   }
 
-  leave() {
-    this.exit(this.from + this.source.length + 1)
+  leave(escape = false) {
+    const { doc } = this.view.state
+    const end = this.from + this.source.length
+    // Leaving an unmodified final table must not mark the file dirty.
+    if (escape && end === doc.length) return this.exit(this.from > 0 ? this.from - 1 : end)
+    const next = end + 1
+    // Preserve the GFM separator when a second empty line is available.
+    // An Enter-created table already reserved this space in its undo group.
+    const gap = next < doc.length && !doc.lineAt(next).length && !doc.lineAt(next + 1).length
+    this.exit(gap ? next + 1 : next)
   }
 
   // A focused cell owns a separate native selection. Formatting the outer
@@ -307,9 +317,7 @@ class TableView {
     const step = event.shiftKey ? -1 : 1
     const columns = this.model.width
     if (event.key === 'Escape') {
-      // Leaving an unmodified final table must not mark the file dirty.
-      const end = this.from + this.source.length
-      this.exit(end < this.view.state.doc.length ? end + 1 : this.from > 0 ? this.from - 1 : end)
+      this.leave(true)
     } else if (event.key === 'Tab' || event.key === 'Enter') {
       const index = this.row * columns + this.column + step * (event.key === 'Tab' ? 1 : columns)
       if (index < 0) this.exit(this.from - 1)
@@ -393,9 +401,10 @@ class TableView {
       if (this.active !== field) return
       finish()
       this.active = undefined
-      showCell(el, this.model.rows[r]?.[c]?.text ?? '')
+      this.preview(el, this.model.rows[r]?.[c])
       this.view.requestMeasure()
     }
+    this.dependencies.delete(el)
     el.replaceChildren(field)
     this.active = field
     field.focus({ preventScroll: true })
@@ -406,6 +415,15 @@ class TableView {
 }
 
 const tables = new WeakMap<HTMLElement, TableView>()
+
+export function focusTableCell(view: EditorView, from: number, row: number, column: number) {
+  const el = view.dom.querySelector<HTMLElement>('[data-qy-table="' + from + '"]')
+  if (!el?.isConnected || view.state.readOnly) return false
+  const table = tables.get(el)
+  if (!table) return false
+  table.focus(row, column)
+  return true
+}
 
 export function focusedTable(view: EditorView) {
   const el = view.root.activeElement
@@ -420,14 +438,23 @@ export class TableWidget extends WidgetType {
     readonly source: string,
     readonly from: number,
     readonly readOnly: boolean,
+    readonly metadataEnd = 0,
+    // Only potential references depend on syntax outside the table.
+    readonly context?: Tree,
   ) {
     super()
+  }
+  ignoreEvent(event: Event) {
+    // Delegate deliberate navigation to the editor's regular link handler.
+    return !followCellReference(event)
   }
   eq(other: this) {
     return (
       this.locale === other.locale &&
       this.source === other.source &&
       this.from === other.from &&
+      this.context === other.context &&
+      this.metadataEnd === other.metadataEnd &&
       this.readOnly === other.readOnly
     )
   }
@@ -435,12 +462,12 @@ export class TableWidget extends WidgetType {
     return (
       old.locale === this.locale &&
       old.readOnly === view.state.readOnly &&
-      !!tables.get(dom)?.update(this.from, this.source)
+      !!tables.get(dom)?.update(this.from, this.source, this.metadataEnd)
     )
   }
   toDOM(view: EditorView) {
     const dom = document.createElement('div')
-    tables.set(dom, new TableView(dom, view, this.from, this.source))
+    tables.set(dom, new TableView(dom, view, this.from, this.source, this.metadataEnd))
     return dom
   }
 }

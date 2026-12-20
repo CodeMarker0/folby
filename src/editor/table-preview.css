@@ -1,0 +1,9 @@
+.qy-live .qy-table blockquote.qy-quote {
+  margin: 0;
+  padding-left: 0.72em;
+  text-indent: 0;
+}
+
+.qy-live .qy-table .qy-note {
+  font-weight: 600;
+}

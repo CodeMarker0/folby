@@ -2,6 +2,7 @@ import { Language, LanguageSupport, ParseContext, forceParsing, syntaxTree } fro
 import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view'
 import { StateField, type Text, type Transaction } from '@codemirror/state'
 import { Parser, Tree, type Input, type PartialParse, type TreeFragment } from '@lezer/common'
+import { parser as markdown } from '@lezer/markdown'
 import { markdownSupport } from './language'
 
 // Keep line numbers, not absolute offsets. Most character edits leave all
@@ -9,11 +10,12 @@ import { markdownSupport } from './language'
 interface Section {
   start: number
   end: number
-  kind: 'code' | 'math' | 'table'
+  kind: 'code' | 'math' | 'table' | 'comment' | 'rawHtml'
 }
 interface Structure {
   sections: Section[]
   definitions: number[]
+  htmlContexts: Map<number, number>
 }
 interface Bounds {
   from: number
@@ -23,12 +25,32 @@ interface Bounds {
 const large = (doc: Text) => doc.length > 120_000 || doc.lines > 5_000
 const codeStart = /^ {0,3}(`{3,}|~{3,})(.*)$/
 const mathStart = /^ {0,3}\$\$/
+const htmlStart = /^ {0,3}<(?:!--|(?:script|pre|style|textarea)(?:\s|>|$))/i
+const htmlEnd = { comment: /-->/, rawHtml: /<\/(?:script|pre|style|textarea)>/i }
+const lookBehind = 32
 const delimiter = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*\|/
-const interruptsTable = /^ {0,3}(?:#{1,6}\s|>|\$\$|`{3,}|~{3,}|[-*+]\s|\d+[.)]\s)/
+const afterTable = /^ {0,3}(?:#{1,6}\s|>|\$\$|`{3,}|~{3,}|[-*+]\s|\d+[.)]\s)/
+const interruptsTable = (line: string) => afterTable.test(line) || htmlStart.test(line)
 const definition = /^ {0,3}\[[^\]\n]+\]:/
 const plain = /^[^_*`[\\<>~|#&$=@!]*$/
 
+// A literal opener inside raw HTML or a nested list must not turn the rest
+// of the manuscript into a comment. Ask the block grammar about just the
+// candidate and its local context, excluding earlier indexed fences.
+function rootHtmlBlock(doc: Text, number: number, first: number) {
+  const row = doc.line(number)
+  const match = htmlStart.exec(row.text)
+  if (!match) return false
+  const min = Math.max(0, row.from - 8192)
+  const start = doc.line(Math.max(first, min ? doc.lineAt(min).number + 1 : 1)).from
+  const marker = row.from + match[0].indexOf('<')
+  const source = doc.sliceString(start, row.from + match[0].length)
+  const block = markdown.parse(source).topNode.lastChild
+  return (block?.name === 'CommentBlock' || block?.name === 'HTMLBlock') && block.from === marker - start
+}
+
 function scan(doc: Text): Structure {
+  const htmlContexts = new Map<number, number>()
   const sections: Section[] = [],
     definitions: number[] = []
   let active: Section | undefined,
@@ -41,6 +63,14 @@ function scan(doc: Text): Structure {
   }
   for (const line of doc.iterLines()) {
     number++
+    if (active?.kind === 'comment' || active?.kind === 'rawHtml') {
+      if (htmlEnd[active.kind].test(line)) {
+        active.end = number
+        active = undefined
+      }
+      previous = ''
+      continue
+    }
     if (active?.kind === 'code') {
       const marker = codeStart.exec(line)
       if (marker && marker[1].startsWith(fence) && !marker[2].trim()) {
@@ -59,7 +89,7 @@ function scan(doc: Text): Structure {
       continue
     }
     if (active?.kind === 'table') {
-      if (line.trim() && !interruptsTable.test(line)) continue
+      if (line.trim() && !interruptsTable(line)) continue
       active.end = number - 1
       active = undefined
     }
@@ -69,12 +99,21 @@ function scan(doc: Text): Structure {
       add('code', number)
     } else if (mathStart.test(line)) {
       if (!line.trimStart().slice(2).trimEnd().endsWith('$$')) add('math', number)
+    } else if (htmlStart.test(line)) {
+      const kind = line.trimStart().startsWith('<!--') ? 'comment' : 'rawHtml'
+      if (!htmlEnd[kind].test(line)) {
+        const first = Math.max(number - lookBehind, (sections.at(-1)?.end ?? 0) + 1)
+        htmlContexts.set(number, first)
+        if (rootHtmlBlock(doc, number, first)) add(kind, number)
+      }
+      previous = ''
+      continue
     } else if (previous.includes('|') && delimiter.test(line)) {
       add('table', number - 1)
     } else if (definition.test(line)) definitions.push(number)
     previous = active ? '' : line
   }
-  return { sections, definitions }
+  return { sections, definitions, htmlContexts }
 }
 
 function sectionAt(index: Structure, line: number) {
@@ -95,14 +134,18 @@ function needsScan(tr: Transaction, index: Structure) {
   const previous = tr.startState.doc,
     doc = tr.newDoc
   const structural = (s: string) =>
-    codeStart.test(s) || mathStart.test(s) || definition.test(s) || delimiter.test(s)
+    codeStart.test(s) ||
+    mathStart.test(s) ||
+    htmlStart.test(s) ||
+    definition.test(s) ||
+    delimiter.test(s)
   tr.changes.iterChangedRanges((a, b, c, d) => {
     if (changed) return
     const old = previous.lineAt(a),
       line = doc.lineAt(c)
     // No existing landmark can shift. Only a newly added line or its
-    // immediate neighbour could open a fence, definition or table.
-    if (!index.sections.length && !index.definitions.length) {
+    // immediate neighbour could open a fence, comment, definition or table.
+    if (!index.sections.length && !index.definitions.length && !index.htmlContexts.size) {
       const last = Math.min(doc.lines, doc.lineAt(d).number + 1)
       if (last - line.number > 200) {
         changed = true
@@ -130,6 +173,10 @@ function needsScan(tr: Transaction, index: Structure) {
       changed = true
       return
     }
+    if (block?.kind === 'comment' || block?.kind === 'rawHtml') {
+      changed = htmlEnd[block.kind].test(line.text)
+      return
+    }
     if (structural(line.text) || structural(old.text)) {
       changed = true
       return
@@ -138,7 +185,18 @@ function needsScan(tr: Transaction, index: Structure) {
       changed = true
       return
     }
-    if (block?.kind === 'table' && (!line.text.trim() || interruptsTable.test(line.text))) {
+    if (index.htmlContexts.size) {
+      for (let n = line.number + 1; n <= line.number + lookBehind; n++) {
+        const first = index.htmlContexts.get(n)
+        if (!first || first > line.number) continue
+        const kind = sectionAt(index, n)?.kind
+        if (rootHtmlBlock(doc, n, first) !== (kind === 'comment' || kind === 'rawHtml')) {
+          changed = true
+          return
+        }
+      }
+    }
+    if (block?.kind === 'table' && (!line.text.trim() || interruptsTable(line.text))) {
       changed = true
       return
     }

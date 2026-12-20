@@ -1,10 +1,19 @@
 import { t } from '../i18n'
 import { syntaxTree } from '@codemirror/language'
-import { StateField, type EditorState, type Range, type Text, type Transaction } from '@codemirror/state'
+import {
+  RangeSet,
+  StateField,
+  type EditorState,
+  type Range,
+  type Text,
+  type Transaction,
+} from '@codemirror/state'
 import {
   Decoration,
   EditorView,
+  GutterMarker,
   ViewPlugin,
+  lineNumberMarkers,
   type DecorationSet,
   type ViewUpdate,
   type WidgetType,
@@ -85,6 +94,81 @@ function metadataEnd(state: EditorState) {
   metadataLengths.set(doc, end)
   return end
 }
+
+class HeadingNumber extends GutterMarker {
+  constructor(readonly elementClass: string) {
+    super()
+  }
+}
+
+const headingLevels = Array.from({ length: 6 }, (_, n) => ({
+  row: Decoration.line({ class: 'qy-heading qy-h' + (n + 1) }),
+  number: new HeadingNumber('qy-heading-number qy-number-h' + (n + 1)),
+}))
+const noHeadings = { rows: Decoration.none, numbers: RangeSet.empty as RangeSet<GutterMarker> }
+
+// Source mode changes only line metrics. Let CodeMirror own the text, syntax
+// spans and line numbers, including the first visual row of a wrapped title.
+function sourceLayout(state: EditorState) {
+  if (!state.facet(editorOptions).source) return noHeadings
+  const end = metadataEnd(state)
+  const rows: Ranges = []
+  const numbers: Range<GutterMarker>[] = []
+  const { doc } = state
+  syntaxTree(state).iterate({
+    mode: IterMode.IgnoreMounts,
+    enter(ref) {
+      const { name, from, to } = ref
+      if (
+        name === 'Document' ||
+        name === 'Blockquote' ||
+        name === 'BulletList' ||
+        name === 'OrderedList' ||
+        name === 'ListItem'
+      )
+        return
+      // Prune whole paragraphs, code fences, comments and embedded grammars.
+      if (from < end || !(name.startsWith('ATXHeading') || name.startsWith('SetextHeading')))
+        return false
+      const setext = name.startsWith('Setext')
+      if (!setext && ref.node.firstChild?.to === to) return false
+      const style = headingLevels[Number(name.slice(-1)) - 1]
+      const first = doc.lineAt(from)
+      const last = setext ? doc.lineAt(to).number - 1 : first.number
+      // The Setext underline stays visible and editable at body size.
+      for (let n = first.number; n <= last; n++) {
+        const pos = n === first.number ? first.from : doc.line(n).from
+        rows.push(style.row.range(pos))
+        numbers.push(style.number.range(pos))
+      }
+      return false
+    },
+  })
+  return rows.length ? { rows: Decoration.set(rows), numbers: RangeSet.of(numbers) } : noHeadings
+}
+
+const sourceHeadings = StateField.define<typeof noHeadings>({
+  create: sourceLayout,
+  update(value, tr) {
+    if (!tr.state.facet(editorOptions).source) return noHeadings
+    if (tr.state.field(imeActive, false)) {
+      if (!tr.docChanged || value === noHeadings) return value
+      return { rows: value.rows.map(tr.changes), numbers: value.numbers.map(tr.changes) }
+    }
+    if (
+      tr.docChanged ||
+      tr.reconfigured ||
+      tr.startState.field(imeActive, false) ||
+      syntaxTree(tr.state) !== syntaxTree(tr.startState)
+    )
+      return sourceLayout(tr.state)
+    return value
+  },
+  provide: (field) => [
+    EditorView.decorations.from(field, (layout) => layout.rows),
+    lineNumberMarkers.from(field, (layout) => layout.numbers),
+  ],
+})
 
 function smallTable(text: string) {
   if (text.length > 100000) return false
@@ -180,7 +264,8 @@ function buildBlocks(state: EditorState, tr?: Transaction) {
         // Keep huge grids in virtualized Markdown instead of allocating
         // thousands of cells as a single DOM node.
         if (smallTable(text)) {
-          block(start, to, new TableWidget(text, from, state.readOnly))
+          const context = text.includes('[') ? syntaxTree(state) : undefined
+          block(start, to, new TableWidget(text, from, state.readOnly, end, context))
         }
       } else if (text.trimEnd().endsWith('$$')) {
         const formula = text.trimEnd().slice(2, -2).trim()
@@ -218,6 +303,7 @@ function inBlock(state: EditorState) {
 export const blockDecorations = StateField.define<DecorationSet>({
   create: buildBlocks,
   update(value, tr) {
+    if (tr.state.facet(editorOptions).source) return Decoration.none
     // A replacement can make the current line part of a preceding table or
     // code fence. Rebuilding that widget during compositionstart changes the
     // browser's text offsets and can leave the first pinyin letter behind.
@@ -244,6 +330,7 @@ function formatInline(view: EditorView) {
   const { state } = view
   const { doc } = state
   const options = state.facet(editorOptions)
+  if (options.source && !options.focusMode) return Decoration.none
   const tree = syntaxTree(state)
   const ranges: Ranges = []
   const end = options.source ? 0 : metadataEnd(state)
@@ -478,4 +565,4 @@ const inlineDecorations = ViewPlugin.fromClass(
   },
 )
 
-export const liveMarkdown = [explicitCursor, blockDecorations, inlineDecorations]
+export const liveMarkdown = [explicitCursor, blockDecorations, sourceHeadings, inlineDecorations]
