@@ -15,7 +15,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --release --locked --lib
 python scripts/test_release.py
 ```
 
-交互测试默认使用本机 Chrome。在 CI 环境下先运行 `npx playwright install chromium`。测试服务独占回环端口 15303，WebKit 使用 15304。部分输入法用例需要 Chromium 的 CDP 接口。运行 WebKit 子集时，请先用 `npx playwright install webkit` 安装对应引擎。
+交互测试默认使用本机 Chrome。在 CI 环境下先运行 `npx playwright install chromium`。测试服务独占回环端口 15303，WebKit 使用 15304。先用 `npx playwright install webkit` 安装 WebKit，然后设置 `FOLBY_WEBKIT=1` 再运行全套。Chromium 用 CDP 驱动组合输入，WebKit 在实际焦点、原生选区和 DOM 上回放组合及输入事件。系统候选窗、输入法进程、键盘布局和面板位置要另行实测。
 
 ## 桌面与输入法
 
@@ -47,4 +47,31 @@ python scripts/verify-release.py release
 node scripts/check-manual.mjs release
 ```
 
-验证便携包可使用 `scripts/windows-portable-test.ps1 -Archive <便携包路径>`。安装和卸载测试请使用没有已安装版本的独立账户。对外发布前，仍需逐平台验证签名、安装、升级和数据恢复。
+验证便携包可使用 `scripts/windows-portable-test.ps1 -Archive <便携包路径>`。在没有安装 Folby 的独立测试账户中运行 `scripts/windows-install-test.ps1 -Installer <安装包路径>`，可核对正式产品名、打开方式和程序文件，并验证卸载结果。校验工具还会在不执行安装程序的情况下读取 NSIS 固实 LZMA 数据，检查 CRC、应用程序、加载器和许可文件。修改分发格式时须同步更新对应测试。
+
+### 在已有安装的 Windows 电脑上验证升级
+
+下列流程需要 PowerShell 7、Windows x64、WebView2、Rust、Node.js、已运行 `npm ci` 的完整 Git 仓库和两个可信提交。旧版使用公开的 1.1.1 提交。两个版本均在 `.dev` 内从 Git 归档构建，未提交改动不会参与。构建会执行相应提交中的 npm 和 Cargo 脚本，请先确认源码可信。
+
+```powershell
+$run = [guid]::NewGuid().ToString('N').Substring(0,16)
+.\scripts\windows-stage.ps1 -RunId $run -Revision '21c026e','HEAD'
+.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.1','1.1.2'
+.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.2'
+```
+
+每个批次都有独立的产品名、单实例标识、AppData、文件扩展名和安装目录。测试用真实的当前用户安装器安装到含中文和空格的路径。它会在测试实例中修改示例文稿、生成历史和两份草稿、强制中断该实例，再检查恢复、修复安装、运行中拦截、卸载保留文件、重装和明确清除数据。脚本还检查另一程序的模拟文件关联。失败时保留当前批次现场，请勿拿正式程序的卸载器清理。向导二次确认须另行检查，在三种语言下分别勾选删除数据并验证默认按钮是“否”。
+
+1.1.2 的 NSIS 安装器和卸载器使用与单实例插件一致的会话互斥量。在测试窗口打开时，静默更新和直接执行的卸载操作应返回退出码 2。升级单实例插件时应复测。在受管部署中，静默卸载的 `/DELETEAPPDATA` 会清空本地数据，无交互确认。仅在已经备份且明确需要清空的情况下使用。
+
+### Windows 发布签名
+
+普通构建不使用私钥。需要发布签名时，请准备当前用户个人证书库中的有效代码签名证书及对应私钥、Windows SDK 的 `signtool.exe` 和签发方支持的 HTTPS RFC 3161 时间戳地址。将 SDK 的 x64 工具目录加入 PATH。按[官方 Tauri 配置](https://v2.tauri.app/distribute/sign/windows/)和 [Microsoft SignTool 文档](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)配置本地环境。在专用的签名环境内对已审查的提交执行以下命令。
+
+```powershell
+.\scripts\windows-sign.ps1 -Thumbprint $env:FOLBY_SIGNING_THUMBPRINT -TimestampUrl $env:FOLBY_TIMESTAMP_URL
+```
+
+脚本在构建前检查指纹、私钥、有效期和证书链，通过 Tauri 配置 SHA-256 与时间戳，再用 Windows 验证安装包和便携版的签名、发布者和时间戳。失败时停止分发。签名完成后再整理发布目录、生成校验和，并用独立账户实装验证主程序和卸载器。用私钥签名前请更新用户手册中的签名状态。签名密钥、证书包、密码和服务令牌不进入仓库。
+
+使用普通未签名构建执行 `scripts/windows-sign-test.ps1` 可离线测试五个拒绝条件，并检查 Windows 能否回读临时证书签署的安装包和便携主程序副本。测试密钥仅存在于本次进程，脚本不修改信任库。副本位于 `.dev`，没有受信任的发布者身份，不用于分发。
