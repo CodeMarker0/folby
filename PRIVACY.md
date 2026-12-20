@@ -1,0 +1,25 @@
+# Folby 隐私政策 · Privacy policy
+
+适用于 Folby 1.1.3 测试版及后续沿用本政策的版本。2026-12-20 更新。
+
+## 本地文件
+
+Folby 不要求账号，没有内置广告、行为分析或自动崩溃上传。正文、工作区路径、最近打开的记录、阅读位置、偏好、恢复草稿和版本历史保存在本机。它们没有额外应用层加密。历史可能包含已经从正文删除的内容。请使用可信的系统账户和磁盘保护。
+
+可在“偏好设置 → 存储”清除历史和最近记录。卸载通常会保留本地资料。在 Windows 勾选清除数据并确认之前，请备份示例笔记本、尚未保存的文稿和历史。便携版的数据保存在应用旁边的 `QiyeData`。如文稿位于云同步目录，相关服务会按自身设置处理文件。
+
+## 网络请求
+
+**更新。** 安装版和便携版默认在启动后及运行期间每六小时向 GitHub Releases 检查正式版本。最近一次成功检查的时间戳保存在本机。可在“偏好设置 → 存储 → 自动更新”关闭，或在“关于”手动检查。安装版在适用时获取匹配操作系统和架构的更新包。GitHub 及其分发服务会收到 IP 地址、请求时间、用户代理和请求的资源路径。更新请求不发送文稿、路径、图床令牌或设备标识。参阅 [GitHub 隐私声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)。
+
+**图片与导出。** 远程图片需要主动加载。上传操作将选择的图片发往用户配置的本机 PicGo 服务或 HTTPS 服务，可能包含原图内嵌的拍摄信息。用于上传的 Bearer 令牌不会写入偏好设置。渲染 Mermaid 和生成独立 HTML 无需外部渲染服务。导出文件可能包含正文中的链接、注释、元数据或本地配图，分享前请复核。
+
+**平台服务。** 打开外部链接、使用操作系统拼写服务、系统打印、安装 WebView2、使用系统 WebView 或同步目录，可能触发相应平台或第三方网络请求。请查阅各服务提供者的隐私政策。
+
+## 反馈
+
+常规问题可在 [GitHub Issues](https://github.com/CodeMarker0/folby/issues) 反馈。GitHub Issues 公开可见，提交前请删去文稿、密钥、令牌、账号、私人路径及截图中的敏感内容。
+
+## English summary
+
+Folby stores documents, settings, recent paths, drafts and history locally without extra app-level encryption. There is no Folby account, analytics, advertising or automatic crash upload. GitHub receives ordinary network request metadata for stable release checks and downloads. Automatic checks are enabled by default and can be disabled in **Settings → Storage → Automatic updates**. Checks do not send manuscript text, local paths, credentials or device identifiers. Remote image loads and uploads are user actions. The destination you choose receives the image, including any embedded metadata. Your OS, WebView, cloud storage and external services have their own policies. Clear history and recent entries in Settings. Back up your work before deleting the local profile.

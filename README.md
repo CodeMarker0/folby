@@ -6,6 +6,10 @@
 
 ![Folby 在 Windows 上编辑含插图的 Markdown 文章](docs/screenshots/windows-light.png)
 
+## 免费下载
+
+[GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows x64 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。
+
 ## 写作与交稿
 
 - 实时排版和源码模式共享选区与撤销历史。大纲可以折叠、定位和移动整个章节。
@@ -15,6 +19,8 @@
 - 支持代码高亮、KaTeX 公式、离线 Mermaid 图表、独立 HTML 和系统打印。网络图片需主动加载，图床支持本地 PicGo 和 HTTPS multipart 接口。
 
 首次打开可按 F1 阅读内置指南。按 `Ctrl + /` 切换源码模式。在实时排版模式下输入 `| 名称 | 说明 |` 后按 Enter 建表。在空行输入 `/` 插入内容块，按 `Ctrl + Shift + P` 打开命令面板，按 `Ctrl + Shift + J` 检查文稿。macOS 上大部分快捷键使用 ⌘ 替代 Ctrl。
+
+输入三个反引号后继续输入语言名，或在代码块内按 `Alt + ↓` 搜索语法。使用方向键选择，按 Enter 确认。Windows 版的“导出 PDF”用正文标题命名，不添加浏览器页眉页脚。
 
 ## 从源码运行
 
@@ -47,6 +53,15 @@ Windows 1.1.2 起，交互式卸载需要再次确认才会清除应用数据。
 - `src/preflight/`、`src/publish/` 与 `src/revisions/` 分别处理发稿检查、导出和版本比较。
 
 贡献前请阅读[测试指南](docs/TESTING.md)。[桌面构建工作流](.github/workflows/desktop.yml)用于在三个平台验证并打包。提交问题时请附上系统、应用版本、最小复现文稿和预期结果，移除私人路径、原图及访问令牌。
+
+## Code signing policy
+
+发布构建由 [GitHub Actions](.github/workflows/release.yml) 从本仓库的版本标签生成。提交、合并审核和发布批准由项目维护者 [@CodeMarker0](https://github.com/CodeMarker0) 负责。外部贡献需要审核，只有维护者可批准发布。项目采用 MIT 许可，公开源码和构建步骤。
+
+- 当前 Windows 测试版没有 Windows 发布者签名，尚未获 SignPath Foundation 批准或签名。
+- 发布页提供 SHA-256。自动更新使用独立的 Tauri 更新密钥，客户端校验下载内容和签名绑定的版本。测试版不会推送到正式更新通道。
+- [Privacy policy · 隐私政策](PRIVACY.md) 说明本地存储、图片传输和更新检查。在“偏好设置 → 存储”可关闭默认开启的自动更新。手动检查位于“关于栖页”。
+- [发布与复测](docs/RELEASING.md) 说明跨平台工作流、密钥管理和安装测试。
 
 ## 许可
 

@@ -4,11 +4,15 @@ Folby edits local Markdown files. Your text, recovery drafts and version history
 
 ## Start writing
 
-On Windows x64, run `Folby_1.1.2_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep the loader and `Folby.portable` next to it. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
+On Windows x64, run `Folby_1.1.3-beta.1_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep the loader and `Folby.portable` next to it. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
 
-**Windows upgrades and removal** Save your work and close all copies of Folby, including portable ones. Run the new installer in the same location. The 1.1.2 installer and uninstaller stop if the editor is still open in your session. A normal uninstall keeps local data. If you select **Delete the application data** and confirm, the entire starter notebook, including your own files there, recovery drafts, history and settings will be permanently deleted. Save important files to your Documents folder first. Choose **No** to keep your data and continue uninstalling.
+**Windows upgrades and removal** Save your work and close all copies of Folby, including portable ones. Run the new installer in the same location. The 1.1.3 installer and uninstaller stop if the editor is still open in your session. A normal uninstall keeps local data. If you select **Delete the application data** and confirm, the entire starter notebook, including your own files there, recovery drafts, history and settings will be permanently deleted. Save important files to your Documents folder first. Choose **No** to keep your data and continue uninstalling.
 
-On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.2_amd64.deb` and run `qiye`. The macOS build is available as source. It targets macOS 13.3 or later and requires further hardware testing.
+On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.3-beta.1_amd64.deb` and run `qiye`. The universal macOS DMG targets macOS 13.3 and later. This test build has no Developer ID signature or notarization.
+
+**Automatic updates** Check GitHub for stable releases at startup and every six hours. Installed copies verify the download and update on normal exit. Portable copies show a link. Turn this off in Settings → Storage or use About to check manually. Linux may require authorization.
+
+After three backticks, type a language such as py and press Tab to complete it. Use Alt + Down inside a code block to change the language. Backspace removes both ends of an empty block. Ctrl + Enter continues after the block.
 
 Choose **Settings → Appearance → Language** for English, Japanese, Simplified Chinese or the system preference. Press F1 to open a guide in the chosen language. Use the command palette to open the corresponding sample folder. Samples are editable. Save personal work in a separate folder.
 
@@ -44,7 +48,7 @@ Open **Export → Preflight** to check local references, heading links, document
 
 Choose **Export Markdown with images** to review the bundle. Check that all listed images may be shared. The ZIP contains `article.md` and copies of up to 512 local images, up to 256 MiB combined. Only image references in the copy change. Other documents, missing files and external resources are excluded. Original URLs, comments and metadata can remain in the text. Extract the entire ZIP before opening it.
 
-For readers, choose a standalone HTML file or use the system print dialog for PDF. Mermaid diagrams render offline. Unsupported syntax or unsafe directives fall back to source.
+On Windows, choose Export PDF to use the document heading as the suggested file name and omit browser headers and footers. Use system printing for paper. On other platforms, save as PDF from the system print dialog. Mermaid diagrams render offline. Unsupported syntax or unsafe directives fall back to source.
 
 ## Optional image hosting
 

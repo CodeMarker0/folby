@@ -51,18 +51,18 @@ node scripts/check-manual.mjs release
 
 ### 在已有安装的 Windows 电脑上验证升级
 
-下列流程需要 PowerShell 7、Windows x64、WebView2、Rust、Node.js、已运行 `npm ci` 的完整 Git 仓库和两个可信提交。旧版使用公开的 1.1.1 提交。两个版本均在 `.dev` 内从 Git 归档构建，未提交改动不会参与。构建会执行相应提交中的 npm 和 Cargo 脚本，请先确认源码可信。
+下列流程需要 PowerShell 7、Windows x64、WebView2、Rust、Node.js、已运行 `npm ci` 的完整 Git 仓库和两个可信提交。旧版使用 1.1.2 提交。两个版本均在 `.dev` 内从 Git 归档构建，未提交改动不会参与。构建会执行相应提交中的 npm 和 Cargo 脚本，请先确认源码可信。
 
 ```powershell
 $run = [guid]::NewGuid().ToString('N').Substring(0,16)
-.\scripts\windows-stage.ps1 -RunId $run -Revision '21c026e','HEAD'
-.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.1','1.1.2'
-.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.2'
+.\scripts\windows-stage.ps1 -RunId $run -Revision '74e1056','HEAD'
+.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.2','1.1.3-beta.1'
+.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.3-beta.1'
 ```
 
 每个批次都有独立的产品名、单实例标识、AppData、文件扩展名和安装目录。测试用真实的当前用户安装器安装到含中文和空格的路径。它会在测试实例中修改示例文稿、生成历史和两份草稿、强制中断该实例，再检查恢复、修复安装、运行中拦截、卸载保留文件、重装和明确清除数据。脚本还检查另一程序的模拟文件关联。失败时保留当前批次现场，请勿拿正式程序的卸载器清理。向导二次确认须另行检查，在三种语言下分别勾选删除数据并验证默认按钮是“否”。
 
-1.1.2 的 NSIS 安装器和卸载器使用与单实例插件一致的会话互斥量。在测试窗口打开时，静默更新和直接执行的卸载操作应返回退出码 2。升级单实例插件时应复测。在受管部署中，静默卸载的 `/DELETEAPPDATA` 会清空本地数据，无交互确认。仅在已经备份且明确需要清空的情况下使用。
+1.1.2 及以后的 NSIS 安装器和卸载器使用与单实例插件一致的会话互斥量。在测试窗口打开时，静默更新和直接执行的卸载操作应返回退出码 2。升级单实例插件时应复测。在受管部署中，静默卸载的 `/DELETEAPPDATA` 会清空本地数据，无交互确认。仅在已经备份且明确需要清空的情况下使用。
 
 ### Windows 发布签名
 
