@@ -24,8 +24,14 @@ fn mixed_drop_preserves_order_and_images_are_consumable_once() {
     let batch = queue.drain(&state).unwrap();
     assert_eq!(batch.len(), 3);
     assert!(batch.iter().all(|item| item.error.is_none()));
-    assert_eq!(Path::new(&batch[0].path), doc);
-    assert_eq!(Path::new(&batch[1].path), image);
+    // Windows runners may use an 8.3 alias in TEMP. Verify the actual
+    // files in the original order even when the host expands that alias.
+    for (item, expected) in batch.iter().zip([&doc, &image, &dir]) {
+        assert_eq!(
+            fs::canonicalize(&item.path).unwrap(),
+            fs::canonicalize(expected).unwrap()
+        );
+    }
     assert!(batch[2].is_dir);
     let token = batch[1].image.as_ref().unwrap();
     assert_eq!(Uuid::parse_str(token).unwrap().get_version_num(), 4);

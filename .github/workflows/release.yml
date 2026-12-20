@@ -103,7 +103,9 @@ jobs:
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npx tauri build --bundles app,dmg --target universal-apple-darwin
           bundle=src-tauri/target/universal-apple-darwin/release/bundle
-          lipo -verify_arch arm64 x86_64 "$bundle/macos/Folby.app/Contents/MacOS/qiye"
+          app="$bundle/macos/Folby.app/Contents"
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+          lipo "$app/MacOS/$executable" -verify_arch arm64 x86_64
           cp "$bundle"/dmg/*.dmg "delivery/Folby_${VERSION}_universal.dmg"
           COPYFILE_DISABLE=1 tar -czf "delivery/Folby_${VERSION}_universal.app.tar.gz" -C "$bundle/macos" Folby.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
