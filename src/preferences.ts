@@ -21,10 +21,11 @@ import { call } from './host'
 import type { Session } from './session'
 import { defaults, type Settings } from './document'
 
+import { updatePanel } from './update-panel'
 import { imagePreferences } from './image-preferences'
 export function preferences(session: Session, apply: () => void, images = false) {
   const s = session.settings
-  const { content: body, show, close } = dialog(tr('偏好设置'), 'preferences')
+  const { root, content: body, show, close } = dialog(tr('偏好设置'), 'preferences')
   const nav = el('nav', 'prefs-nav')
   nav.setAttribute('role', 'tablist')
   nav.setAttribute('aria-label', tr('设置分类'))
@@ -98,6 +99,7 @@ export function preferences(session: Session, apply: () => void, images = false)
   const toggle = (
     key:
       | 'autosave'
+      | 'autoUpdate'
       | 'spellcheck'
       | 'restore'
       | 'typewriter'
@@ -263,6 +265,13 @@ export function preferences(session: Session, apply: () => void, images = false)
       tr('恢复草稿始终开启。草稿和历史版本仅保存在本机，未经加密。每份文稿最多保留 40 个历史版本。'),
     ),
   )
+  content.append(el('h3', '', tr('软件更新')))
+  toggle(
+    'autoUpdate',
+    tr('自动更新'),
+    tr('启动后及每隔 6 小时检查一次。安装版在正常退出时更新，便携版仅提示下载。'),
+  )
+  content.append(updatePanel(root))
   content.append(el('h3', '', tr('本地数据')))
   add(
     tr('清除最近打开记录'),

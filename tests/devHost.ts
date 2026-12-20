@@ -47,6 +47,7 @@ export function simulate(name: TestCommand, handler: (args: Record<string, unkno
 }
 export async function dispatch(name: string, args: Record<string, unknown>) {
   if (handlers.has(name)) return handlers.get(name)!(args)
+  if (name === 'check_update') return { state: 'current' }
   const path = String(args.path)
   const entry = (path: string) => ({ path, name: fileName(path), isDir: !files.has(path) })
   switch (name) {

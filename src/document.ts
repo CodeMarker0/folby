@@ -128,6 +128,7 @@ export const defaults = {
   lineHeight: 1.85,
   font: 'sans' as 'sans' | 'serif' | 'kai' | 'mono',
   autosave: false,
+  autoUpdate: true,
   spellcheck: false,
   restore: true,
   sidebar: true,

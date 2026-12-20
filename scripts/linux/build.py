@@ -54,7 +54,15 @@ def write(path, text):
 
 def package(staging, executable, version, arch):
     staging.chmod(0o755)
-    install(executable, staging / "usr/bin/qiye", 0o755)
+    # The updater must identify this as a dpkg-managed executable. The
+    # Tauri bundler normally stamps this marker after Cargo finishes.
+    target = staging / "usr/bin/qiye"
+    install(executable, target, 0o755)
+    image = target.read_bytes()
+    marker = b"__TAURI_BUNDLE_TYPE_VAR_UNK"
+    if image.count(marker) != 1:
+        raise ValueError("Missing or ambiguous Tauri package marker")
+    target.write_bytes(image.replace(marker, b"__TAURI_BUNDLE_TYPE_VAR_DEB"))
     share = staging / "usr/share"
     desktop = share / "applications/qiye.desktop"
     write(desktop, DESKTOP)
@@ -72,7 +80,7 @@ def package(staging, executable, version, arch):
     payload = sorted(p for p in (staging / "usr").rglob("*") if p.is_file())
     size = sum((p.stat().st_size + 1023) // 1024 for p in payload)
     write(staging / "DEBIAN/control", f"""Package: qiye
-Version: {version}
+Version: {version.replace('-', '~', 1)}
 Architecture: {arch}
 Section: editors
 Priority: optional

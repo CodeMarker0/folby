@@ -259,6 +259,9 @@ async function upstreamLicense(pkg, dir, std) {
   const commit = json(path.join(dir, '.cargo_vcs_info.json')).git.sha1
   assert(/^[a-f0-9]{40}$/.test(commit))
   const license = (repo, file, digest) => github(repo + '/' + commit + '/' + file, digest)
+  if (pkg.name === 'tauri-plugin') return [
+    await license('tauri-apps/tauri', 'LICENSE-MIT', '89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607'),
+  ]
   if (pkg.name === 'alloc-stdlib') return [
     await license('dropbox/rust-alloc-no-stdlib', 'LICENSE', '6c91ec82929f91ffa341a9928e5c98b44767c6a1bb8d7789edad88d3fa5681af'),
   ]
@@ -451,6 +454,9 @@ async function installer(std) {
   const nsis = 'idleberg/nsis-plugin/34f57a6ae5a4bc454e2e4bbe837cab8272879e6c/'
   const mingw = 'mingw-w64/mingw-w64/9b3dd0125792fe94d16cacdc596dbd42fca1b369/'
   return [
+    'Tauri CLI NSIS template · MIT',
+    reference(read('node_modules/@tauri-apps/cli/LICENSE-MIT'), 'Tauri template / LICENSE-MIT'),
+    '',
     'NSIS 3.13  ·  Windows installer and its bundled compressor notices',
     'https://nsis.sourceforge.io/',
     await github('NSIS-Dev/nsis/v313/COPYING', 'c4eb68804397647b882c2791b499afe54d0ac3ed1ed7fa6f4e935f6a6bacb118'),

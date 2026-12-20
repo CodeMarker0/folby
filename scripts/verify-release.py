@@ -86,7 +86,7 @@ def verify_deb(path, brand, version):
     admin = deb_files(parts['control.tar.xz'])
     require(set(admin) == {'control', 'md5sums'}, 'Unexpected package control files')
     control = admin['control'][1].decode('utf-8').splitlines()
-    expected = ['Package: qiye', 'Architecture: amd64', 'Version: ' + version,
+    expected = ['Package: qiye', 'Architecture: amd64', 'Version: ' + version.replace('-', '~', 1),
                 'Description: ' + brand + ' desktop Markdown editor']
     require(all(field in control for field in expected), 'Wrong Debian version, title or arch')
     files = deb_files(parts['data.tar.xz'])

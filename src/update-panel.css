@@ -1,0 +1,18 @@
+.update-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  text-align: start;
+}
+.update-panel [role='status'] {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.update-panel button {
+  flex: none;
+}
