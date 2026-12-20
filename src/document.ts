@@ -78,9 +78,12 @@ export function relativeDoc(path: string, href: string) {
 export function proposedName(text: string, fallback: string) {
   const match = /^#\s+(.+)$/m.exec(text.slice(0, 4096))?.[1]
   const name = (match || fallback)
-    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/[\\/:*?"<>|\x00-\x1f]/g, '')
     .trim()
     .slice(0, 80)
+    // A title can end mid-emoji at the length cap. The native file picker
+    // requires Unicode text. With the u flag, valid pairs stay intact.
+    .replace(/[\ud800-\udfff]/gu, '')
     .replace(/[ .]+$/, '')
   return (name || tr('未命名')) + '.md'
 }
@@ -144,7 +147,10 @@ export type Settings = typeof defaults
 export function asSettings(raw: unknown): Settings {
   if (!raw || typeof raw !== 'object') return { ...defaults }
   const entries = Object.entries(raw).filter(
-    ([k, v]) => Object.hasOwn(defaults, k) && typeof defaults[k as keyof Settings] === typeof v,
+    ([k, v]) =>
+      Object.hasOwn(defaults, k) &&
+      typeof defaults[k as keyof Settings] === typeof v &&
+      (typeof v !== 'number' || Number.isFinite(v)),
   )
   const next = { ...defaults, ...Object.fromEntries(entries) } as Settings
   if (next.language !== 'system' && !locales.includes(next.language)) next.language = 'system'
@@ -154,6 +160,8 @@ export function asSettings(raw: unknown): Settings {
   if (!['red', 'green', 'blue', 'purple', 'ochre'].includes(next.accent)) next.accent = defaults.accent
   if (![0, 0.025, 0.05, 0.08].includes(next.letterSpace)) next.letterSpace = 0
   if (![35, 50, 65, 80].includes(next.focusFade)) next.focusFade = 50
+  if (!Number.isSafeInteger(next.goal) || next.goal < 0 || next.goal > 99_999_999)
+    next.goal = defaults.goal
   if (!['light', 'dark', 'system', 'paper'].includes(next.theme)) next.theme = defaults.theme
   if (!['sans', 'serif', 'kai', 'mono'].includes(next.font)) next.font = defaults.font
   next.sideWidth = Math.max(188, Math.min(416, next.sideWidth))

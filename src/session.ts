@@ -34,6 +34,7 @@ export interface Tab {
   point?: ReadingPoint
   queuedDraft?: number
   draftCreated?: boolean
+  retryDraft?: boolean
   saving?: Promise<boolean>
   serial: Promise<void>
   draftTimer?: number
@@ -96,6 +97,18 @@ export class Session {
   private stalledPreferences = false
   private closeWrite = new WeakMap<Tab, (busy: boolean) => void>()
   private opening = new Map<string, Promise<Tab>>()
+  // Save As and rename do not change tab.path until native IO succeeds.
+  // Reserve both names of a move together so failures never strand one.
+  private reservedPaths = new Set<string>()
+  private reservePaths(...paths: string[]) {
+    const keys = paths.map(pathKey)
+    if (keys.some((key) => this.reservedPaths.has(key) || this.opening.has(key)))
+      throw Error(tr('其他文稿操作尚未完成，请稍后重试'))
+    for (const key of keys) this.reservedPaths.add(key)
+    return () => {
+      for (const key of keys) this.reservedPaths.delete(key)
+    }
+  }
   private pendingChecks = new Map<Tab, Promise<void>>()
   private navigation = 0
   private foreground?: { key: string; path: string; ticket: number }
@@ -267,7 +280,10 @@ export class Session {
               await this.startupRead(call('remove_draft', { id: d.id }))
               t.draftCreated = false
             } catch (error) {
-              if (!this.skipped) report(error)
+              if (!this.skipped) {
+                t.retryDraft = true
+                report(error)
+              }
             }
           } else if (disk.version !== d.version) t.external = 'changed'
           else t.saved = disk.text
@@ -280,6 +296,8 @@ export class Session {
         t.version = null
         t.name += tr(' · 恢复副本')
         t.saved = null
+        t.external = undefined
+        t.recovered = true
       }
       this.tabs.push(t)
       if (!t.path) this.serial++
@@ -379,7 +397,7 @@ export class Session {
   // untouched background document just to draw its title or to close it.
   defer(paths: string[]) {
     for (const path of paths) {
-      if (!path || this.find(path)) continue
+      if (!path || this.find(path) || this.reservedPaths.has(pathKey(path))) continue
       this.tabs.push({ ...this.blank(), path, name: fileName(path), deferred: true })
     }
     if (this.active) this.callbacks.tabs()
@@ -435,13 +453,14 @@ export class Session {
     }
   }
   async open(path: string, select = true, startup = false): Promise<Tab> {
+    const key = pathKey(path)
+    if (this.reservedPaths.has(key)) throw Error(tr('其他文稿操作尚未完成，请稍后重试'))
     const ticket = select ? ++this.navigation : 0
     const found = this.find(path)
     if (found && !found.deferred) {
       if (select) this.activate(found)
       return found
     }
-    const key = pathKey(path)
     if (select && !startup && this.active) {
       this.foreground = { key, path, ticket }
       this.callbacks.waiting?.(path)
@@ -475,6 +494,7 @@ export class Session {
     const t = await task.finally(() => {
       if (this.foreground?.ticket === ticket) this.stopWaiting()
     })
+    if (found && !this.tabs.includes(found)) throw Error(tr('文稿已关闭或移动'))
     if (select && ticket === this.navigation && !this.closing && this.tabs.includes(t)) {
       const lone = this.active
       if (lone && !lone.path && !lone.revision) this.callbacks.beforeLeave?.(lone)
@@ -502,6 +522,7 @@ export class Session {
   private draft(t: Tab, remove = false) {
     clearTimeout(t.draftTimer)
     t.draftTimer = undefined
+    t.retryDraft = false
     const seq = (t.queuedDraft = (t.queuedDraft ?? 0) + 1)
     // Do not retain a complete string for each queued autosnapshot while
     // storage is slow. Only the most recent state needs to reach the disk.
@@ -518,11 +539,19 @@ export class Session {
       t.draftCreated = true
       await this.writeDocument('save_draft', { id, path, text, version, bom, eol })
     }
-    t.serial = t.serial.catch(() => {}).then(task)
+    t.serial = t.serial
+      .catch(() => {})
+      .then(task)
+      .catch((error) => {
+        // An explicit flush after a temporary disk failure should try the
+        // current state again, without replaying a superseded snapshot.
+        if (seq === t.queuedDraft) t.retryDraft = true
+        throw error
+      })
     return t.serial
   }
   flushDrafts() {
-    return Promise.all(this.tabs.map((t) => (t.draftTimer ? this.draft(t) : t.serial)))
+    return Promise.all(this.tabs.map((t) => (t.draftTimer || t.retryDraft ? this.draft(t) : t.serial)))
   }
   edit(t: Tab, text: string) {
     const changed = dirty(t)
@@ -545,6 +574,7 @@ export class Session {
     }
   }
   async save(t = this.active, as = false, automatic = false): Promise<boolean> {
+    if (!this.tabs.includes(t)) return false
     if (t.deferred && t.path) {
       if (!as) return true
       await this.open(t.path, false)
@@ -588,6 +618,7 @@ export class Session {
       return true
     }
     const same = equalPath(path, t.path)
+    const release = same ? undefined : this.reservePaths(path)
     const text = t.text
     const closingWrite = this.closeWrite.get(t)
     let result: Pick<DocFile, 'version' | 'path'>
@@ -619,6 +650,8 @@ export class Session {
       if (choice === 0) return this.saveNow(t, true, false)
       if (choice === 1) return this.saveNow(t, false, false, true)
       return false
+    } finally {
+      release?.()
     }
     t.path = result.path
     t.name = fileName(result.path)
@@ -713,6 +746,10 @@ export class Session {
     const tab = this.find(path)
     if (tab?.saving || tab?.loading || tab?.busy || this.closing)
       throw Error(tr('其他文稿操作尚未完成，请稍后重试'))
+    const target = path.slice(0, -fileName(path).length) + name
+    const other = this.find(target)
+    if (other && other !== tab) throw Error(tr('目标文稿已打开'))
+    const release = this.reservePaths(path, target)
     if (tab) tab.busy = true
     try {
       const result = await call<string>('rename_file', { path, name })
@@ -726,6 +763,7 @@ export class Session {
       this.callbacks.files()
       this.remember()
     } finally {
+      release()
       if (tab) tab.busy = false
     }
   }
@@ -837,6 +875,12 @@ export class Session {
       const index = this.tabs.indexOf(t)
       if (index < 0) return
       if (t.path) {
+        if (t.deferred && t.loading) {
+          // Reopening the path must start a fresh read even if the closed
+          // placeholder is still waiting on a disconnected volume.
+          this.opening.delete(pathKey(t.path))
+          t.loading = false
+        }
         this.closed = this.closed.filter((path) => !equalPath(path, t.path)).slice(-19)
         this.closed.push(t.path)
       }
