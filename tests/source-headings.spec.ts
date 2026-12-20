@@ -126,6 +126,7 @@ test('only actual Markdown headings are enlarged', async ({ page }) => {
 
 test('wrapped titles and their following paragraphs align with line numbers at any zoom', async ({
   page,
+  browserName,
 }) => {
   await page.setViewportSize({ width: 530, height: 800 })
   await start(
@@ -136,6 +137,9 @@ test('wrapped titles and their following paragraphs align with line numbers at a
       '这是正文，行号应保持对齐。'.repeat(4) +
       '\n## 第二节\n尾声',
   )
+  // Headless WebKit on Windows can withhold all animation frames until the first paint.
+  if (browserName === 'webkit' && process.platform === 'win32')
+    await page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } })
   for (const size of [17, 23, 14]) {
     await page.evaluate((size) => {
       document.documentElement.style.setProperty('--font-size', size + 'px')
