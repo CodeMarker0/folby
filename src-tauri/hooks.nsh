@@ -55,6 +55,8 @@
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 !macro NSIS_HOOK_POSTUNINSTALL
+  ; An upgrade reuses this registration and the same executable path.
+  StrCmp $UpdateMode 1 qiye_skip
   ReadRegStr $0 HKCU "Software\Classes\Folby.Markdown\shell\open\command" ""
   StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"' 0 qiye_skip
   DeleteRegValue HKCU "Software\Classes\.md\OpenWithProgids" "Folby.Markdown"

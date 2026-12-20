@@ -9,8 +9,9 @@ import { launchDesktop, waitUntilExit, invoke, button } from './desktop-launch.m
 
 const [id, phase, version, trial, latest] = process.argv.slice(2)
 assert.match(id, /^[a-f0-9]{16}$/)
-assert.match(latest, /^\d+\.\d+\.\d+$/)
-assert.match(version, /^\d+\.\d+\.\d+$/)
+const release = /^\d+\.\d+\.\d+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$/
+assert.match(latest, release)
+assert.match(version, release)
 assert(['seed', 'recover', 'busy', 'reopen'].includes(phase))
 assert.match(trial, /^[a-f0-9]{32}$/)
 const work = resolve('.dev/lifecycle-' + id)
@@ -66,6 +67,7 @@ try {
     await expect.poll(async () => (await invoke(page, 'load_settings')).theme).toBe('dark')
     if (latest !== version) {
       expectBlocked(join(work, latest + '.exe'), ['/S', '/NS', '/UPDATE'])
+      expectBlocked(join(work, latest + '.exe'), ['/P', '/NS', '/UPDATE', '/R'])
       assert.equal(await text(), original + saved)
       await expect(page.locator('.cm-content')).toContainText(untitled)
       await count(2)
@@ -104,6 +106,7 @@ try {
       await page.keyboard.insertText(during)
       for (const [program, args] of [
         [join(work, version + '.exe'), ['/S', '/NS', '/UPDATE']],
+        [join(work, version + '.exe'), ['/P', '/NS', '/UPDATE', '/R']],
         [join(directory, 'uninstall.exe'), ['/S', '_?=' + directory]],
       ]) {
         expectBlocked(program, args)

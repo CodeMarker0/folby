@@ -1,7 +1,7 @@
 # Use only packages built by windows-stage.ps1 in a fresh run directory.
 param(
   [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{16}$')][string]$RunId,
-  [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string[]]$Versions
+  [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$')][string[]]$Versions
 )
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -22,10 +22,10 @@ function Check-Binary([string]$Path) {
   $Item = Get-Item -LiteralPath $Path
   if ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link $Path" }
 }
-function Invoke-Package([string]$File, [string]$Options) {
+function Invoke-Package([string]$File, [string]$Options, [int]$Expected = 0) {
   Check-Binary $File
   $Task = Start-Process -FilePath $File -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
-  if ($Task.ExitCode -ne 0) { throw "Package error: $($Task.ExitCode)" }
+  if ($Task.ExitCode -ne $Expected) { throw "Package exit $($Task.ExitCode), expected $Expected" }
 }
 function Assert-Install([string]$Version) {
   Check-Binary $Dir
@@ -39,9 +39,55 @@ function Assert-Install([string]$Version) {
   foreach ($Type in $Types) {
     if ((Get-Item -LiteralPath $Type).GetValueNames() -notcontains "$Name.Markdown") { throw "Missing association $Type" }
   }
-  if ((Get-Item -LiteralPath $Exe).VersionInfo.ProductVersion -notlike "$Version*") { throw "Incorrect executable for $Version" }
+  # PE fixed versions are numeric. DisplayVersion above must still include
+  # the exact SemVer prerelease suffix.
+  $Pe = (Get-Item -LiteralPath $Exe).VersionInfo
+  $Core = "$($Pe.FileMajorPart).$($Pe.FileMinorPart).$($Pe.FileBuildPart)"
+  if ($Core -ne $Version.Split('-')[0]) { throw "Incorrect executable for $Version" }
   if ((Get-FileHash -LiteralPath $Keep).Hash -ne $Original) { throw 'User file changed' }
+  if (Get-ChildItem -LiteralPath $Dir -Filter '.folby-setup-*' -Force) { throw 'Unfinished setup directory' }
   Write-Output "Verified install, version, registration and associations for $Version"
+}
+function Test-AutomaticUpgrade([string]$Version) {
+  return [version]($Version.Split('-')[0]) -ge [version]'1.1.3'
+}
+function Invoke-Replacement([string]$Version, [string]$Options) {
+  # Only the previous uninstaller removes the whole uninstall key. An
+  # in-place overwrite can pass file/version checks but leaves this witness.
+  $Automatic = Test-AutomaticUpgrade $Version
+  if ($Automatic) { Set-ItemProperty -LiteralPath $Reg -Name FolbyUpgradeWitness -Value $Trial }
+  Invoke-Package "$Work\$Version.exe" $Options
+  Assert-Install $Version
+  if ($Automatic -and (Get-Item -LiteralPath $Reg).GetValueNames() -contains 'FolbyUpgradeWitness') {
+    throw 'Previous installation was overwritten without running its uninstaller'
+  }
+}
+function Test-Preflight([string]$Version, [string]$Installed) {
+  $Installer = "$Work\$Version.exe"
+  $Before = @((Get-FileHash -LiteralPath $Exe).Hash, (Get-FileHash -LiteralPath $Undo).Hash)
+  $Record = Get-ItemProperty -LiteralPath $Reg
+  Set-ItemProperty -LiteralPath $Reg -Name FolbyUpgradeWitness -Value $Trial
+  try {
+    Set-ItemProperty -LiteralPath $Reg -Name UninstallString -Value ($Record.UninstallString + ' /INVALID')
+    Invoke-Package $Installer '/S /NS /UPDATE' 3
+  } finally {
+    Set-ItemProperty -LiteralPath $Reg -Name UninstallString -Value $Record.UninstallString
+  }
+  try {
+    # A stable build of the same numeric version is newer than its prerelease.
+    $Newer = if ($Version.Contains('-')) { $Version.Split('-')[0] } else { '999.0.0' }
+    Set-ItemProperty -LiteralPath $Reg -Name DisplayVersion -Value $Newer
+    Invoke-Package $Installer '/S /NS' 4
+  } finally {
+    Set-ItemProperty -LiteralPath $Reg -Name DisplayVersion -Value $Record.DisplayVersion
+  }
+  $Lock = [IO.File]::Open($Exe, 'Open', 'Read', 'Read')
+  try { Invoke-Package $Installer '/S /NS /UPDATE' 5 } finally { $Lock.Dispose() }
+  Assert-Install $Installed
+  if ((Get-ItemProperty -LiteralPath $Reg).FolbyUpgradeWitness -ne $Trial -or
+      (Get-FileHash -LiteralPath $Exe).Hash -ne $Before[0] -or
+      (Get-FileHash -LiteralPath $Undo).Hash -ne $Before[1]) { throw 'Preflight changed the old installation' }
+  Write-Output 'Verified malformed registration, downgrade and locked-file guards'
 }
 function Test-Editor([string]$Phase, [string]$Version) {
   node scripts/windows-lifecycle.mjs $RunId $Phase $Version $Trial $Latest
@@ -74,7 +120,10 @@ try {
     $File = Join-Path $Work "$Version.exe"
     if ((Get-FileHash -LiteralPath $File).Hash -ne [IO.File]::ReadAllText("$File.sha256")) { throw 'Unexpected package bytes' }
   }
-  foreach ($Path in @($Dir,$Data,(Join-Path $env:APPDATA $Id),$Reg,$Association,"HKCU:\Software\$Name",(Join-Path $env:LOCALAPPDATA $Name))) {
+  if (Get-Process -Name $Name -ErrorAction SilentlyContinue) { throw 'QA process still running' }
+  foreach ($Path in @($Dir,$Data,(Join-Path $env:APPDATA $Id),$Reg,$Association,"HKCU:\Software\$Name",(Join-Path $env:LOCALAPPDATA $Name),
+      (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$Name.lnk"),
+      (Join-Path ([Environment]::GetFolderPath('Programs')) "$Name.lnk"))) {
     if (Test-Path -LiteralPath $Path) { throw "Run ID is already in use: $Path" }
   }
   foreach ($Type in $Types) {
@@ -86,21 +135,26 @@ try {
   $Original = (Get-FileHash -LiteralPath $Keep).Hash
   $First = $true
   foreach ($Version in $Versions) {
-    $Options = if ($First) { "/S /NS /D=$Dir" } else { '/S /NS /UPDATE' }
-    Invoke-Package "$Work\$Version.exe" $Options
-    Assert-Install $Version
     if ($First) {
+      Invoke-Package "$Work\$Version.exe" "/S /NS /D=$Dir"
+      Assert-Install $Version
       foreach ($Type in $Types) {
         New-ItemProperty -LiteralPath $Type -Name "Other$RunId.Markdown" -Value '' -PropertyType String | Out-Null
       }
       Test-Editor seed $Version
       Assert-Install $Version
       $First = $false
+    } else {
+      if (Test-AutomaticUpgrade $Version) { Test-Preflight $Version $Installed }
+      Invoke-Replacement $Version '/S /NS /UPDATE'
     }
+    $Installed = $Version
   }
   Test-Editor recover $Latest
-  Invoke-Package "$Work\$Latest.exe" '/S /NS'
-  Assert-Install $Latest
+  Invoke-Replacement $Latest '/S /NS'
+  if (Test-AutomaticUpgrade $Latest) {
+    Invoke-Replacement $Latest '/P /NS /UPDATE'
+  }
   Test-Editor busy $Latest
   Remove-TestInstall $false
   Invoke-Package "$Work\$Latest.exe" "/S /NS /D=$Dir"

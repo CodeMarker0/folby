@@ -1,4 +1,13 @@
 {
-  "mainBinaryName": "Folby"
+  "mainBinaryName": "Folby",
+  "bundle": {
+    "windows": {
+      "allowDowngrades": false,
+      "nsis": {
+        "template": "./nsis/installer.nsi",
+        "displayLanguageSelector": false
+      }
+    }
+  }
 }
 
