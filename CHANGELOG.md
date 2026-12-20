@@ -1,5 +1,14 @@
 # Folby · 栖页更新记录
 
+## 1.1.4 · 2026-12-20
+
+- 界面支持十种语言，新增繁体中文、韩语、德语、西班牙语、法语、巴西葡萄牙语和俄语。打开“偏好设置 → 外观 → 界面语言”即可切换，按 F1 阅读对应语言的指南。新增语言包可离线按需加载。
+- 降低多标签编辑的内存占用。久未使用的标签页释放语法树和排版缓存，保留未保存内容、光标与撤销记录。
+- 长文档按改动更新字数和大纲，减少中文输入法选词时的重复计算。
+- 修复切换语言后立即输入时的光标跳动，改进小窗口中的偏好设置和版本对比布局。
+
+**Folby 1.1.4** adds Traditional Chinese, Korean, German, Spanish, French, Brazilian Portuguese and Russian. Choose a language in Settings → Appearance and press F1 for its offline guide. Inactive tabs now release rendering caches while preserving edits and undo history. Long documents also need less work during typing and IME composition.
+
 ## 1.1.4-rc.2 · 2026-12-20
 
 - 新增繁体中文、韩语、德语、西班牙语、法语、葡萄牙语（巴西）和俄语。界面、原生菜单、Windows 安装程序和 F1 指南支持十种语言。

@@ -12,7 +12,7 @@
 
 ## 界面语言
 
-1.1.4-rc.2 支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Português (Brasil) 和 Русский。当前正式版 1.1.3 提供简体中文、英语和日语。
+Folby 1.1.4 支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Português (Brasil) 和 Русский。
 
 默认跟随系统，也可以在 **偏好设置 → 外观 → 界面语言** 中手动切换。按 F1 打开当前语言的入门指南。所有语言包随应用安装，可离线使用。
 
@@ -66,7 +66,7 @@ Windows 1.1.2 起，交互式卸载需要再次确认才会清除应用数据。
 
 发布构建由 [GitHub Actions](.github/workflows/release.yml) 从本仓库的版本标签生成。提交、合并审核和发布批准由项目维护者 [@CodeMarker0](https://github.com/CodeMarker0) 负责。外部贡献需要审核，只有维护者可批准发布。项目采用 MIT 许可，公开源码和构建步骤。
 
-- 当前 Windows 测试版没有 Windows 发布者签名，尚未获 SignPath Foundation 批准或签名。
+- 当前 Windows 版本没有发布者签名，尚未获 SignPath Foundation 批准或签名。
 - 发布页提供 SHA-256。自动更新使用独立的 Tauri 更新密钥，客户端校验下载内容和签名绑定的版本。测试版不会推送到正式更新通道。
 - [Privacy policy · 隐私政策](PRIVACY.md) 说明本地存储、图片传输和更新检查。在“偏好设置 → 存储”可关闭默认开启的自动更新。手动检查位于“关于栖页”。
 - [发布与复测](docs/RELEASING.md) 说明跨平台工作流、密钥管理和安装测试。
