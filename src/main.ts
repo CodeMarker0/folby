@@ -439,6 +439,7 @@ function create() {
 }
 function updateTabs() {
   if (!session.active) return
+  statsController.retain(session.tabs)
   const t = session.active
   const title = (dirty(t) ? '● ' : '') + t.name + ' — ' + productName
   document.title = title

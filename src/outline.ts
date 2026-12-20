@@ -40,6 +40,7 @@ export class Outline {
   private scrollFrame = 0
   private viewport = 0
   private rows = new Map<number, HTMLButtonElement>()
+  private recycled: HTMLButtonElement[] = []
   private content = el('div', 'outline-space')
   private empty = el('div', 'empty', tr('添加标题后，在这里快速跳转'))
   private warning = el('div', 'outline-limit', tr('仅显示前 10 万个标题'))
@@ -131,6 +132,7 @@ export class Outline {
     this.refresh(this.all)
   }
   set(headings: Heading[], truncated = false, owner?: object) {
+    if (this.owner === owner && this.all === headings && this.warning.hidden === !truncated) return
     const previous = this.owner === owner ? this.all : undefined
     if (owner && this.owner !== owner) {
       this.branches = this.byTab.get(owner) ?? new Branches()
@@ -152,8 +154,9 @@ export class Outline {
     if (old !== this.active) this.reveal(this.active)
     this.render()
   }
-  locate(pos: number) {
+  locate(pos: number, owner = this.owner) {
     this.cursor = pos
+    if (owner !== this.owner) return
     const active = activeIndex(this.list, pos)
     if (active === this.active) return
     this.active = active
@@ -172,13 +175,38 @@ export class Outline {
     const stop = this.rows.has(selected) ? selected : this.rows.keys().next().value
     for (const [i, row] of this.rows) row.tabIndex = i === stop ? 0 : -1
   }
+  private row() {
+    const recycled = this.recycled.pop()
+    if (recycled) return recycled
+    const node = el('button', 'outline-item')
+    node.type = 'button'
+    node.append(el('span', 'outline-label'))
+    node.onclick = (e) => {
+      const index = Number(node.dataset.index)
+      if ((e.target as Element).closest('.outline-branch')) this.toggle(index)
+      else this.jump(this.list[index])
+    }
+    node.onfocus = () => {
+      this.focused = Number(node.dataset.index)
+      this.adjustTabStops()
+    }
+    node.oncontextmenu = (e) => {
+      e.preventDefault()
+      this.context(this.sourceIndex(Number(node.dataset.index)), e)
+    }
+    return node
+  }
   private render() {
     this.content.classList.toggle('scrollable', this.list.length * height > this.viewport)
-    const { start, end } = visibleRange(this.list.length, this.container.scrollTop, this.viewport)
+    const { start, end } =
+      this.list.length && this.viewport
+        ? visibleRange(this.list.length, this.container.scrollTop, this.viewport)
+        : { start: 0, end: 0 }
     for (const [i, node] of this.rows) {
       if (i < start || i >= end) {
         this.rows.delete(i)
         node.remove()
+        if (this.recycled.length < 32) this.recycled.push(node)
       }
     }
     if (end === start) return
@@ -188,23 +216,9 @@ export class Outline {
       const h = this.list[i]
       let node = this.rows.get(i)
       if (!node) {
-        node = el('button', 'outline-item')
-        node.type = 'button'
+        node = this.row()
         node.dataset.index = String(i)
         node.style.top = i * height + 'px'
-        node.append(el('span', 'outline-label'))
-        node.onclick = (e) => {
-          if ((e.target as Element).closest('.outline-branch')) this.toggle(i)
-          else this.jump(this.list[i])
-        }
-        node.onfocus = () => {
-          this.focused = i
-          this.adjustTabStops()
-        }
-        node.oncontextmenu = (e) => {
-          e.preventDefault()
-          this.context(this.sourceIndex(i), e)
-        }
         this.content.insertBefore(node, anchor)
         this.rows.set(i, node)
       }

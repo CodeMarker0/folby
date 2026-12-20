@@ -422,7 +422,7 @@ export class Sidebar {
     this.outlineView.set(headings, truncated, this.session.active)
   }
   locate(pos: number) {
-    this.outlineView.locate(pos)
+    this.outlineView.locate(pos, this.session.active)
   }
   jumpMenu() {
     if (!this.headings.length) {
