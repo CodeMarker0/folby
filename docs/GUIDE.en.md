@@ -4,9 +4,9 @@ Folby edits local Markdown files. Your text, recovery drafts and version history
 
 ## Start writing
 
-On Windows x64, run `Folby_1.1.0_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep the loader and `Folby.portable` next to it. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
+On Windows x64, run `Folby_1.1.1_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep the loader and `Folby.portable` next to it. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
 
-On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.0_amd64.deb` and run `qiye`. The macOS build is available as source. It targets macOS 13.3 or later and requires further hardware testing.
+On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.1_amd64.deb` and run `qiye`. The macOS build is available as source. It targets macOS 13.3 or later and requires further hardware testing.
 
 Choose **Settings → Appearance → Language** for English, Japanese, Simplified Chinese or the system preference. Press F1 to open a guide in the chosen language. Use the command palette to open the corresponding sample folder. Samples are editable. Save personal work in a separate folder.
 
@@ -16,7 +16,7 @@ Choose **Settings → Appearance → Language** for English, Japanese, Simplifie
 | Open folder, save as | Ctrl + Shift + O, Ctrl + Shift + S |
 | Quick open, command palette | Ctrl + P, Ctrl + Shift + P |
 | Find, replace, search saved files | Ctrl + F, Ctrl + H, Ctrl + Shift + F |
-| Source mode, focus, typewriter | Ctrl + E, F8, F9 |
+| Source mode, focus, typewriter | Ctrl + /, F8, F9 |
 | Go to heading, go to line | Ctrl + Shift + G, Ctrl + G |
 | Close or reopen a tab | Ctrl + W, Ctrl + Shift + T |
 | Check before publishing | Ctrl + Shift + J |
@@ -25,6 +25,10 @@ Choose **Settings → Appearance → Language** for English, Japanese, Simplifie
 On macOS, most commands use Command instead of Ctrl. Use ⌥⌘P for quick open, ⌥⌘F for replace and ⌘P for print. Control + Tab cycles tabs.
 
 ## Structure a draft
+
+Toggle source mode with **Ctrl + /** (⌘ + / on Mac). Ctrl + E still works. Headings keep their hierarchy while Markdown markers and line numbers remain visible.
+
+In formatted mode, type `| Name | Notes |` on its own line and press Enter at the end. Folby inserts the separator and focuses the first empty cell. In source mode, Enter inserts a line break. Cells preview links, reference links and footnotes. Ctrl-click or ⌘-click to follow them. A cell beginning with `> Quote` displays a single-line quotation in Folby.
 
 Type `/` on an empty line to insert a list, math, a table or a Mermaid diagram. Click a rendered item to edit its Markdown. In a table, Tab and Shift + Tab move between cells. Escape returns to the document. Select a heading in the outline to jump there. Use the disclosure arrow to fold a branch. Right-click a heading to copy or move the section together with all its subheadings.
 

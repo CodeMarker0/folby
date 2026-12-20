@@ -4,7 +4,9 @@ This notebook is yours. Write in any of the sample pages, or open a new one with
 
 ## A small experiment
 
-Click inside **these words** to see the Markdown behind them. Start a line with a hash and a space for a heading. Type `/` on an empty line to insert a table, an equation or a diagram. Press `Ctrl + E` to switch to source mode.
+Click inside **these words** to see the Markdown behind them. Start a line with a hash and a space for a heading. Type `/` on an empty line to insert a table, an equation or a diagram. Press `Ctrl + /` to switch to source mode.
+
+In formatted mode, type `| Name | Notes |` on a new line and press Enter to create a table. Press Tab to move to the next cell.
 
 ## Set up your desk
 
