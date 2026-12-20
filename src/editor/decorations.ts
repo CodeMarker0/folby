@@ -65,7 +65,7 @@ function touches(state: EditorState, from: number, to: number) {
 // A fully replaced block has no DOM caret at either endpoint. When a
 // keyboard move or explicit jump lands there, expose the actual text before
 // the browser starts editing. Initial previews keep rendering the widget.
-const explicitCursor = StateField.define<boolean>({
+export const explicitCursor = StateField.define<boolean>({
   create: () => false,
   update(value, tr) {
     if (tr.effects.some((effect) => effect.is(showRenderedDiagram))) return false
@@ -185,7 +185,14 @@ function needsBlockScan(doc: Text, tr?: Transaction) {
         end = doc.lineAt(to).to
       possible = blockStart.test(doc.sliceString(start, end))
     })
-  } else if (prior === undefined) possible = blockStart.test(doc.toString())
+  } else if (prior === undefined) {
+    for (const line of doc.iterLines()) {
+      if (blockStart.test(line)) {
+        possible = true
+        break
+      }
+    }
+  }
   blockHints.set(doc, possible)
   return possible
 }
@@ -301,6 +308,7 @@ export const blockDecorations = StateField.define<DecorationSet>({
     // Remove widgets actually consumed by the selection, but keep the rest
     // stable until the IME returns the text node.
     if (tr.state.field(imeActive, false)) {
+      if (tr.docChanged && blockHints.has(tr.startState.doc)) needsBlockScan(tr.newDoc, tr)
       if (!tr.docChanged || !value.size) return value
       return value.update({ filter: (from, to) => !tr.changes.touchesRange(from, to) }).map(tr.changes)
     }
@@ -586,4 +594,4 @@ const inlineDecorations = ViewPlugin.fromClass(
   },
 )
 
-export const liveMarkdown = [explicitCursor, blockDecorations, sourceHeadings, inlineDecorations]
+export const liveMarkdown = [blockDecorations, sourceHeadings, inlineDecorations]

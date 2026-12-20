@@ -25,9 +25,9 @@ import { Compartment, EditorState, Text, findClusterBreak, type Extension } from
 import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { editorShortcut } from './shortcuts'
 import { activeCommands, format, replaceSelected } from './commands'
-import { BodyComposition, imeActive } from './composition'
+import { applyChanges, BodyComposition, imeActive } from './composition'
 import { codeLanguageCompletions } from './code-language-picker'
-import { blockDecorations, liveMarkdown } from './decorations'
+import { blockDecorations, explicitCursor, liveMarkdown } from './decorations'
 import { previewDiagram } from './diagram'
 import {
   completeFence,
@@ -149,11 +149,25 @@ function eraseFence(view: EditorView, direction: -1 | 1) {
   return true
 }
 
+const preview = new Compartment()
+const rendering: Extension = [
+  structure,
+  refreshWindow,
+  documentMarkdown,
+  highlighting,
+  liveMarkdown,
+  codeLanguageCompletions,
+  longLines,
+]
+
+export function releaseRendering(snapshot: EditorSnapshot) {
+  if (preview.get(snapshot.state) !== rendering) return
+  snapshot.state = snapshot.state.update({ effects: preview.reconfigure([]) }).state
+}
+
 function configureEditor(options: EditorOptions): Extension {
   return [
     editorOptions.of(options),
-    documentMarkdown,
-    highlighting,
     EditorState.readOnly.of(!!options.readOnly),
     EditorState.phrases.of({
       'current match': t('当前匹配'),
@@ -305,9 +319,9 @@ export class MarkdownEditor {
     this.composition = new BodyComposition(
       this.view,
       () => this.markdown,
-      (restored, changes) => {
-        if (restored !== null) this.markdown = restored
-        if (changes) this.options.onChange?.(this.markdown, changes)
+      (text, changes) => {
+        this.markdown = text
+        if (changes) this.options.onChange?.(text, changes)
         this.options.onSelection?.(this.selection)
       },
       terminalFence,
@@ -322,8 +336,6 @@ export class MarkdownEditor {
       doc: document,
       selection: { anchor: safeCaret(document, Math.min(doc.length, Math.max(cursor, 0))) },
       extensions: [
-        structure,
-        refreshWindow,
         this.settings.of(configureEditor(this.options)),
         EditorView.lineWrapping,
         history(),
@@ -331,9 +343,8 @@ export class MarkdownEditor {
         imeActive,
         indentUnit.of('  '),
         EditorState.tabSize.of(4),
-        liveMarkdown,
-        codeLanguageCompletions,
-        longLines,
+        explicitCursor,
+        preview.of(rendering),
         findPanel,
         interactions,
         createTableOnEnter,
@@ -374,17 +385,11 @@ export class MarkdownEditor {
         ]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
-            // Build the callback payload from changes. Joining all Text
-            // leaves on every keypress is costly in a long manuscript.
-            let next = '',
-              offset = 0
-            update.changes.iterChanges((from, to, _a, _b, inserted) => {
-              next += this.markdown.slice(offset, from) + inserted.toString()
-              offset = to
-            })
-            this.markdown = next + this.markdown.slice(offset)
             if (this.composition.active) this.composition.record(update.changes)
-            else this.options.onChange?.(this.markdown, update.changes)
+            else {
+              this.markdown = applyChanges(this.markdown, update.changes)
+              this.options.onChange?.(this.markdown, update.changes)
+            }
           }
           if (!this.composition.active && (update.selectionSet || update.docChanged))
             this.options.onSelection?.(selectionInfo(update.state))
@@ -394,7 +399,7 @@ export class MarkdownEditor {
   }
 
   get text() {
-    return this.markdown
+    return this.composition.active ? this.view.state.doc.toString() : this.markdown
   }
   get selection() {
     return selectionInfo(this.view.state)
@@ -428,6 +433,7 @@ export class MarkdownEditor {
     const { state, scrollDOM } = this.view
     return {
       state,
+      markdown: this.markdown,
       scrollTop: scrollDOM.scrollTop,
       scrollLeft: scrollDOM.scrollLeft,
       scroll: this.view.scrollSnapshot(),
@@ -438,12 +444,12 @@ export class MarkdownEditor {
   restore(snapshot: EditorSnapshot) {
     this.finishComposition()
     const { state, scroll, scrollTop, scrollLeft } = snapshot
-    this.markdown = state.doc.toString()
-    this.view.setState(
-      state.update({
-        effects: this.settings.reconfigure(configureEditor(this.options)),
-      }).state,
-    )
+    this.markdown = snapshot.markdown
+    const effects = []
+    if (preview.get(state) !== rendering) effects.push(preview.reconfigure(rendering))
+    if (state.facet(editorOptions) !== this.options)
+      effects.push(this.settings.reconfigure(configureEditor(this.options)))
+    this.view.setState(effects.length ? state.update({ effects }).state : state)
     // A second tab or mode switch can occur before the next measure pass.
     // Seed the immediate position too, then let the anchor refine it.
     this.view.scrollDOM.scrollTop = scrollTop

@@ -64,6 +64,18 @@ export class Preedit {
   }
 }
 
+// Apply a transaction once to the shell's LF-normalized copy. During IME
+// input the live candidates already exist in CodeMirror's document.
+export function applyChanges(text: string, changes: ChangeSet) {
+  let next = '',
+    offset = 0
+  changes.iterChanges((from, to, _a, _b, inserted) => {
+    next += text.slice(offset, from) + inserted.toString()
+    offset = to
+  })
+  return next + text.slice(offset)
+}
+
 interface Pending {
   before: EditorState
   addedLine: boolean
@@ -84,7 +96,7 @@ export class BodyComposition {
   constructor(
     private view: EditorView,
     private current: () => string,
-    private completed: (restored: string | null, changes?: ChangeSet) => void,
+    private completed: (text: string, changes?: ChangeSet) => void,
     needsLine: (state: EditorState) => boolean,
   ) {
     const dom = view.contentDOM
@@ -194,12 +206,10 @@ export class BodyComposition {
   private apply(pending: Pending) {
     if (this.pending !== pending) return
     this.pending = undefined
-    const { edit, before, scroll } = pending
+    const { edit, before, scroll, changes } = pending
     const view = this.view
-    if (
-      edit.shouldRestore(this.current()) ||
-      (pending.addedLine && this.current() === edit.original + '\n')
-    ) {
+    const current = changes ? applyChanges(edit.original, changes) : edit.original
+    if (edit.shouldRestore(current) || (pending.addedLine && current === edit.original + '\n')) {
       // Restore the previous history as well. Cancelling must leave neither
       // an empty undo step nor a redo step which could delete the selection.
       const focused = view.hasFocus
@@ -216,7 +226,7 @@ export class BodyComposition {
         effects: composing.of(false),
         annotations: isolateHistory.of('after'),
       })
-      this.completed(null, this.current() !== edit.original ? pending.changes : undefined)
+      this.completed(current, current !== edit.original ? changes : undefined)
     }
   }
 

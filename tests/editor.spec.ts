@@ -634,6 +634,78 @@ test('tab snapshots retain independent selection and undo history', async ({ pag
   expect(result).toEqual({ cursor: 5, text: '第一篇文稿', first: '第一篇', second: '第二篇' })
 })
 
+test('cold edited tabs drop syntax data, keep history and rebuild with current settings', async ({
+  page,
+}) => {
+  await start(page, '')
+  const result = await page.evaluate(async () => {
+    const ed = window.testEditor
+    const { releasePreviews } = await import('/src/reading.ts' as string)
+    const { structure } = await import('/src/editor/manuscript.ts' as string)
+    const tabs = Array.from({ length: 9 }, (_, index) => {
+      const text = '# 文稿 ' + index + '\n\n首行\n\n'
+      ed.setText(text, text.length)
+      ed.insert('**保留**')
+      ed.command('undo')
+      return { text, used: index, snap: ed.snapshot(), revision: 2 }
+    })
+    ed.setText('当前标签')
+    const attached = () =>
+      tabs.filter((t) => t.snap.state.field(structure, false) !== undefined).map((t) => t.used)
+    releasePreviews(tabs)
+    const warm = attached()
+    releasePreviews(tabs, 0)
+    const cold = attached()
+    const compact = tabs[0].snap.state
+    releasePreviews(tabs, 0)
+    const same = compact === tabs[0].snap.state
+    ed.configure({ source: true })
+    const values = tabs.map((t) => {
+      ed.restore(t.snap)
+      const cursor = ed.selection.from === t.text.length
+      const hasSyntax = ed.view.state.field(structure, false) !== undefined
+      const source = ed.view.dom.classList.contains('qy-source')
+      ed.command('redo')
+      const after = ed.text === t.text + '**保留**'
+      ed.command('undo')
+      return (
+        cursor &&
+        hasSyntax &&
+        source &&
+        after &&
+        ed.text === t.text &&
+        ed.text === ed.view.state.doc.toString()
+      )
+    })
+    return { warm, cold, same, values }
+  })
+  expect(result).toEqual({ warm: [4, 5, 6, 7, 8], cold: [], same: true, values: Array(9).fill(true) })
+})
+
+test('a compacted tab restores table rendering and a live search with both input values', async ({
+  page,
+}) => {
+  const text = '# 标题\n\n| 名称 | 说明 |\n| --- | --- |\n| 正文 | **内容** |\n\n结束'
+  await start(page, text)
+  await page.evaluate(() => window.testEditor.command('replace'))
+  const find = page.locator('.qy-find [name=search]')
+  const replace = page.locator('.qy-find [name=replace]')
+  await find.fill('正文')
+  await replace.fill('替换')
+  await page.evaluate(async () => {
+    const { releasePreviews } = await import('/src/reading.ts' as string)
+    const ed = window.testEditor
+    const snap = ed.snapshot()
+    ed.setText('别的文稿')
+    releasePreviews([{ revision: 1, snap }], 0)
+    ed.restore(snap)
+  })
+  await expect(page.locator('.qy-table strong')).toHaveText('内容')
+  await expect(find).toHaveValue('正文')
+  await expect(replace).toHaveValue('替换')
+  expect(await source(page)).toEqual(text)
+})
+
 test('relative images, blocked external images, paste and editing text before an image', async ({
   page,
 }) => {

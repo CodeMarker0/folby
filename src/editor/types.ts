@@ -66,6 +66,7 @@ export interface EditorOptions {
 }
 
 export interface EditorSnapshot {
+  markdown: string
   state: EditorState
   scrollTop: number
   scrollLeft: number

@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import type { Tab } from './session'
+import { releaseRendering } from './editor'
 import type { ReadingPoint } from './document'
 import { undoDepth, redoDepth } from '@codemirror/commands'
 
@@ -42,29 +43,34 @@ export function resumePoint(view: EditorView, point: ReadingPoint) {
   })
 }
 
-// Keep hot editor states and undo/redo histories. Cold, unmodified previews
-// can rebuild their syntax trees from retained original text, without ever
-// dropping a user's only copy or rereading possibly changed files.
+// Keep at most five warm background views. Charge every tab, including edited ones.
+// Preserve the most recent view for rapid back-and-forth between two large files.
 export function releasePreviews(tabs: Tab[], budget = 12 * 1024 * 1024) {
   const cold = tabs.filter((t) => t.snap).sort((a, b) => (b.used ?? 0) - (a.used ?? 0))
-  let used = 0
-  for (const tab of cold) {
-    const state = tab.snap!.state
-    if (
-      tab.revision ||
-      tab.recovered ||
-      tab.external ||
-      tab.fromHistory ||
-      tab.saving ||
-      tab.busy ||
-      !tab.point ||
-      tab.text !== tab.saved ||
-      undoDepth(state) ||
-      redoDepth(state)
-    )
+  for (const [index, tab] of cold.entries()) {
+    const snapshot = tab.snap!
+    const { state } = snapshot
+    const cost = state.doc.length * 2 + state.doc.lines * 112
+    if (budget > 0 && index < 5 && (index === 0 || cost <= budget)) {
+      budget -= cost
       continue
-    // A proxy for relative working-set size, not a precise memory counter.
-    used += state.doc.length * 2 + state.doc.lines * 112
-    if (used > budget) tab.snap = undefined
+    }
+    if (
+      !tab.revision &&
+      !tab.recovered &&
+      !tab.external &&
+      !tab.fromHistory &&
+      !tab.saving &&
+      !tab.busy &&
+      tab.point &&
+      tab.text === tab.saved &&
+      !snapshot.search &&
+      !undoDepth(state) &&
+      !redoDepth(state)
+    ) {
+      tab.snap = undefined
+    } else {
+      releaseRendering(snapshot)
+    }
   }
 }
