@@ -1,0 +1,481 @@
+import { t } from '../i18n'
+import { syntaxTree } from '@codemirror/language'
+import { StateField, type EditorState, type Range, type Text, type Transaction } from '@codemirror/state'
+import {
+  Decoration,
+  EditorView,
+  ViewPlugin,
+  type DecorationSet,
+  type ViewUpdate,
+  type WidgetType,
+} from '@codemirror/view'
+import { IterMode, type SyntaxNode, type Tree } from '@lezer/common'
+import { hint } from '../keyboard'
+import { TableWidget } from './table'
+import { isDiagramLanguage, limits } from '../diagrams'
+import { DiagramWidget, showRenderedDiagram } from './diagram'
+import { imeActive } from './composition'
+import { labelKey, references } from './references'
+import { editorOptions } from './types'
+import {
+  BulletWidget,
+  CodeHeader,
+  FormulaWidget,
+  ImageWidget,
+  MetadataWidget,
+  RuleWidget,
+  TaskWidget,
+} from './widgets'
+
+type Ranges = Range<Decoration>[]
+const hidden = Decoration.replace({})
+const marker = Decoration.mark({ class: 'qy-marker' })
+const noBlockWidgets = new WeakSet<Tree>()
+const blockHints = new WeakMap<Text, boolean>()
+const metadataLengths = new WeakMap<Text, number>()
+const blockStart =
+  /^[ \t]*(?:\$\$|(?:\|[ \t]*)?:?-+:?[ \t]*\||(?:\x60{3,}|~{3,})[ \t]*(?:mermaid|mmd)(?:\s|$))/im
+const inlineTypes: Record<string, string> = {
+  StrongEmphasis: 'qy-strong',
+  Emphasis: 'qy-em',
+  Highlight: 'qy-highlight',
+  Strikethrough: 'qy-strike',
+  InlineCode: 'qy-inline-code',
+  Underline: 'qy-underline',
+}
+
+function touches(state: EditorState, from: number, to: number) {
+  const selection = state.selection.main
+  return (
+    (selection.head > from && selection.head < to) || (selection.anchor > from && selection.anchor < to)
+  )
+}
+
+// A fully replaced block has no DOM caret at either endpoint. When a
+// keyboard move or explicit jump lands there, expose the actual text before
+// the browser starts editing. Initial previews keep rendering the widget.
+const explicitCursor = StateField.define<boolean>({
+  create: () => false,
+  update(value, tr) {
+    if (tr.effects.some((effect) => effect.is(showRenderedDiagram))) return false
+    if (tr.selection && !tr.docChanged) return tr.selection.main.empty
+    return value
+  },
+})
+
+function editingBlock(state: EditorState, from: number, to: number) {
+  if (touches(state, from, to)) return true
+  const { head, anchor, empty } = state.selection.main
+  if (!empty) return head === from || head === to || anchor === from || anchor === to
+  return (
+    (state.field(imeActive, false) || state.field(explicitCursor, false)) &&
+    (head === from || head === to)
+  )
+}
+
+function metadataEnd(state: EditorState) {
+  const doc = state.doc
+  const cached = metadataLengths.get(doc)
+  if (cached !== undefined) return cached
+  let end = 0
+  if (doc.sliceString(0, 3) === '---') {
+    const front = /^---[ \t]*\n([\s\S]*?)\n(?:---|\.\.\.)[ \t]*(?=\n|$)/.exec(doc.sliceString(0, 65536))
+    if (front && /^[^\s:#][^:\n]*:(?:\s|$)/m.test(front[1])) end = front[0].length
+  }
+  metadataLengths.set(doc, end)
+  return end
+}
+
+function smallTable(text: string) {
+  if (text.length > 100000) return false
+  const rows = text.split('\n')
+  if (rows.length > 400) return false
+  // A sparse row with thousands of pipes must never create a dense DOM.
+  return rows.every((row) => (row.split('|').length - 1) * rows.length <= 4096)
+}
+
+// For an ordinary manuscript, never walk the entire syntax tree to discover
+// that it still has no tables or display math. Test only affected lines,
+// including the joined line after a deletion. Positive matches still require
+// confirmation by the parser, e.g. a table example inside a code fence.
+function needsBlockScan(doc: Text, tr?: Transaction) {
+  const known = blockHints.get(doc)
+  if (known !== undefined) return known
+  const prior = tr && blockHints.get(tr.startState.doc)
+  let possible = !!prior
+  if (tr?.docChanged && prior === false) {
+    tr.changes.iterChangedRanges((_a, _b, from, to) => {
+      if (possible) return
+      const start = doc.lineAt(from).from,
+        end = doc.lineAt(to).to
+      possible = blockStart.test(doc.sliceString(start, end))
+    })
+  } else if (prior === undefined) possible = blockStart.test(doc.toString())
+  blockHints.set(doc, possible)
+  return possible
+}
+
+// Multiline replacements must be provided directly to CodeMirror's height
+// map. Everything else is derived only for the visible ranges, below.
+function buildBlocks(state: EditorState, tr?: Transaction) {
+  const options = state.facet(editorOptions)
+  if (options.source) return Decoration.none
+  const end = metadataEnd(state)
+  const ranges: Ranges = []
+  function block(from: number, to: number, widget: WidgetType) {
+    ranges.push(Decoration.replace({ widget, block: true }).range(from, to))
+  }
+  if (end && !editingBlock(state, 0, end)) block(0, end, new MetadataWidget())
+  if (!needsBlockScan(state.doc, tr)) return Decoration.set(ranges)
+  let candidates = 0
+  const stack: number[] = []
+  syntaxTree(state).iterate({
+    mode: IterMode.IncludeAnonymous,
+    enter(ref) {
+      const { name, from, to, tree, type } = ref
+      // The parser reuses balanced subtrees. Skip unchanged runs of plain
+      // text, headings and lists, even when their absolute offsets changed.
+      if (type.isAnonymous) {
+        if (tree && noBlockWidgets.has(tree)) return false
+        stack.push(candidates)
+        return
+      }
+      if (name === 'Document') return
+      if (name === 'FencedCode') {
+        const node = ref.node
+        const info = node.getChild('CodeInfo'),
+          close = node.lastChild
+        if (!info || !isDiagramLanguage(state.sliceDoc(info.from, info.to))) return false
+        candidates++
+        const header = state.doc.lineAt(from)
+        if (
+          from < end ||
+          editingBlock(state, header.from, to) ||
+          close?.name !== 'CodeMark' ||
+          close.from === from
+        )
+          return false
+        const last = state.doc.lineAt(close.from)
+        const bodyStart = header.to + 1
+        const bodyEnd = Math.max(bodyStart, last.from - 1)
+        if (bodyEnd - bodyStart > limits.maxSourceLength) return false
+        block(
+          header.from,
+          to,
+          new DiagramWidget(state.sliceDoc(bodyStart, bodyEnd), bodyStart - header.from),
+        )
+        return false
+      }
+      if (name !== 'Table' && name !== 'DisplayMath') return false
+      candidates++
+      const start = state.doc.lineAt(from).from
+      if (from < end || editingBlock(state, start, to)) return false
+      if (
+        to - from > 100000 ||
+        (name === 'Table' && state.doc.lineAt(to).number - state.doc.lineAt(from).number >= 400)
+      )
+        return false
+      const text = state.sliceDoc(from, to)
+      if (name === 'Table') {
+        // Keep huge grids in virtualized Markdown instead of allocating
+        // thousands of cells as a single DOM node.
+        if (smallTable(text)) {
+          block(start, to, new TableWidget(text, from, state.readOnly))
+        }
+      } else if (text.trimEnd().endsWith('$$')) {
+        const formula = text.trimEnd().slice(2, -2).trim()
+        if (formula) block(start, to, new FormulaWidget(formula, from - start + 2, true))
+      }
+      return false
+    },
+    leave({ type, tree }) {
+      if (type.isAnonymous && stack.pop() === candidates && tree) noBlockWidgets.add(tree)
+    },
+  })
+  return Decoration.set(ranges, true)
+}
+
+function inBlock(state: EditorState) {
+  const sel = state.selection.main
+  for (const pos of sel.empty ? [sel.head] : [sel.head, sel.anchor]) {
+    if (pos <= 65536 && metadataEnd(state) && pos <= metadataEnd(state)) return true
+    // A block widget replaces the whole line, including up to three spaces
+    // of indentation which Lezer leaves outside the syntax node.
+    const row = state.doc.lineAt(pos)
+    const first = row.from + (row.text.match(/^ {1,3}/)?.[0].length ?? 0)
+    const side = pos <= first ? 1 : -1
+    for (
+      let n: SyntaxNode | null = syntaxTree(state).resolve(Math.max(pos, first), side);
+      n;
+      n = n.parent
+    ) {
+      if (n.name === 'DisplayMath' || n.name === 'Table' || n.name === 'FencedCode') return true
+    }
+  }
+  return false
+}
+
+export const blockDecorations = StateField.define<DecorationSet>({
+  create: buildBlocks,
+  update(value, tr) {
+    // A replacement can make the current line part of a preceding table or
+    // code fence. Rebuilding that widget during compositionstart changes the
+    // browser's text offsets and can leave the first pinyin letter behind.
+    // Remove widgets actually consumed by the selection, but keep the rest
+    // stable until the IME returns the text node.
+    if (tr.state.field(imeActive, false)) {
+      if (!tr.docChanged || !value.size) return value
+      return value.update({ filter: (from, to) => !tr.changes.touchesRange(from, to) }).map(tr.changes)
+    }
+    if (
+      tr.docChanged ||
+      tr.reconfigured ||
+      tr.state.field(imeActive, false) !== tr.startState.field(imeActive, false) ||
+      syntaxTree(tr.state) !== syntaxTree(tr.startState) ||
+      (tr.selection && (inBlock(tr.state) || inBlock(tr.startState)))
+    )
+      return buildBlocks(tr.state, tr)
+    return value
+  },
+  provide: (field) => EditorView.decorations.from(field),
+})
+
+function formatInline(view: EditorView) {
+  const { state } = view
+  const { doc } = state
+  const options = state.facet(editorOptions)
+  const tree = syntaxTree(state)
+  const ranges: Ranges = []
+  const end = options.source ? 0 : metadataEnd(state)
+  const lineClasses = new Map<number, Set<string>>()
+  const mark = (from: number, to: number, className: string) => {
+    if (from < to) ranges.push(Decoration.mark({ class: className }).range(from, to))
+  }
+  const hide = (from: number, to: number, active = false, widget?: WidgetType) => {
+    if (from < to && (active || doc.lineAt(from).to >= to)) {
+      ranges.push((active ? marker : widget ? Decoration.replace({ widget }) : hidden).range(from, to))
+    }
+  }
+  function line(pos: number, cls: string) {
+    const start = doc.lineAt(pos).from
+    let set = lineClasses.get(start)
+    if (!set) lineClasses.set(start, (set = new Set()))
+    set.add(cls)
+  }
+  function linked(from: number, to: number, href: string) {
+    if (from >= to) return
+    const target = href.replace(/^<(.*)>$/, '$1').replace(/^www\./i, 'https://www.')
+    const attributes = {
+      'data-qy-link': target,
+      title: t('{key} + 点击打开', { key: hint('Ctrl') }) + ' · ' + target,
+    }
+    ranges.push(Decoration.mark({ class: 'qy-link', attributes }).range(from, to))
+  }
+  const focus = doc.lineAt(state.selection.main.head)
+  let focusFrom = focus.from,
+    focusTo = focus.to
+  if (options.focusMode) {
+    for (let n: SyntaxNode | null = tree.resolve(state.selection.main.head, 1); n; n = n.parent) {
+      if (['FencedCode', 'Table', 'Paragraph', 'Blockquote', 'DisplayMath'].includes(n.name)) {
+        focusFrom = n.from
+        focusTo = n.to
+        break
+      }
+    }
+  }
+  for (const { from: low, to: high } of view.visibleRanges) {
+    const first = doc.lineAt(low).number,
+      last = doc.lineAt(high).number
+    const lines = (from: number, to: number, cls: string) => {
+      const a = Math.max(first, doc.lineAt(from).number)
+      const b = Math.min(last, doc.lineAt(to).number)
+      for (let i = a; i <= b; i++) line(doc.line(i).from, cls)
+    }
+    for (let i = first; i <= last; i++) {
+      const row = doc.line(i)
+      if (options.focusMode && (row.from > focusTo || row.to < focusFrom)) line(row.from, 'qy-dim')
+      if (!options.source && row.length === 0 && doc.length) line(row.from, 'qy-blank')
+      if (row.from < end) line(row.from, 'qy-raw')
+    }
+    if (options.source) continue
+    tree.iterate({
+      from: low,
+      to: high,
+      enter(ref) {
+        const { from, to, name } = ref
+        if (name === 'Document') return
+        if (from < end || from === to) return false
+        const active = touches(state, from, to)
+        if (/^(ATX|Setext)Heading/.test(name)) {
+          if (name.startsWith('ATX') && ref.node.firstChild?.to === to) return false
+          line(from, 'qy-heading qy-h' + name.slice(-1))
+          return
+        }
+        if (name === 'HeaderMark') {
+          const row = doc.lineAt(from)
+          const limit = to + (/[ \t]/.test(doc.sliceString(to, to + 1)) ? 1 : 0)
+          const editing = touches(state, from, limit)
+          hide(from, limit, editing)
+          if (
+            from === row.from &&
+            to === row.to &&
+            ref.node.parent?.name.startsWith('Setext') &&
+            !editing
+          ) {
+            line(from, 'qy-end')
+          }
+        } else if (name in inlineTypes) {
+          const node = ref.node
+          const left = node.firstChild,
+            right = node.lastChild
+          if (!left || !right || left.to > right.from) return
+          hide(left.from, left.to, active)
+          hide(right.from, right.to, active)
+          mark(left.to, right.from, inlineTypes[name])
+          if (name === 'InlineCode') return false
+        } else if (name === 'Blockquote') {
+          if (to === from + 1) return false
+          lines(from, to, 'qy-quote')
+        } else if (name === 'QuoteMark') {
+          const stop = to + (doc.sliceString(to, to + 1) === ' ' ? 1 : 0)
+          hide(from, stop, touches(state, from, stop))
+        } else if (name === 'ListMark') {
+          if (to === doc.lineAt(from).to) return false
+          const task = ref.node.nextSibling
+          const isTask = task?.name === 'Task' && doc.lineAt(from).to >= task.from + 3
+          const tokenEnd = isTask ? task.from + 3 : to
+          const stop = tokenEnd + (/[ \t]/.test(doc.sliceString(tokenEnd, tokenEnd + 1)) ? 1 : 0)
+          const editing = touches(state, from, stop)
+          if (isTask) {
+            const checked = doc.sliceString(task.from + 1, task.from + 2).toLowerCase() === 'x'
+            hide(from, stop, editing, new TaskWidget(task.from - from, checked, state.readOnly))
+            if (checked) mark(stop, task.to, 'qy-done')
+          } else {
+            hide(from, stop, editing, new BulletWidget(to - from > 1 ? doc.sliceString(from, to) : ''))
+          }
+          line(from, 'qy-list')
+        } else if (name === 'HorizontalRule') {
+          hide(from, to, active, new RuleWidget())
+        } else if (name === 'Link' || name === 'Image' || name === 'Autolink') {
+          const node = ref.node
+          const url = node.getChild('URL')
+          const [open, close] = node.getChildren('LinkMark')
+          if (!open || !close) return false
+          const label = doc.sliceString(open.to, close.from)
+          const key = node.getChild('LinkLabel')
+          let target = url ? doc.sliceString(url.from, url.to) : ''
+          if (!url) {
+            const definitions = references(state, end)
+            const note =
+              name === 'Link' && label.startsWith('^') && definitions.notes.get(label.slice(1))
+            if (note) {
+              if (from === note.pos) line(from, 'qy-note-line')
+              else if (!active) {
+                hide(open.from, open.to + 1)
+                hide(close.from, close.to)
+                const attributes = {
+                  'data-qy-note': String(note.pos),
+                  title: note.text + ' · ' + t('{key} + 点击查看脚注', { key: hint('Ctrl') }),
+                }
+                ranges.push(
+                  Decoration.mark({ class: 'qy-note', attributes }).range(open.to + 1, close.from),
+                )
+              }
+              return false
+            }
+            const alias = key ? doc.sliceString(key.from + 1, key.to - 1) : ''
+            target = definitions.links.get(labelKey(alias || label)) ?? ''
+            if (!target) return
+          }
+          target = target.replace(/^<(.*)>$/, '$1')
+          if (name === 'Image') {
+            if (doc.lineAt(from).to < to) return false
+            if (!active)
+              hide(
+                from,
+                to,
+                false,
+                new ImageWidget(target, label, (url?.from ?? open.to) - from, options.resolveImage),
+              )
+            else mark(from, to, 'qy-marker')
+            return false
+          }
+          linked(open.to, close.from, target)
+          hide(open.from, open.to, active)
+          if (doc.lineAt(close.from).to >= to) hide(close.from, to, active)
+          return name === 'Link'
+        } else if (name === 'LinkReference' && doc.sliceString(from, from + 2) === '[^') {
+          line(from, 'qy-note-line')
+          return false
+        } else if (name === 'URL') {
+          if (!['Link', 'LinkReference'].includes(ref.node.parent?.name ?? ''))
+            linked(from, to, doc.sliceString(from, to))
+        } else if (name === 'FencedCode' || name === 'CodeBlock') {
+          lines(from, to, 'qy-code')
+          if (name === 'CodeBlock') return false
+          const node = ref.node,
+            info = node.getChild('CodeInfo')
+          const header = doc.lineAt(from)
+          const closing = node.lastChild
+          const closed = closing?.name === 'CodeMark' && closing.from > header.to
+          const language = info ? doc.sliceString(info.from, info.to) : ''
+          line(from, 'qy-code-open')
+          const editing = touches(state, from, header.to + 1)
+          hide(from, header.to, editing, new CodeHeader(language, header.to - from, to - from, !!closed))
+          if (closed) {
+            const reveal = touches(state, closing.from - 1, closing.to)
+            line(closing.from, reveal ? 'qy-code-close' : 'qy-code-close qy-end')
+            hide(closing.from, closing.to, reveal)
+          }
+          return false
+        } else if (name === 'InlineMath') {
+          if (!active)
+            hide(from, to, false, new FormulaWidget(doc.sliceString(from + 1, to - 1), 1, false))
+          else mark(from, to, 'qy-raw')
+          return false
+        } else if (name === 'Table' || name === 'DisplayMath') {
+          lines(from, to, 'qy-raw')
+          return false
+        } else if (name === 'HTMLTag' || name === 'HTMLBlock') {
+          return false
+        }
+      },
+    })
+  }
+  for (const [from, classes] of lineClasses)
+    ranges.push(Decoration.line({ class: [...classes].join(' ') }).range(from))
+  return Decoration.set(ranges, true)
+}
+
+const inlineDecorations = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet
+    private pending = false
+    constructor(view: EditorView) {
+      this.decorations = formatInline(view)
+    }
+    update(update: ViewUpdate) {
+      const { view, startState, state } = update
+      // Preserve the composition node while Windows IMEs own the candidate text.
+      if (state.field(imeActive, false)) {
+        this.pending = true
+        this.decorations = this.decorations.map(update.changes)
+      } else if (
+        this.pending ||
+        update.docChanged ||
+        update.viewportChanged ||
+        update.selectionSet ||
+        state.facet(editorOptions) !== startState.facet(editorOptions) ||
+        syntaxTree(state) !== syntaxTree(startState)
+      ) {
+        this.pending = false
+        this.decorations = formatInline(view)
+      }
+    }
+  },
+  {
+    decorations: (plugin) => plugin.decorations,
+  },
+)
+
+export const liveMarkdown = [explicitCursor, blockDecorations, inlineDecorations]

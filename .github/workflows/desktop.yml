@@ -1,0 +1,60 @@
+name: Desktop packages
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["src/**", "src-tauri/**", "tests/**", "examples*/**", "public/**", "index.html", "package*.json", "vite.config.ts", "playwright.config.ts", "THIRD_PARTY_NOTICES.txt", "scripts/**", ".github/workflows/desktop.yml"]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, formats: nsis }
+          - { os: ubuntu-24.04, formats: deb }
+          - { os: macos-latest, formats: "app,dmg" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: GTK and WebKit
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - run: npm ci
+      - run: npm test
+      - run: npx tsc --noEmit
+      - name: Release verification tests
+        if: runner.os == 'Linux'
+        run: python3 scripts/test_release.py
+      - name: Browser interactions
+        if: runner.os == 'Linux'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - name: Native tests
+        working-directory: src-tauri
+        run: |
+          cargo fmt --check
+          cargo test --locked --lib
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Package without publishing
+        run: npx tauri build --bundles ${{ matrix.formats }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Folby-${{ matrix.os }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error

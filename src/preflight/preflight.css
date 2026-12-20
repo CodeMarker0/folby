@@ -1,0 +1,244 @@
+dialog.preflight {
+  width: min(670px, 94vw);
+  max-height: min(720px, 92vh);
+}
+.preflight .dialog-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  padding: 2px 24px 17px;
+}
+.audit-summary {
+  padding: 17px 18px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.audit-summary progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 15px;
+  accent-color: var(--accent);
+}
+.audit-working,
+.audit-overview,
+.audit-badge,
+.audit-counters,
+.audit-counters span,
+.audit-file,
+.audit-row,
+.audit-issue,
+.audit-tabs,
+.audit-footer {
+  display: flex;
+  align-items: center;
+}
+.audit-working {
+  font-size: 14px;
+  gap: 9px;
+  margin: 0;
+}
+.audit-working svg {
+  animation: audit-spin 1.4s linear infinite;
+}
+@keyframes audit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.audit-badge {
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #34816116;
+  color: #257052;
+  flex: none;
+}
+.audit-badge.warn {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+[data-theme='dark'] .audit-badge:not(.warn) {
+  color: #8ad2b4;
+}
+.audit-overview {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.audit-heading,
+.audit-description,
+.audit-clear {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.audit-heading strong {
+  font-size: 15px;
+  font-weight: 610;
+}
+.audit-heading small,
+.audit-counters,
+.audit-description small,
+.audit-row .line-ref,
+.audit-file code,
+.audit-clear small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.audit-counters {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.audit-counters span {
+  gap: 5px;
+  white-space: nowrap;
+}
+.audit-tabs {
+  border-bottom: 1px solid var(--border);
+  margin-top: 12px;
+  gap: 20px;
+  flex: none;
+}
+.audit-tabs button {
+  font-size: 13px;
+  padding: 0 2px 2px;
+  height: 37px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.audit-tabs button[aria-pressed='true'] {
+  font-weight: 590;
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.audit-note {
+  margin: 12px 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+  flex: none;
+}
+.audit-list {
+  overflow: auto;
+  min-height: 56px;
+  overscroll-behavior: contain;
+  padding: 0 2px;
+}
+.audit-row,
+.audit-file {
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+}
+.audit-row:last-child,
+.audit-file:last-child {
+  border-bottom: none;
+}
+.audit-issue {
+  gap: 11px;
+  flex: 1;
+  padding: 12px 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  height: auto;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
+.audit-issue > svg:last-child,
+.audit-issue > svg:first-child {
+  color: var(--muted);
+}
+.audit-row.error .audit-issue > svg:first-child {
+  color: #c04231;
+}
+[data-theme='dark'] .audit-row.error .audit-issue > svg:first-child {
+  color: #ff9786;
+}
+.audit-row.notice .audit-issue > svg:first-child {
+  color: var(--accent);
+}
+.audit-issue .line-ref {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.audit-description strong {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.audit-description small,
+.audit-file span,
+.audit-clear small {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  unicode-bidi: isolate;
+}
+.audit-description small {
+  text-align: left;
+}
+.audit-fix,
+.audit-more {
+  font-size: 12px;
+  color: var(--accent);
+  padding: 5px 9px;
+  background: var(--accent-soft);
+}
+.audit-more {
+  margin: 10px auto;
+}
+.audit-file {
+  font-size: 13px;
+  gap: 12px;
+  padding: 12px 6px;
+}
+.audit-file code {
+  flex: none;
+}
+.audit-file svg,
+.audit-clear svg {
+  color: var(--accent);
+}
+.audit-clear {
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  min-height: 165px;
+}
+.audit-clear strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+.audit-footer {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  gap: 8px;
+  flex: none;
+}
+@media (max-height: 560px) {
+  .audit-summary {
+    padding: 10px 12px;
+  }
+  .audit-note,
+  .audit-tabs {
+    margin: 6px 0;
+  }
+  .audit-clear {
+    min-height: 95px;
+  }
+  .audit-footer {
+    padding-top: 9px;
+    margin-top: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .audit-working svg {
+    animation: none;
+  }
+}

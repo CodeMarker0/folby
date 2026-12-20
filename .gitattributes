@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.icns binary
+*.webp binary
+*.woff2 binary
+# Upstream license texts are reproduced with their original whitespace.
+THIRD_PARTY_NOTICES.txt -whitespace
+src/publish/FONT-LICENSE.txt -whitespace

@@ -1,0 +1,48 @@
+{
+  "name": "qiye",
+  "private": true,
+  "license": "MIT",
+  "version": "1.1.0",
+  "description": "Folby · A local-first Markdown editor",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "desktop": "tauri dev",
+    "package": "tauri build --bundles nsis",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
+    "@tauri-apps/api": "^2.13.0",
+    "dompurify": "^3.5.1",
+    "highlight.js": "^11.13.0",
+    "katex": "^0.19.1",
+    "lucide": "^1.94.0",
+    "markdown-it": "^15.1.1",
+    "markdown-it-footnote": "^4.1.0",
+    "mermaid": "13.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^26.6.12",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

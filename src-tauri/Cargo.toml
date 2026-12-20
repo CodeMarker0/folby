@@ -1,0 +1,49 @@
+[package]
+name = "qiye"
+version = "1.1.0"
+description = "Folby · Markdown editor"
+edition = "2021"
+authors = ["Folby"]
+license = "MIT"
+default-run = "qiye"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+percent-encoding = "2"
+regex = "1"
+rfd = "0.15"
+open = "5"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+tempfile = "3"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "multipart"] }
+tokio = { version = "1", features = ["net", "time", "sync", "rt"] }
+zip = { version = "9", default-features = false }
+
+[profile.dev]
+debug = 0
+[profile.release]
+strip = true
+opt-level = "s"
+codegen-units = 12
+
+# Hashing the whole document is mandatory on save; optimize this hot path
+# independently from the size-focused rest of the release binary.
+[profile.release.package."sha2@0.10.9"]
+opt-level = 3
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+

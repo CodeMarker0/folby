@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/qiye.svg" />
+    <title>Folby</title>
+  </head>
+  <body>
+    <div id="workspace">
+      <aside data-label="侧边栏" aria-label="侧边栏" id="sidebar">
+        <header id="brand" data-tauri-drag-region>
+          <img src="/qiye.svg" width="27" alt="" /><strong>Folby</strong
+          ><span class="spacer" data-tauri-drag-region></span>
+        </header>
+        <nav id="navigation" data-label="切换侧栏" aria-label="切换侧栏"></nav>
+        <div id="sidebody"></div>
+        <div id="sidefoot"></div>
+        <div
+          id="splitter"
+          role="separator"
+          data-label="调整侧栏宽度"
+          aria-label="调整侧栏宽度"
+          aria-orientation="vertical"
+        ></div>
+      </aside>
+      <main>
+        <header id="titlebar" data-tauri-drag-region>
+          <div id="left"></div>
+          <div id="tabs" role="tablist" data-label="已打开的文稿" aria-label="已打开的文稿"></div>
+          <div id="new"></div>
+          <div class="spacer drag" data-tauri-drag-region></div>
+          <div id="actions"></div>
+          <div id="window"></div>
+        </header>
+        <nav id="toolbar" data-label="格式工具栏" aria-label="格式工具栏"></nav>
+        <div id="warning" hidden></div>
+        <div id="page"></div>
+        <footer id="status">
+          <div id="state"></div>
+          <div id="metrics"></div>
+          <div class="spacer"></div>
+          <div id="modes"></div>
+        </footer>
+      </main>
+    </div>
+    <div id="dropzone" hidden></div>
+    <div id="notifications" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

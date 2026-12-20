@@ -1,0 +1,57 @@
+export const mac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
+export const windows = typeof navigator !== 'undefined' && /Win/.test(navigator.platform)
+export function isPreedit(event: KeyboardEvent) {
+  // IME activation & confirmation can straddle compositionstart/end.
+  return event.isComposing || event.keyCode === 229 || event.key === 'Process'
+}
+export const nativeKey = {
+  'c-n': 'new',
+  'c-o': 'open',
+  'c-s-o': 'open-folder',
+  'c-s': 'save',
+  'c-s-s': 'save-as',
+  'c-w': 'close-tab',
+  'c-,': 'preferences',
+} as const
+export type NativeCommand = (typeof nativeKey)[keyof typeof nativeKey] | 'about'
+
+export function hint(keys: string, apple = mac) {
+  if (!apple || !keys) return keys
+  const compact = keys
+    .replace(/\s*\+\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (compact === 'Ctrl P') return '⌥⌘P'
+  if (compact === 'Ctrl Alt P') return '⌘P'
+  if (compact === 'Ctrl H') return '⌥⌘F'
+  if (compact === 'Ctrl Tab') return '⌃⇥'
+  if (compact === 'Ctrl Shift Tab') return '⌃⇧⇥'
+  const parts = compact.split(' ')
+  return (
+    (parts.includes('Alt') ? '⌥' : '') +
+    (parts.includes('Shift') ? '⇧' : '') +
+    (parts.includes('Ctrl') ? '⌘' : '') +
+    parts.filter((s) => !['Alt', 'Shift', 'Ctrl'].includes(s)).join(' ')
+  )
+}
+
+export function shortcut(e: KeyboardEvent, apple = mac) {
+  if (isPreedit(e)) return ''
+  // Use physical letter codes with Option (e.key is often an accented symbol).
+  const key =
+    apple && e.metaKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
+  if (apple && e.ctrlKey && !e.metaKey && key !== 'tab') return ''
+  if (e.getModifierState('AltGraph')) return ''
+  const ctrl = e.ctrlKey || e.metaKey
+  const prefix = (ctrl ? 'c-' : '') + (e.altKey ? 'a-' : '') + (e.shiftKey ? 's-' : '')
+  const combination = prefix + key
+  if (apple) {
+    if (combination === 'c-p') return 'c-a-p'
+    if (combination === 'c-a-p') return 'c-p'
+    if (combination === 'c-a-f') return 'c-h'
+    if (combination === 'c-h') return ''
+    if (e.metaKey && e.shiftKey && e.code === 'BracketLeft') return 'c-s-tab'
+    if (e.metaKey && e.shiftKey && e.code === 'BracketRight') return 'c-tab'
+  }
+  return combination
+}

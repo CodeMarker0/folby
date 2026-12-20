@@ -1,0 +1,55 @@
+# Folby User Guide
+
+Folby edits local Markdown files. Your text, recovery drafts and version history live on your computer. The formatted view and source mode share a single undo history.
+
+## Start writing
+
+On Windows x64, run `Folby_1.1.0_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep the loader and `Folby.portable` next to it. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
+
+On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.0_amd64.deb` and run `qiye`. The macOS build is available as source. It targets macOS 13.3 or later and requires further hardware testing.
+
+Choose **Settings → Appearance → Language** for English, Japanese, Simplified Chinese or the system preference. Press F1 to open a guide in the chosen language. Use the command palette to open the corresponding sample folder. Samples are editable. Save personal work in a separate folder.
+
+| Action | Windows and Linux |
+| --- | --- |
+| New document, open, save | Ctrl + N, Ctrl + O, Ctrl + S |
+| Open folder, save as | Ctrl + Shift + O, Ctrl + Shift + S |
+| Quick open, command palette | Ctrl + P, Ctrl + Shift + P |
+| Find, replace, search saved files | Ctrl + F, Ctrl + H, Ctrl + Shift + F |
+| Source mode, focus, typewriter | Ctrl + E, F8, F9 |
+| Go to heading, go to line | Ctrl + Shift + G, Ctrl + G |
+| Close or reopen a tab | Ctrl + W, Ctrl + Shift + T |
+| Check before publishing | Ctrl + Shift + J |
+| Print or save a PDF | Ctrl + Alt + P |
+
+On macOS, most commands use Command instead of Ctrl. Use ⌥⌘P for quick open, ⌥⌘F for replace and ⌘P for print. Control + Tab cycles tabs.
+
+## Structure a draft
+
+Type `/` on an empty line to insert a list, math, a table or a Mermaid diagram. Click a rendered item to edit its Markdown. In a table, Tab and Shift + Tab move between cells. Escape returns to the document. Select a heading in the outline to jump there. Use the disclosure arrow to fold a branch. Right-click a heading to copy or move the section together with all its subheadings.
+
+The editor accepts UTF-8 text up to 32 MiB and preserves a UTF-8 BOM and conventional line endings. Layout for very long lines can be split on screen without inserting newlines into the file. Large tables and unsupported syntax may remain visible as source.
+
+## Take your pictures with you
+
+Save your article first, then paste a screenshot or drop a picture into the editor. Folby copies it into an adjacent `assets` folder. Each image can be up to 16 MiB. PNG, JPEG, WebP, GIF, AVIF and BMP are supported subject to format, pixel and animation limits.
+
+Open **Export → Preflight** to check local references, heading links, document structure and diagrams. Select a finding to visit the source. Use the replacement action beside an unreadable image to pick a new file. External sites are never contacted during a check.
+
+Choose **Export Markdown with images** to review the bundle. Check that all listed images may be shared. The ZIP contains `article.md` and copies of up to 512 local images, up to 256 MiB combined. Only image references in the copy change. Other documents, missing files and external resources are excluded. Original URLs, comments and metadata can remain in the text. Extract the entire ZIP before opening it.
+
+For readers, choose a standalone HTML file or use the system print dialog for PDF. Mermaid diagrams render offline. Unsupported syntax or unsafe directives fall back to source.
+
+## Optional image hosting
+
+By default, images stay local. Right-click a picture to preview it or upload it to your configured host. In **Settings → Image**, choose a running local PicGo service or a public HTTPS multipart endpoint. For PicGo, set the local port. The standard port is 36677. For multipart, the default field is `file`. A response such as `{"data":{"url":"https://cdn.example.com/lake.webp"}}` uses the response path `data.url`.
+
+Use an endpoint without embedded secrets or a query string. Enter any Bearer token in the confirmation dialog for that upload. The original picture, including metadata, will be sent. You can undo the link change. The host retains its uploaded copy. A remote image loads only upon explicit confirmation and its temporary preview expires when you leave the document.
+
+## Protect your work
+
+Autosave is off by default. It can write changes to existing files after two seconds without typing. Unsaved drafts are kept locally for crash recovery. After a crash, inspect recovered tabs before saving. If another program modified or deleted a file, use Save as to preserve your changes before deciding what to keep.
+
+Open **More actions → Version history**. Compare an earlier save with the current document. Select the passages to recover and click **Restore selected**. Ctrl + Z reverses the entire recovery. You can also open a snapshot in its own tab. A manual save is required to write a recovery back to disk.
+
+The application keeps up to 40 earlier versions per document, subject to a global limit of 2,048 snapshots and 128 MiB. Local drafts and history are unencrypted. Keep independent backups. On Windows, app data is in `%LOCALAPPDATA%\studio.qiye.writer` or the portable `QiyeData` directory. Existing Qiye users should close the previous app and keep their data when upgrading.

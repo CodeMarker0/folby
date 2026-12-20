@@ -1,0 +1,80 @@
+export const imagesMessages = {
+  上传服务: ['Image host', 'アップロード先'],
+  '本机 PicGo': ['Local PicGo', 'ローカルの PicGo'],
+  '粘贴图片保存在文稿旁。右键单张图片可上传，打开文稿不会自动访问图床或远程图片。': [
+    'Pasted images are saved beside the document. Right-click an image to upload it. Opening a file never contacts an image host or loads remote images automatically.',
+    '貼り付けた画像は文書と同じ場所に保存されます。右クリックで 1 枚ずつアップロードできます。文書を開くだけで外部に接続することはありません。',
+  ],
+  '格式无效，当前值不会保存': [
+    'Invalid value. This entry won’t be saved.',
+    '無効な値です。この入力は保存されません',
+  ],
+  本机端口: ['Local port', 'ローカルポート'],
+  '请先启动 PicGo 的本地 HTTP 服务。仅连接 127.0.0.1 的 /upload 接口。': [
+    'Start PicGo’s local HTTP service. Only /upload on 127.0.0.1 is used.',
+    'PicGo のローカル HTTP サービスを起動してください。127.0.0.1 の /upload にのみ接続します。',
+  ],
+  上传地址: ['Upload endpoint', 'アップロード先 URL'],
+  文件字段: ['File field', 'ファイルのフィールド名'],
+  返回链接路径: ['Response URL path', '応答の URL パス'],
+  '仅限公网 HTTPS，地址中请勿填写密钥或查询参数。路径留空时自动查找。上传时可输入 Bearer 令牌，令牌不写入设置。':
+    [
+      'Use a public HTTPS endpoint without secrets or query parameters. Leave the response path empty for automatic detection. Optional Bearer tokens are entered at upload time and never saved in settings.',
+      '公開 HTTPS アドレスを使い、秘密鍵やクエリを含めないでください。応答パスが空の場合は自動検出します。Bearer トークンはアップロード時に入力し、設定には保存しません。',
+    ],
+  '上传这张图片？': ['Upload this image?', 'この画像をアップロードしますか？'],
+  '图床会收到图片原件，可能包含拍摄地点等信息。成功后替换链接，保留本地文件。': [
+    'The host will receive the original image, which may contain location data. A successful upload replaces the link and keeps the local file.',
+    '撮影場所などの情報を含む可能性がある元画像が送信されます。成功するとリンクを置き換え、元のファイルは残します。',
+  ],
+  本地图片: ['Local image', 'ローカル画像'],
+  '可选，仅用于本次上传': ['Optional, for this upload only', '任意、今回の送信にのみ使用'],
+  访问令牌: ['Access token', 'アクセストークン'],
+  确认上传: ['Upload image', 'アップロード'],
+  图片已上传: ['Image uploaded', 'アップロードしました'],
+  '文稿已变化，未替换原链接。可以复制新链接后手动插入。': [
+    'The document changed. The original link is intact. Copy the new link to insert it manually.',
+    '文書が変更されたため、元のリンクを残しました。新しいリンクをコピーして手動で挿入できます。',
+  ],
+  图片链接: ['Image link', '画像のリンク'],
+  复制链接: ['Copy link', 'リンクをコピー'],
+  已复制链接: ['Link copied', 'リンクをコピーしました'],
+  图片操作: ['Image actions', '画像の操作'],
+  '当前视图没有图片，请移到图片附近并退出源码模式': [
+    'No images in view. Leave source mode and scroll to an image.',
+    '表示中の画像がありません。ソースモードを終了して画像までスクロールしてください',
+  ],
+  放大查看: ['Enlarge image', '画像を拡大'],
+  加载这张网络图片: ['Load remote image', 'この画像をネットから読み込む'],
+  清除网络预览: ['Clear remote preview', 'ネット画像のプレビューを消去'],
+  上传至图床: ['Upload to image host', '画像をアップロード'],
+  引用式图片请先改成行内链接: [
+    'Convert this reference to an inline image link first',
+    '先に参照形式の画像をインラインリンクに変更してください',
+  ],
+  复制图片地址: ['Copy image address', '画像のアドレスをコピー'],
+  图片与图床设置: ['Image settings', '画像の設定'],
+  图片预览: ['Image preview', '画像プレビュー'],
+  '从网络加载图片？': ['Load this image from the web?', 'ネットから画像を読み込みますか？'],
+  '这将向以下地址发送一次请求。仅在本页临时预览。': [
+    'This sends one request to the address below. The preview lasts only while you stay on this page.',
+    '以下のアドレスに一度だけリクエストを送信します。このページを離れるとプレビューは消えます。',
+  ],
+  加载图片: ['Load image', '画像を読み込む'],
+  '正在加载图片…': ['Loading image…', '画像を読み込んでいます…'],
+  网络图片已载入: ['Remote image loaded', '画像を読み込みました'],
+  '正在上传图片…': ['Uploading image…', 'アップロードしています…'],
+  图床返回的图片链接无效: [
+    'The host returned an invalid image link',
+    '画像サービスから無効なリンクが返されました',
+  ],
+  '图片已上传，撤销可恢复本地链接': [
+    'Image uploaded. Undo to restore the local link.',
+    '画像をアップロードしました。取り消すと元のリンクに戻ります',
+  ],
+  '选区已变化，请重新插入图片': [
+    'Selection changed. Insert the image again.',
+    '選択範囲が変わりました。もう一度画像を挿入してください',
+  ],
+  禁用图床: ['Off', '使用しない'],
+} as const

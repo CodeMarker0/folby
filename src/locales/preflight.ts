@@ -1,0 +1,86 @@
+export const preflightMessages = {
+  链接地址为空或格式有误: [
+    'Empty or malformed link destination',
+    'リンク先が空か、形式が正しくありません',
+  ],
+  引用未定义: ['Reference not defined', '参照先が定義されていません'],
+  暂不支持此路径或协议: ['Unsupported path or protocol', '未対応のパスまたはプロトコルです'],
+  '本地文件缺失、无法读取或格式无效': [
+    'Local file missing, unreadable or invalid',
+    'ファイルが見つからないか、読み取れない形式です',
+  ],
+  图片缺少替代文字: ['Image has no alternative text', '画像に代替テキストがありません'],
+  网络图片离线时不可用: ['Remote image unavailable offline', 'ネット画像はオフラインでは表示できません'],
+  代码围栏未闭合: ['Unclosed code fence', 'コードブロックが閉じていません'],
+  '图表无法渲染，导出时将保留源码': [
+    'Diagram cannot render. Export will preserve the source.',
+    '図を描画できません。書き出し時はソースを残します',
+  ],
+  找不到对应标题: ['Heading target not found', 'リンク先の見出しがありません'],
+  标题层级有跳跃: ['Skipped heading level', '見出しのレベルが飛んでいます'],
+  重复的标题可能导致跳转歧义: [
+    'Duplicate heading may point to the wrong section',
+    '同じ見出しが複数あり、移動先が曖昧です',
+  ],
+  关联文稿不会随图片一起打包: [
+    'Linked documents are excluded from the image bundle',
+    'リンク先の文書は ZIP に含まれません',
+  ],
+  超出检查上限: ['Exceeds the inspection limit', 'チェックの上限を超えています'],
+  '图片位于文稿上级目录，请确认可分享': [
+    'Image from a parent folder. Check before sharing.',
+    '上位フォルダの画像です。共有前に確認してください',
+  ],
+  '检查未完成，请拆分文稿后重试': [
+    'Check incomplete. Split the document and retry.',
+    'チェックが完了しませんでした。文書を分割して再試行してください',
+  ],
+  发稿检查: ['Preflight', '公開前チェック'],
+  '正在检查文稿…': ['Checking the document…', '文書を確認中…'],
+  '{errors} 个问题 · {warnings} 条提醒 · {tips} 个建议': [
+    'Issues {errors} · Notices {warnings} · Tips {tips}',
+    '問題 {errors} 件 · 注意 {warnings} 件 · 提案 {tips} 件',
+  ],
+  检查未完成: ['Check incomplete', '未確認の項目があります'],
+  还有问题需要处理: ['Review before publishing', '公開前に修正してください'],
+  分享前请留意: ['A few things to check', '共有前にご確認ください'],
+  未发现阻碍发布的问题: ['No blocking issues found', '公開を妨げる問題はありません'],
+  图表: ['Diagrams', '図'],
+  打包清单: ['Bundle contents', '出力ファイル'],
+  检查结果: ['Findings', 'チェック結果'],
+  重新检查: ['Check again', '再チェック'],
+  连图打包: ['Bundle with images', '画像とまとめる'],
+  '保存 ZIP': ['Save ZIP', 'ZIP を保存'],
+  '已替换图片链接，可撤销': [
+    'Image link replaced. You can undo this change.',
+    '画像のリンクを置き換えました。取り消しできます',
+  ],
+  重新选择图片: ['Choose replacement image', '画像を選び直す'],
+  '将当前正文与 {n} 张可读取的本地图片装入 ZIP，只改副本中的图片路径。请确认下面的图片都可以分享。': [
+    'The ZIP includes your draft and {n} local {n|image|images}. Folby updates image paths in the copy only. Review the files before sharing.',
+    '現在の本文とローカル画像 {n} 枚を ZIP にまとめ、コピー内だけで画像パスを書き換えます。共有してよいファイルかご確認ください。',
+  ],
+  '外部链接、其他文稿或缺失文件不会收集。': [
+    'External links, other documents and missing files are left as references.',
+    '外部リンクや他の文書、見つからないファイルは参照のまま残ります。',
+  ],
+  '一次最多打包 512 张图片': ['A bundle can contain up to 512 images', '画像は最大 512 枚までです'],
+  '仅检查本地引用、文章结构和图表，不联网验证外部地址。': [
+    'Checks local references, structure and diagrams. External URLs are never contacted.',
+    'ローカルの参照、文書構造、図を確認します。外部 URL には接続しません。',
+  ],
+  这份文稿已完成检查: ['Document checked', '文書の確認が完了しました'],
+  显示更多结果: ['Show more results', '結果をさらに表示'],
+  '仍要打包？': ['Create the bundle anyway?', 'このまま ZIP にまとめますか？'],
+  '检查结果中有尚未解决的问题或提醒。未能收集的资源会保留原链接。': [
+    'Some items still need attention. Unavailable files will keep their original links.',
+    '未解決の項目があります。含められないファイルは元のリンクのまま残ります。',
+  ],
+  继续打包: ['Create bundle', '続行'],
+  '已打包 {name}': ['Created {name}', '{name} を作成しました'],
+  '检查超时或无法解析文稿，请缩短后再试': [
+    'The check timed out or failed to parse. Try a shorter document.',
+    '時間切れか解析エラーです。短い文書で再試行してください',
+  ],
+  '导出 Markdown 和图片': ['Export Markdown with images', 'Markdown と画像を書き出す'],
+} as const

@@ -1,0 +1,19 @@
+:root {
+  color-scheme: dark;
+  --paper: #20211f;
+  --ink: #deded7;
+  --heading: #f2f1eb;
+  --muted: #b0afa6;
+  --line: #41413c;
+  --wash: #2a2b28;
+  --chip: #353632;
+  --accent: #f49874;
+  --hover: #ffc1a5;
+  --selection: #784632;
+  --marker: #65531f;
+  --quote: #6d685e;
+  --keyword: #d8a4d8;
+  --literal: #e4b379;
+  --value: #86cdb3;
+  --symbol: #91bff3;
+}
