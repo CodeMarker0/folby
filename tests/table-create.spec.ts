@@ -351,3 +351,198 @@ test('immediate jumps into distant code and math keep the would-be header litera
     expect((await source(page)) === sample).toBe(true)
   }
 })
+
+test('a missing cell accepts continuous typing without rewriting the other cells', async ({ page }) => {
+  const prefix = '说明\n\n| 第一 | 第二 | 第三 |\n|:---|:---:|---:|\n'
+  const suffix = '\n| **保留** | x\\|y | z |\n\n结尾'
+  for (const [original, expanded] of [
+    ['| C |', '| C |  | '],
+    ['| C', '| C |  | '],
+    ['甲\\|乙', '甲\\|乙 |  | '],
+    ['x|y|', 'x|y| '],
+    ['x | y', 'x | y | '],
+  ]) {
+    const sample = prefix + original + suffix
+    await jump(page, sample, 0)
+    await page.locator('.qy-table td').nth(2).click()
+    await page.keyboard.type('ab|cd')
+    const result = prefix + expanded + 'ab\\|cd |' + suffix
+    expect(await source(page), original).toBe(result)
+    await expect(page.locator('td input')).toHaveValue('ab|cd')
+    await page.keyboard.press('Control+z')
+    expect(await source(page)).toBe(sample)
+    await expect(page.locator('td input')).toBeFocused()
+    await page.keyboard.press('Control+Shift+z')
+    await page.keyboard.insertText('！')
+    expect(await source(page)).toBe(result.replace('ab\\|cd', 'ab\\|cd！'))
+  }
+})
+
+test('row and column history restores the original cell, focus and selection', async ({ page }) => {
+  const sample = '前言\n\n' + table.replace(emptyRow, '| 甲 | 乙丙 |') + '\n结尾'
+  await jump(page, sample, 0)
+  const field = page.locator('.qy-table input')
+  const cells = page.locator('.qy-table td')
+  await cells.last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Tab')
+  const grown = sample.replace('乙丙 |', '乙丙 |\n' + emptyRow)
+  expect(await source(page)).toBe(grown)
+  await expect(cells.nth(2).locator('input')).toBeFocused()
+  await page.keyboard.press('Control+z')
+  expect(await source(page)).toBe(sample)
+  await expect(cells.last().locator('input')).toBeFocused()
+  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([
+    1, 1,
+  ])
+  await page.keyboard.press('Control+Shift+z')
+  await page.keyboard.insertText('丁')
+  expect(await source(page)).toBe(grown.replace(emptyRow, '| 丁 |  |'))
+  await page.getByRole('button', { name: '在右侧插入列' }).click()
+  const wide = await source(page)
+  await expect(page.locator('.qy-table th')).toHaveCount(3)
+  await page.keyboard.press('Control+z')
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue('丁')
+  await page.keyboard.press('Control+z')
+  expect(await source(page)).toBe(grown)
+  await page.keyboard.press('Control+y')
+  await page.keyboard.press('Control+y')
+  expect(await source(page)).toBe(wide)
+  for (const name of ['删除当前行', '删除当前列']) {
+    await expect(cells.nth(4).locator('input')).toBeFocused()
+    await page.getByRole('button', { name }).click()
+    expect(await source(page)).not.toBe(wide)
+    await page.keyboard.press('Control+z')
+    expect(await source(page)).toBe(wide)
+  }
+  await expect(cells.nth(4).locator('input')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.keyboard.insertText('新段落')
+  expect(await source(page)).toBe(wide.replace('\n结尾', '新段落\n结尾'))
+})
+
+test('whitespace-only history updates the field and the exact source selection', async ({ page }) => {
+  const sample = '前言\n\n' + table.replace(emptyRow, '| 甲 | 乙 |')
+  await jump(page, sample, 0)
+  const field = page.locator('td input')
+  await page.locator('.qy-table td').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' ')
+  expect(await source(page)).toBe(sample.replace('乙', '乙 '))
+  await page.keyboard.press('Control+z')
+  await expect(field).toHaveValue('乙')
+  await page.keyboard.press('Control+Shift+z')
+  await expect(field).toHaveValue('乙 ')
+  await page.getByRole('button', { name: '居中', exact: true }).click()
+  await expect(field).toHaveValue('乙 ')
+  await page.keyboard.insertText('新|值')
+  const edited = sample.replace('乙', '乙 新\\|值').replace('| --- | --- |', '| --- | :---: |')
+  expect(await source(page)).toBe(edited)
+  await page.keyboard.press('Home')
+  await page.keyboard.insertText('  ')
+  await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(2, 7))
+  await page.evaluate(() => window.tableEditor.configure({ source: true }))
+  expect(await page.evaluate(() => window.tableEditor.selection.text)).toBe('乙 新\\|值')
+  expect(await source(page)).toBe(edited.replace('乙', '  乙'))
+})
+
+test('a short-row IME draft survives punctuation, source mode and a tab snapshot', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Requires Chromium IME emulation')
+  const sample = '前文\n\n' + header + separator + '| 短 |\n\n尾声'
+  const result = sample.replace('| 短 |', '| 短 | 中文\\|标记， |')
+  await jump(page, sample, 0)
+  await page.locator('.qy-table td').last().click()
+  const session = await page.context().newCDPSession(page)
+  const candidate = (text: string) =>
+    session.send('Input.imeSetComposition', {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    })
+  await candidate('quxiao')
+  await candidate('')
+  expect(await changes(page)).toEqual([])
+  await candidate('zhongwen')
+  await session.send('Input.insertText', { text: '中文|标记' })
+  await page.keyboard.insertText('，')
+  expect(await source(page)).toBe(result)
+  await candidate('weiba')
+  await candidate('尾巴')
+  const saved = await page.evaluate(() => {
+    const editor = window.tableEditor
+    editor.finishComposition()
+    editor.configure({ source: true })
+    const state = editor.snapshot()
+    editor.setText('另一个标签')
+    editor.restore(state)
+    editor.focus()
+    return [
+      editor.text,
+      editor.view.state.doc.toString(),
+      window.tableChanges.at(-1),
+      editor.selection.from,
+    ]
+  })
+  const complete = result.replace('，', '，尾巴')
+  expect(saved).toEqual([complete, complete, complete, complete.indexOf('尾巴') + 2])
+  await page.keyboard.press('Control+z')
+  expect(await source(page)).toBe(result)
+  await page.keyboard.press('Control+y')
+  expect(await source(page)).toBe(complete)
+})
+
+test('pasting a CRLF table preserves plain Markdown through cell input and undo', async ({ page }) => {
+  const prefix = '前言\n\n'
+  const markdown = '| 指标 | 纪要 |\n| --- | --- |\n| 初值 | *详情* |\n\n'
+  await jump(page, prefix)
+  const handled = await page.evaluate(
+    (text) => {
+      const clipboard = new DataTransfer()
+      clipboard.setData('text/plain', text)
+      clipboard.setData('text/html', '<table><tr><td>无关内容</td></tr></table>')
+      const event = new ClipboardEvent('paste', {
+        clipboardData: clipboard,
+        bubbles: true,
+        cancelable: true,
+      })
+      window.tableEditor.view.contentDOM.dispatchEvent(event)
+      return event.defaultPrevented
+    },
+    markdown.replaceAll('\n', '\r\n'),
+  )
+  expect(handled).toBe(true)
+  expect(await source(page)).toBe(prefix + markdown)
+  await page.keyboard.press('Control+z')
+  expect(await source(page)).toBe(prefix)
+  await page.keyboard.press('Control+Shift+z')
+  await page.locator('.qy-table td').first().click()
+  await page.keyboard.insertText('甲\r\n乙\n丙|丁')
+  expect(await source(page)).toBe(prefix + markdown.replace('初值', '甲 乙 丙\\|丁'))
+  await page.keyboard.press('Control+z')
+  expect(await source(page)).toBe(prefix + markdown)
+})
+
+test('source undo after cell or row changes never redirects typing into preceding prose', async ({
+  page,
+}) => {
+  const sample = '前言\n\n' + table.replace(emptyRow, '| 甲\\|乙 | 其余内容 |') + '结尾'
+  for (const changeRow of [true, false]) {
+    await page.evaluate(() => window.tableEditor.configure({ source: false }))
+    await jump(page, sample, 0)
+    await page.locator('.qy-table td').first().click()
+    await page.keyboard.press('End')
+    if (changeRow) await page.keyboard.press('Enter')
+    else await page.keyboard.type('xyz')
+    await page.evaluate(() => window.tableEditor.configure({ source: true }))
+    await page.keyboard.press('Control+z')
+    expect(await source(page)).toBe(sample)
+    expect(await page.evaluate(() => window.tableEditor.selection.from)).toBe(sample.indexOf('乙') + 1)
+    await page.keyboard.insertText('！')
+    expect(await source(page)).toBe(sample.replace('乙', '乙！'))
+  }
+})

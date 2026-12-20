@@ -1,6 +1,6 @@
 import { getLocale, t } from '../i18n'
-import { redo, undo } from '@codemirror/commands'
-import { EditorState } from '@codemirror/state'
+import { isolateHistory, redo, undo } from '@codemirror/commands'
+import { EditorState, StateEffect } from '@codemirror/state'
 import { WidgetType, type EditorView } from '@codemirror/view'
 import type { Tree } from '@lezer/common'
 import { CodeXml, Columns2, Rows2, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2 } from 'lucide'
@@ -19,6 +19,19 @@ import './table-preview.css'
 type Cell = { from: number; to: number; text: string }
 type Model = { rows: Cell[][]; separator: Cell[]; width: number }
 type Alignment = 'left' | 'center' | 'right'
+type CellFocus = { row: number; column: number; selection?: [number, number] }
+
+// Reuse a marker rather than retaining the input element or its text in history.
+export const cellEdit = StateEffect.define<null>().of(null)
+
+// A resize replaces the widget, so its native input and selection cannot
+// survive undo or redo without an explicit handoff to the new widget.
+export const tableFocus = StateEffect.define<{
+  from: number
+  after?: number
+  target?: CellFocus
+  previous?: CellFocus
+}>()
 
 // Keep exact offsets for in-place edits, including empty cells. Parsing by
 // split('|') would corrupt escaped pipes, padding, and optional outer bars.
@@ -74,6 +87,8 @@ class TableView {
   private row = 0
   private column = 0
   private active?: HTMLInputElement
+  private inputSpan?: Cell
+  private applyingInput = false
   private preedit?: Preedit
 
   get composing() {
@@ -82,7 +97,7 @@ class TableView {
 
   sourceSelection() {
     const field = this.active
-    const cell = this.model.rows[this.row]?.[this.column]
+    const cell = this.inputSpan
     if (!field || !cell) return { anchor: this.from }
     const offset = (pos: number | null) =>
       this.from + Math.min(cell.to, cell.from + escapeCell(field.value.slice(0, pos ?? 0)).length)
@@ -186,6 +201,40 @@ class TableView {
     )
   }
 
+  // The parsed cell omits Markdown padding. During a live edit leading
+  // and trailing spaces are still part of the field. Reconstruct its exact
+  // span across undo/redo, even if only whitespace changed.
+  private syncInput(source: string, cell?: Cell) {
+    const field = this.active
+    if (!field || this.applyingInput) return
+    const span = this.inputSpan
+    if (span && cell) {
+      const tail = this.source.slice(span.to)
+      const to = source.length - tail.length
+      if (
+        to >= span.from &&
+        source.startsWith(this.source.slice(0, span.from)) &&
+        source.endsWith(tail)
+      ) {
+        const text = source.slice(span.from, to)
+        if (text.trim() === cell.text) cell = { from: span.from, to, text }
+      } else {
+        // Changing alignment or a preceding cell can shift this exact
+        // span without changing the text the user is still editing.
+        const previous = this.model.rows[this.row]?.[this.column]
+        if (previous && previous.text === cell.text) {
+          const shift = cell.from - previous.from
+          const from = span.from + shift,
+            end = span.to + shift
+          if (source.slice(from, end) === span.text) cell = { from, to: end, text: span.text }
+        }
+      }
+    }
+    this.inputSpan = cell
+    const value = (cell?.text ?? '').replace(/\\\|/g, '|')
+    if (field.value !== value) field.value = value
+  }
+
   update(from: number, source: string, metadataEnd: number) {
     this.metadataEnd = metadataEnd
     if (source === this.source) {
@@ -196,6 +245,7 @@ class TableView {
     }
     const next = parseTable(source)
     if (next.width !== this.model.width || next.rows.length !== this.model.rows.length) return false
+    this.syncInput(source, next.rows[this.row]?.[this.column])
     this.from = from
     this.source = source
     this.root.dataset.qyTable = String(from)
@@ -205,10 +255,7 @@ class TableView {
         el.style.textAlign = align(next.separator[c])
         const text = next.rows[r][c]?.text ?? ''
         if (text === this.model.rows[r][c]?.text) continue
-        if (this.active && r === this.row && c === this.column) {
-          if (escapeCell(this.active.value).trim() !== text)
-            this.active.value = text.replace(/\\\|/g, '|')
-        } else this.preview(el, next.rows[r][c])
+        if (!this.active || r !== this.row || c !== this.column) this.preview(el, next.rows[r][c])
       }
     }
     this.model = next
@@ -219,7 +266,11 @@ class TableView {
 
   private commit(from: number, to: number, insert: string, userEvent = 'input.table') {
     if (!this.root.isConnected || this.view.state.readOnly) return
-    this.view.dispatch({ changes: { from: this.from + from, to: this.from + to, insert }, userEvent })
+    this.view.dispatch({
+      changes: { from: this.from + from, to: this.from + to, insert },
+      userEvent,
+      effects: cellEdit,
+    })
   }
 
   private cells() {
@@ -234,18 +285,26 @@ class TableView {
   }
 
   private replace(cells: string[][], row: number, column: number) {
+    if (!this.root.isConnected || this.view.state.readOnly) return
     const next = cells.map((line) => '| ' + line.join(' | ') + ' |').join('\n')
-    this.commit(0, this.source.length, next)
-    focusTableCell(this.view, this.from, row, column)
+    const field = this.active
+    const previous: CellFocus = { row: this.row, column: this.column }
+    if (field) previous.selection = [field.selectionStart ?? 0, field.selectionEnd ?? 0]
+    this.view.dispatch({
+      changes: { from: this.from, to: this.from + this.source.length, insert: next },
+      effects: tableFocus.of({ from: this.from, previous, target: { row, column } }),
+      annotations: isolateHistory.of('full'),
+      userEvent: 'input.table',
+    })
   }
 
-  private resize(axis: 'row' | 'column', add: boolean) {
+  private resize(axis: 'row' | 'column', add: boolean, nextColumn = this.column) {
     this.finishComposition()
     const cells = this.cells()
     if (axis === 'row') {
       if (add) cells.splice(this.row + 2, 0, Array(this.model.width).fill(''))
       else if (this.row > 0) cells.splice(this.row + 1, 1)
-      this.replace(cells, Math.min(cells.length - 2, this.row + (add ? 1 : 0)), this.column)
+      this.replace(cells, Math.min(cells.length - 2, this.row + (add ? 1 : 0)), nextColumn)
     } else {
       cells.forEach((line, i) => {
         if (add) line.splice(this.column + 1, 0, i === 1 ? '---' : '')
@@ -322,8 +381,7 @@ class TableView {
       const index = this.row * columns + this.column + step * (event.key === 'Tab' ? 1 : columns)
       if (index < 0) this.exit(this.from - 1)
       else if (index >= columns * this.model.rows.length) {
-        this.column = index % columns
-        this.resize('row', true)
+        this.resize('row', true, index % columns)
       } else this.focus(Math.floor(index / columns), index % columns)
     } else if (action === 'redo') redo(this.view)
     else if (action === 'undo') undo(this.view)
@@ -333,7 +391,7 @@ class TableView {
     event.preventDefault()
   }
 
-  focus(r: number, c: number) {
+  focus(r: number, c: number, selection?: [number, number]) {
     this.active?.blur()
     this.row = r
     this.column = c
@@ -345,25 +403,37 @@ class TableView {
     // Parsing trims Markdown table padding. During an edit, keep the exact
     // last inserted span, including spaces and the escape spacer after a
     // trailing backslash. Otherwise every space typed can grow the padding.
-    let current = this.model.rows[r][c]
-    let previous = this.source
+    this.inputSpan = this.model.rows[r][c]
     const change = (native = false) => {
       if (this.active !== field) return
       const text = escapeCell(field.value)
-      if (previous !== this.source) current = this.model.rows[r][c]
-      if (current) {
-        const beforePipe = this.source[current.to] === '|'
-        const spacer = beforePipe && (text.match(/\\+$/)?.[0].length ?? 0) % 2 ? ' ' : ''
-        const insert = text + spacer
-        if (insert !== current.text) {
-          this.commit(current.from, current.to, insert, native ? 'input.table' : 'input.type')
-          current = { from: current.from, to: current.from + insert.length, text: insert }
-          previous = this.source
+      const current = this.inputSpan
+      this.applyingInput = true
+      try {
+        if (current) {
+          const beforePipe = this.source[current.to] === '|'
+          const spacer = beforePipe && (text.match(/\\+$/)?.[0].length ?? 0) % 2 ? ' ' : ''
+          const insert = text + spacer
+          if (insert !== current.text) {
+            this.commit(current.from, current.to, insert, native ? 'input.table' : 'input.type')
+            this.inputSpan = { from: current.from, to: current.from + insert.length, text: insert }
+          }
+        } else if (text) {
+          // GFM pads short rows visually. Materialize just the missing
+          // cells, without rebuilding the widget or selecting what the IME
+          // just committed. The next character must append, not replace.
+          const { doc } = this.view.state
+          const line = doc.line(doc.lineAt(this.from).number + r + (r ? 1 : 0))
+          const offset = line.to - this.from
+          const count = this.model.rows[r].length
+          const lastBar = parseRow(line.text + ' x |', 0).length === count + 1
+          const prefix = (lastBar ? '' : ' |') + '  |'.repeat(c - count) + ' '
+          const from = offset + prefix.length
+          this.commit(offset, offset, prefix + text + ' |', native ? 'input.table' : 'input.type')
+          this.inputSpan = { from, to: from + text.length, text }
         }
-      } else {
-        const cells = this.cells()
-        cells[r + (r ? 1 : 0)][c] = text
-        this.replace(cells, r, c)
+      } finally {
+        this.applyingInput = false
       }
     }
     const finish = (event?: CompositionEvent) => {
@@ -401,6 +471,7 @@ class TableView {
       if (this.active !== field) return
       finish()
       this.active = undefined
+      this.inputSpan = undefined
       this.preview(el, this.model.rows[r]?.[c])
       this.view.requestMeasure()
     }
@@ -408,7 +479,8 @@ class TableView {
     el.replaceChildren(field)
     this.active = field
     field.focus({ preventScroll: true })
-    field.select()
+    if (selection) field.setSelectionRange(...selection)
+    else field.select()
     field.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     this.updateTools()
   }
@@ -416,12 +488,18 @@ class TableView {
 
 const tables = new WeakMap<HTMLElement, TableView>()
 
-export function focusTableCell(view: EditorView, from: number, row: number, column: number) {
+export function focusTableCell(
+  view: EditorView,
+  from: number,
+  row: number,
+  column: number,
+  selection?: [number, number],
+) {
   const el = view.dom.querySelector<HTMLElement>('[data-qy-table="' + from + '"]')
   if (!el?.isConnected || view.state.readOnly) return false
   const table = tables.get(el)
   if (!table) return false
-  table.focus(row, column)
+  table.focus(row, column, selection)
   return true
 }
 

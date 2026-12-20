@@ -4,7 +4,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { activeCommands, format, replaceSelected } from '../src/editor/commands'
 import { blockDecorations } from '../src/editor/decorations'
 import { markdownSupport } from '../src/editor/language'
-import { escapeCell, parseTable } from '../src/editor/table'
+import { escapeCell, parseRow, parseTable } from '../src/editor/table'
 import { type EditorCommand } from '../src/editor/types'
 
 const state = (doc: string, anchor = 0, head = anchor) =>
@@ -179,6 +179,33 @@ describe('incremental Markdown rendering', () => {
 })
 
 describe('editable tables', () => {
+  it('counts only unescaped delimiters at odd and even backslash boundaries', () => {
+    const prefix = '🙂 前文\r\n'
+    for (let n = 0; n <= 12; n++) {
+      const path = '路径' + '\\'.repeat(n)
+      const row = '| ' + path + '|数据 | 末列 |'
+      const cells = parseRow(row, prefix.length)
+      expect(cells.map((cell) => cell.text)).toEqual(
+        n % 2 ? [path + '|数据', '末列'] : [path, '数据', '末列'],
+      )
+      for (const { from, to, text } of cells) expect((prefix + row).slice(from, to)).toBe(text)
+      const escaped = escapeCell(path + '|数据')
+      expect(escapeCell(escaped)).toBe(escaped)
+      expect(parseRow('| ' + escaped + ' | 末列 |', 0)).toHaveLength(2)
+    }
+  })
+
+  it('leaves padded cells virtual until the user types in a short row', () => {
+    const source = '| 列一 | 列二 | 列三 |\n|:---|:---:|---:|\n| 短行 |\n姓名\\|代号\n| 填充 ||  |'
+    const { rows, width } = parseTable(source)
+    expect(width).toBe(3)
+    expect(rows.map((row) => row.length)).toEqual([3, 1, 1, 3])
+    expect(rows[2][0].text).toBe('姓名\\|代号')
+    for (const row of rows)
+      for (const { from, to, text } of row) expect(source.slice(from, to)).toBe(text)
+    expect(rows[3][1].from).toBe(source.indexOf('||') + 1)
+  })
+
   it('tracks offsets with optional outer bars, escaped pipes and empty cells', () => {
     const text = '甲 | 乙 | 丙\n:---|:---:|---:\n| 一\\|二 |   | 三 |'
     const table = parseTable(text)

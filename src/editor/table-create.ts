@@ -1,17 +1,12 @@
 import { invertedEffects, isolateHistory } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
-import { Prec, StateEffect, Transaction } from '@codemirror/state'
+import { Prec, Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { isPreedit } from '../keyboard'
 import { imeActive } from './composition'
 import { blockDecorations } from './decorations'
-import { focusTableCell, parseRow, TableWidget } from './table'
+import { cellEdit, escapeCell, focusTableCell, parseRow, tableFocus, TableWidget } from './table'
 import { editorOptions } from './types'
-
-// CodeMirror and the native cell input have separate selections. Store the
-// handoff with this history group so undo returns to the exact typed header,
-// and redo can reopen the newly created data row.
-const tableFocus = StateEffect.define<{ from: number; after: number; enter: boolean }>()
 
 function createFromHeader(view: EditorView) {
   const { state } = view
@@ -75,7 +70,7 @@ function createFromHeader(view: EditorView) {
       { from: head, insert: body + after },
     ],
     selection: { anchor },
-    effects: tableFocus.of({ from, after: anchor, enter: true }),
+    effects: tableFocus.of({ from, after: anchor, target: { row: 1, column: 0 } }),
     userEvent: 'input.table.create',
     annotations: isolateHistory.of('full'),
     scrollIntoView: true,
@@ -107,31 +102,75 @@ export const createTableOnEnter = [
       return createFromHeader(view)
     },
   }),
-  invertedEffects.of((tr) =>
-    tr.effects.flatMap((effect) =>
-      effect.is(tableFocus) ? [tableFocus.of({ ...effect.value, enter: !effect.value.enter })] : [],
-    ),
-  ),
+  invertedEffects.of((tr) => {
+    if (tr.effects.includes(cellEdit)) return [cellEdit]
+    return tr.effects.flatMap((effect) =>
+      effect.is(tableFocus)
+        ? [
+            tableFocus.of({
+              ...effect.value,
+              target: effect.value.previous,
+              previous: effect.value.target,
+            }),
+          ]
+        : [],
+    )
+  }),
   // Let the editor publish its document delta before moving a redo caret.
   Prec.lowest(
     EditorView.updateListener.of(({ view, transactions }) => {
-      for (const tr of transactions)
+      for (const tr of transactions) {
+        if (tr.effects.includes(cellEdit) && view.state.facet(editorOptions).source) {
+          // In live mode the input owns the caret. After a source switch,
+          // history must target the restored cell rather than old prose.
+          let anchor = tr.newSelection.main.head
+          tr.changes.iterChangedRanges((_a, _b, _c, to) => {
+            anchor = to
+          })
+          view.dispatch({
+            selection: { anchor },
+            annotations: Transaction.addToHistory.of(false),
+            scrollIntoView: true,
+          })
+          continue
+        }
         for (const effect of tr.effects) {
           if (!effect.is(tableFocus)) continue
-          const { from, after, enter } = effect.value
-          if (!enter || view.state.facet(editorOptions).source) {
+          const { from, after, target } = effect.value
+          if (!target) {
+            view.focus()
+            continue
+          }
+          if (view.state.facet(editorOptions).source) {
+            // The underlying editor caret may still be in a paragraph
+            // preceding the widget. Map the restored cell into Markdown.
+            const { doc } = view.state
+            const number = doc.lineAt(from).number + (target.row ? target.row + 1 : 0)
+            const line = doc.line(Math.min(number, doc.lines))
+            const cell = parseRow(line.text, line.from)[target.column]
+            const [start, end] = target.selection ?? [0, 0]
+            const offset = (pos: number) =>
+              cell
+                ? cell.from + escapeCell(cell.text.replace(/\\\|/g, '|').slice(0, pos)).length
+                : line.to
+            view.dispatch({
+              selection: { anchor: offset(start), head: offset(end) },
+              annotations: Transaction.addToHistory.of(false),
+              scrollIntoView: true,
+            })
             view.focus()
             continue
           }
           // History infers a redo caret at the end of the insertion. When we
           // reused blank lines the actual exit line lies beyond that point.
-          if (view.state.selection.main.head !== after)
+          if (after !== undefined && view.state.selection.main.head !== after)
             view.dispatch({
               selection: { anchor: after },
               annotations: Transaction.addToHistory.of(false),
             })
-          if (!focusTableCell(view, from, 1, 0)) view.focus()
+          if (!focusTableCell(view, from, target.row, target.column, target.selection)) view.focus()
         }
+      }
     }),
   ),
 ]
