@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { MarkdownEditor } from '../src/editor'
+import { compositionDriver } from './editor.ime'
 import { profileEditor } from './editor.profile'
 
 declare global {
@@ -70,25 +71,9 @@ async function watchDeltas(page: Page) {
     })
   })
 }
-async function nativePreedit(page: Page) {
-  const cdp = await page.context().newCDPSession(page)
+async function preedit(page: Page) {
   return {
-    candidate: (text: string) =>
-      cdp.send('Input.imeSetComposition', {
-        text,
-        selectionStart: text.length,
-        selectionEnd: text.length,
-      }),
-    commit: (text: string) => cdp.send('Input.insertText', { text }),
-    // During OS composition the browser receives a Process key (229).
-    // Sending literal text here would create an additional non-IME input.
-    processKey: (code: string, down: boolean) =>
-      cdp.send('Input.dispatchKeyEvent', {
-        type: down ? 'rawKeyDown' : 'keyUp',
-        code,
-        key: 'Process',
-        windowsVirtualKeyCode: 229,
-      }),
+    ...(await compositionDriver(page)),
     events: () => page.evaluate(() => window.editorEvents),
     composing: () => page.evaluate(() => window.testEditor.composing),
   }
@@ -225,19 +210,13 @@ test('heading navigation, nested lists, empty task and code fence continuation',
   expect(await source(page)).toBe('- [ ] 睡觉\n```js\nconst x = 1\n```')
 })
 
-test('Chromium IME composition remains intact inside a formatting pair', async ({ page }) => {
+test('IME composition remains intact inside a formatting pair', async ({ page }) => {
   await start(page, '')
   await setText(page, '稿件')
   await page.keyboard.press('Control+b')
-  const cdp = await page.context().newCDPSession(page)
-  for (const text of ['h', 'ha', 'hao', '好']) {
-    await cdp.send('Input.imeSetComposition', {
-      text,
-      selectionStart: text.length,
-      selectionEnd: text.length,
-    })
-  }
-  await cdp.send('Input.insertText', { text: '好' })
+  const ime = await preedit(page)
+  for (const text of ['h', 'ha', 'hao', '好']) await ime.candidate(text)
+  await ime.commit('好')
   await page.keyboard.press('Control+b')
   await page.keyboard.insertText('了')
   expect(await source(page)).toBe('稿件**好**了')
@@ -271,7 +250,7 @@ test('IME replaces across Markdown spans without retaining the first pinyin lett
   page,
 }) => {
   await start(page, '')
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   const original = '起 **词语**，终\n\n## 另一个段落'
   for (const sourceMode of [false, true]) {
     await page.evaluate((source) => window.testEditor.configure({ source }), sourceMode)
@@ -313,7 +292,7 @@ test('cancelled preedit preserves selection and prior undo without masking a sub
   page,
 }) => {
   await start(page, '手稿')
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await setText(page, '手稿')
   await page.keyboard.insertText(' **文字**')
   await page.evaluate(() => window.testEditor.goTo(3, 7))
@@ -343,7 +322,7 @@ test('composition cannot land below a table or formula when jumping to a replace
   page,
 }) => {
   await start(page, '')
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   for (const block of ['| 表头 | 备注 |\n| --- | --- |\n| 甲 | 乙 |', '$$ x^2 $$']) {
     const doc = '起点\n\n' + block + '\n\n终点'
     for (const pos of [4, 4 + block.length]) {
@@ -360,23 +339,42 @@ test('composition cannot land below a table or formula when jumping to a replace
   }
 })
 
-test('WebKit pre-deletion stays inside the composition and its undo history', async ({ page }) => {
+test('WebKit pre-deletion stays inside the composition and its undo history', async ({
+  page,
+  browserName,
+}) => {
   const original = '起 **词语**，终'
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await start(page, original)
   for (const cancel of [true, false]) {
     await setText(page, original)
     await page.evaluate(() => window.testEditor.goTo(0, 5))
     await watchDeltas(page)
-    await page.evaluate(() => {
+    await page.evaluate((webkit) => {
       // Reproduce the deleteByComposition sequence recorded on WebKitGTK
       // with IBus libpinyin. Chromium's own preedit begins after this step.
       const { view } = window.testEditor
       const event = new InputEvent('beforeinput', { isComposing: true, bubbles: true })
       Object.defineProperty(event, 'inputType', { value: 'deleteByComposition' })
       view.contentDOM.dispatchEvent(event)
-      view.dispatch({ changes: { from: 0, to: 5 }, selection: { anchor: 0 }, userEvent: 'input.type' })
-    })
+      if (webkit) {
+        const selection = window.getSelection()!
+        const range = selection.getRangeAt(0)
+        if (range.toString() !== '起 **词')
+          throw new Error('Unexpected selection before IME pre-deletion')
+        range.deleteContents()
+        selection.collapse(range.startContainer, range.startOffset)
+        view.contentDOM.dispatchEvent(
+          new InputEvent('input', {
+            bubbles: true,
+            isComposing: true,
+            inputType: 'deleteByComposition',
+          }),
+        )
+      } else {
+        view.dispatch({ changes: { from: 0, to: 5 }, selection: { anchor: 0 }, userEvent: 'input.type' })
+      }
+    }, browserName === 'webkit')
     await ime.candidate('nihao')
     expect(await ime.events()).toEqual([])
     if (cancel) {
@@ -396,7 +394,7 @@ test('IME protects block boundaries, indentation, front matter and the caret on 
   page,
 }) => {
   await start(page, '')
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   const prefix =
     '$$\nx^2\n$$\n\n  | 文 | 字 |\n  | --- | --- |\n  | 一 | 二 |\n\n\n\n- [x] 清单\n- [ ] 项目\n\n'
   const first = '  | 文 | 字 |\n  | --- | --- |\n  | 一 | 二 |'
@@ -439,7 +437,7 @@ test('a saved caret inside a grapheme never deletes its trailing bytes on IME in
   page,
 }) => {
   await start(page, '')
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   for (const char of ['𠮷', '👩‍🎓', '🇨🇳', 'e\u0301']) {
     const doc = '前' + char + '后'
     for (let i = 1; i < char.length; i++) {
@@ -455,7 +453,7 @@ test('a saved caret inside a grapheme never deletes its trailing bytes on IME in
 
 test('an initial block has a real caret and preserves every following blank line', async ({ page }) => {
   await start(page, '')
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   for (const block of [
     '| 标题 | 类别 |\n|---|---|\n| 一 | 二 |',
     '$$ x^2 $$',
@@ -492,12 +490,10 @@ test('typing spaces in a cell preserves exact column padding and escaped pipes',
   expect(await source(page)).toBe(doc)
 })
 
-test('native cell composition supports cancel, pipe escaping, Tab and a single undo', async ({
-  page,
-}) => {
+test('cell composition supports cancel, pipe escaping, Tab and a single undo', async ({ page }) => {
   const doc = '| 题目 | 备注 |\n| --- | --- |\n| 手稿 | 原文 |'
   await start(page, doc)
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await watchDeltas(page)
   await page.getByRole('cell', { name: '手稿' }).click()
   await ime.candidate('cao')
@@ -524,7 +520,7 @@ test('a Process key cancellation in a cell restores selection, and real Backspac
   const doc = '前言\n\n| 甲 | 乙 |\n| :--- | ---: |\n|词语 |内容|\n\n尾声'
   await start(page, doc)
   await watchDeltas(page)
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await page.getByRole('cell', { name: '词语' }).click()
   for (const text of ['x', 'xi', 'x', 'xie zuo']) await ime.candidate(text)
   await page.keyboard.press('Control+z')
@@ -545,7 +541,7 @@ test('switching out of a composing cell preserves source focus, escaped offset a
   const doc = '前言\n\n| 甲 | 乙 |\n| :--- | ---: |\n|词语 |内容|\n\n尾声'
   await start(page, doc)
   await watchDeltas(page)
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await page.getByRole('cell', { name: '词语' }).click()
   await ime.candidate('zhong')
   await ime.candidate('中|文')
@@ -566,7 +562,7 @@ test('explicit composition completion publishes synchronously before a tab snaps
   await start(page, '')
   await setText(page, '旧稿')
   await watchDeltas(page)
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await ime.candidate('中文')
   const result = await page.evaluate(() => {
     const ed = window.testEditor
@@ -795,7 +791,7 @@ test('text tracking excludes headings and source, with stable older-WebKit fallb
 
 test('Ctrl+Shift+Z redoes IME-adjacent edits for either reported letter case', async ({ page }) => {
   await start(page, '')
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   for (const combo of ['Control+Shift+z', 'Control+Shift+Z', 'Control+y']) {
     await setText(page, '测试\n\n')
     await watchDeltas(page)
@@ -816,7 +812,7 @@ test('table shortcuts honor letter case, Shift+Tab and IME undo boundaries', asy
   const doc = '| 标题 | 进度 |\n| --- | --- |\n| 手稿 | 待定 |'
   await start(page, doc)
   await watchDeltas(page)
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await page.getByRole('cell', { name: '待定' }).click()
   await page.keyboard.press('Shift+Tab')
   await expect(page.locator('td input')).toHaveValue('手稿')
@@ -1041,7 +1037,7 @@ test('giant single-line plain prose remains editable by IME without changing nei
   await start(page, doc)
   await page.evaluate((n) => window.testEditor.goTo(n, n + 2), pos)
   await watchDeltas(page)
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await ime.candidate('xin')
   await ime.commit('新字')
   expect(await source(page)).toBe(doc.slice(0, pos) + '新字' + doc.slice(pos + 2))
@@ -1054,7 +1050,7 @@ test('a CJK caret remains visible and stable near the end of a very long wrapped
 }) => {
   const doc = '东风夜放花千树，更吹落星如雨。'.repeat(12500)
   await start(page, doc)
-  const ime = await nativePreedit(page)
+  const ime = await preedit(page)
   await watchDeltas(page)
   for (const a of [166532, 123123, 8192, 159153]) {
     const b = a + 42

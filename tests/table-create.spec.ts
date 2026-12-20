@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { EditorOptions, MarkdownEditor } from '../src/editor'
+import { compositionDriver } from './editor.ime'
 
 declare global {
   interface Window {
@@ -275,24 +276,14 @@ test('IME confirmation leaves the header intact, data cells commit escaped text 
   page,
   browserName,
 }) => {
-  test.skip(browserName !== 'chromium', 'Requires Chromium IME emulation')
-  const cdp = await page.context().newCDPSession(page)
-  const candidate = (text: string) =>
-    cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+  const { candidate, commit, processKey } = await compositionDriver(page)
   const confirm = async (text: string) => {
-    await cdp.send('Input.dispatchKeyEvent', {
-      type: 'rawKeyDown',
-      code: 'Enter',
-      key: 'Process',
-      windowsVirtualKeyCode: 229,
-    })
-    await cdp.send('Input.insertText', { text })
-    await cdp.send('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      code: 'Enter',
-      key: 'Process',
-      windowsVirtualKeyCode: 229,
-    })
+    // Safari can report the key confirming a candidate after compositionend.
+    // CodeMirror reserves that key so it cannot insert an extra line.
+    if (browserName === 'webkit') await commit(text)
+    await processKey('Enter', true)
+    if (browserName !== 'webkit') await commit(text)
+    await processKey('Enter', false)
   }
   const start = '| 名称 | '
   const row = start + '描述 |'
@@ -448,27 +439,17 @@ test('whitespace-only history updates the field and the exact source selection',
   expect(await source(page)).toBe(edited.replace('乙', '  乙'))
 })
 
-test('a short-row IME draft survives punctuation, source mode and a tab snapshot', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== 'chromium', 'Requires Chromium IME emulation')
+test('a short-row IME draft survives punctuation, source mode and a tab snapshot', async ({ page }) => {
   const sample = '前文\n\n' + header + separator + '| 短 |\n\n尾声'
   const result = sample.replace('| 短 |', '| 短 | 中文\\|标记， |')
   await jump(page, sample, 0)
   await page.locator('.qy-table td').last().click()
-  const session = await page.context().newCDPSession(page)
-  const candidate = (text: string) =>
-    session.send('Input.imeSetComposition', {
-      text,
-      selectionStart: text.length,
-      selectionEnd: text.length,
-    })
+  const { candidate, commit } = await compositionDriver(page)
   await candidate('quxiao')
   await candidate('')
   expect(await changes(page)).toEqual([])
   await candidate('zhongwen')
-  await session.send('Input.insertText', { text: '中文|标记' })
+  await commit('中文|标记')
   await page.keyboard.insertText('，')
   expect(await source(page)).toBe(result)
   await candidate('weiba')

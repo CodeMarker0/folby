@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { MarkdownEditor } from '../src/editor'
+import { compositionDriver } from './editor.ime'
 
 declare global {
   interface Window {
@@ -202,24 +203,16 @@ test('editing ATX and Setext markers preserves selection, history and mode switc
   await expect(page.locator('.cm-content .qy-h2')).toHaveText('附录')
 })
 
-test('composition in a heading keeps source markers and commits exactly once', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== 'chromium', 'Uses the Chromium IME testing API')
+test('composition in a heading keeps source markers and commits exactly once', async ({ page }) => {
   const text = '## 初稿\n正文'
   await start(page, text)
   await go(page, 3)
-  const ime = await page.context().newCDPSession(page)
+  const ime = await compositionDriver(page)
   for (const candidate of ['n', 'ni', '你']) {
-    await ime.send('Input.imeSetComposition', {
-      text: candidate,
-      selectionStart: candidate.length,
-      selectionEnd: candidate.length,
-    })
+    await ime.candidate(candidate)
     await expect(page.locator('.cm-content .qy-h2')).toHaveCount(1)
   }
-  await ime.send('Input.insertText', { text: '你' })
+  await ime.commit('你')
   await expect.poll(() => markdown(page)).toBe('## 你初稿\n正文')
   await page.keyboard.press('Control+z')
   await expect.poll(() => markdown(page)).toBe(text)

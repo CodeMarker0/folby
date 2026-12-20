@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { MarkdownEditor } from '../src/editor'
+import { compositionDriver } from './editor.ime'
 
 declare global {
   interface Window {
@@ -241,15 +242,9 @@ test('table aliases resolve outside the long-manuscript viewport and stay usable
   expect(await source(page)).toBe(sample)
 })
 
-test('native IME cancel and commit inside a link keep the rest of the table intact', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== 'chromium', 'CDP input emulation runs in Chromium')
+test('IME cancel and commit inside a link keep the rest of the table intact', async ({ page }) => {
   await mount(page, doc)
-  const cdp = await page.context().newCDPSession(page)
-  const preedit = (text: string) =>
-    cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+  const { candidate: preedit, commit } = await compositionDriver(page)
   const table = page.locator('.qy-table')
   await table.locator('.qy-quote .qy-link').click()
   const field = table.locator('input')
@@ -262,7 +257,7 @@ test('native IME cancel and commit inside a link keep the rest of the table inta
   await expect(field).toHaveValue(original)
   await field.evaluate((e: HTMLInputElement) => e.setSelectionRange(5, 9))
   await preedit('nihao')
-  await cdp.send('Input.insertText', { text: '你好' })
+  await commit('你好')
   await field.press('Tab')
   await expect(table.locator('.qy-quote .qy-link')).toHaveText('你好')
   expect(await source(page)).toBe(doc.replace('文*档*', '你好'))

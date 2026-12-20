@@ -17,18 +17,32 @@ test('macOS chrome, menu hints and alternative replacement shortcut', async ({ p
 })
 test('composition confirmation cannot accept a palette item or rename a document prematurely', async ({
   page,
+  browserName,
 }) => {
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true')
   await page.keyboard.press('Control+p')
   const field = page.locator('.palette input')
   await expect(field).toBeFocused()
-  const session = await page.context().newCDPSession(page)
-  await session.send('Input.imeSetComposition', { text: 'yufa', selectionStart: 4, selectionEnd: 4 })
+  const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null
+  if (session) {
+    await session.send('Input.imeSetComposition', { text: 'yufa', selectionStart: 4, selectionEnd: 4 })
+  } else {
+    // WebKit has no CDP IME API. Exercise the DOM event contract of the
+    // palette and verify that it never acts on the confirmation key.
+    await field.dispatchEvent('compositionstart', { data: '' })
+    await field.fill('yufa')
+    await field.dispatchEvent('compositionupdate', { data: 'yufa' })
+  }
   await field.evaluate((el) =>
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true })),
   )
-  await session.send('Input.insertText', { text: '语法' })
+  if (session) {
+    await session.send('Input.insertText', { text: '语法' })
+  } else {
+    await field.fill('语法')
+    await field.dispatchEvent('compositionend', { data: '语法' })
+  }
   await field.evaluate((el) => {
     const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
     Object.defineProperty(e, 'keyCode', { value: 229 })
