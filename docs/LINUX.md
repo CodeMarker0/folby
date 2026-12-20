@@ -5,7 +5,7 @@
 从发行目录安装与本机架构相符的 Debian 包。以下命令以 Ubuntu 22.04 x86-64 为例。Folby（栖页）沿用 `qiye` 包名、命令和应用数据目录，方便从旧版升级。
 
 ```bash
-sudo apt install ./release/Folby_1.1.3_amd64.deb
+sudo apt install ./release/Folby_1.1.4-rc.1_amd64.deb
 qiye
 ```
 
@@ -25,8 +25,8 @@ qiye "$HOME/Documents/阅读 计划.md" "$HOME/Documents/笔记"
 在不使用 sudo 的测试账户中运行以下命令。路径顺序为旧版、新版。仅传入本地可信的 Folby 包。
 
 ```sh
-python3 scripts/linux/lifecycle.py release/Folby_1.1.0_amd64.deb release/Folby_1.1.3_amd64.deb
-apt-get --simulate install ./release/Folby_1.1.3_amd64.deb
+python3 scripts/linux/lifecycle.py release/Folby_1.1.0_amd64.deb release/Folby_1.1.4-rc.1_amd64.deb
+apt-get --simulate install ./release/Folby_1.1.4-rc.1_amd64.deb
 ```
 
 脚本使用临时安装根目录、日志和 dpkg 数据库，核对每一版解包后的版本号、文件清单、桌面入口，以及移除后中文路径文稿是否保持原样。此过程不配置系统依赖。用 APT 模拟检查依赖解析，再按下文的桌面测试验证运行时。
@@ -58,7 +58,7 @@ python3 scripts/linux/build.py
 
 ```bash
 sudo apt install xvfb xauth xdotool xclip dbus
-bash scripts/linux/smoke.sh release/Folby_1.1.3_amd64.deb
+bash scripts/linux/smoke.sh release/Folby_1.1.4-rc.1_amd64.deb
 ```
 
 短文测试还会粘贴包内 PNG，核对文稿中仅生成一个相对引用、图片内容与原图一致，并检查撤销后文稿的每一个字节。Folby 包还会检查新文件名的 `folby-` 前缀和内容摘要。界面语言默认设为简体中文。设置 `FOLBY_SMOKE_LANGUAGE=en` 或 `FOLBY_SMOKE_LANGUAGE=ja` 即可在英文或日文界面重复测试。如需保存截图，安装 `python3-pil`，运行时指定 `FOLBY_SMOKE_SCREENSHOT=/tmp/folby-linux.png`。脚本只捕获测试专用虚拟显示器。
@@ -66,15 +66,15 @@ bash scripts/linux/smoke.sh release/Folby_1.1.3_amd64.deb
 脚本可用环境变量切换长文样本。旧的 `QIYE_SMOKE_*` 参数仍然可用，同时设置时优先采用 `FOLBY_SMOKE_*`。长文测试会跳到文末连续输入，并在粘贴完成 150 毫秒后触发保存。计时包含按键派发、主线程排队及约 20 毫秒粒度的磁盘轮询，因此只适合在相同环境下比较交互延迟。
 
 ```bash
-FOLBY_SMOKE_DOC=long bash scripts/linux/smoke.sh release/Folby_1.1.3_amd64.deb
-FOLBY_SMOKE_DOC=dense FOLBY_SMOKE_LIVE=1 bash scripts/linux/smoke.sh release/Folby_1.1.3_amd64.deb
-FOLBY_SMOKE_DOC=binary bash scripts/linux/smoke.sh release/Folby_1.1.3_amd64.deb
+FOLBY_SMOKE_DOC=long bash scripts/linux/smoke.sh release/Folby_1.1.4-rc.1_amd64.deb
+FOLBY_SMOKE_DOC=dense FOLBY_SMOKE_LIVE=1 bash scripts/linux/smoke.sh release/Folby_1.1.4-rc.1_amd64.deb
+FOLBY_SMOKE_DOC=binary bash scripts/linux/smoke.sh release/Folby_1.1.4-rc.1_amd64.deb
 ```
 
 要对比新旧版本，准备两份本机可运行的包，使用以下命令。脚本按轮次交替安排新旧版本的顺序，每次只运行一个实例。在标准输出中记录软件包和包内 ELF 程序的 SHA-256、各次数据与中位数。运行进度写入标准错误。
 
 ```bash
-python3 scripts/linux/benchmark.py release/Folby_1.1.3_amd64.deb \
+python3 scripts/linux/benchmark.py release/Folby_1.1.4-rc.1_amd64.deb \
   --compare release/Qiye_1.0.0_amd64.deb --rounds 3 \
   --cases small long dense dense-live binary binary-live > linux-results.json
 ```
@@ -84,7 +84,7 @@ python3 scripts/linux/benchmark.py release/Folby_1.1.3_amd64.deb \
 系统已安装 IBus 的 libpinyin 引擎和 GTK 3 输入模块时，可使用 `FOLBY_SMOKE_IME=ibus`。也可安装 Fcitx5 的拼音引擎、经典界面及 GTK 3 输入模块后选用 `fcitx5`。每轮在测试桌面中启动独立的输入法进程和新配置。脚本会检验候选提交、取消后保留选区内容、第二候选换词、跨粗体标记替换和单步撤销。
 
 ```bash
-pkg=release/Folby_1.1.3_amd64.deb
+pkg=release/Folby_1.1.4-rc.1_amd64.deb
 FOLBY_SMOKE_IME=ibus bash scripts/linux/smoke.sh "$pkg"
 FOLBY_SMOKE_IME=fcitx5 bash scripts/linux/smoke.sh "$pkg"
 FOLBY_SMOKE_IME=ibus FOLBY_SMOKE_DURATION=2400 bash scripts/linux/smoke.sh "$pkg"
@@ -97,7 +97,7 @@ FOLBY_SMOKE_IME=ibus FOLBY_SMOKE_DURATION=2400 bash scripts/linux/smoke.sh "$pkg
 设置 `FOLBY_SMOKE_BINARY=1` 后，长文会在每节添加英文和表情符号。示例以相同的 14,000 个二级标题生成 1,890,039 字节的文件。解码 BOM 与 CRLF 后，正文含 1,274,025 个 UTF-16 代码单元，超过二进制写入的切换阈值。
 
 ```bash
-pkg=release/Folby_1.1.3_amd64.deb
+pkg=release/Folby_1.1.4-rc.1_amd64.deb
 log=$(mktemp)
 FOLBY_SMOKE_IME=ibus FOLBY_SMOKE_DURATION=6000 FOLBY_SMOKE_SETTLE=30 FOLBY_SMOKE_BINARY=1 \
   bash scripts/linux/smoke.sh "$pkg" > "$log"
@@ -115,7 +115,7 @@ python3 scripts/linux/report.py "$pkg" "$log" > linux-session.json
 恢复测试创建一篇临时文稿，输入含中文、日文和表情符号的内容。脚本等待本机草稿落盘，强制终止它启动的测试子进程，随后在相同临时配置下重启。第二条命令在重启前模拟另一程序修改文稿。
 
 ```bash
-pkg=release/Folby_1.1.3_amd64.deb
+pkg=release/Folby_1.1.4-rc.1_amd64.deb
 FOLBY_SMOKE_RECOVERY=restart bash scripts/linux/smoke.sh "$pkg"
 FOLBY_SMOKE_RECOVERY=conflict bash scripts/linux/smoke.sh "$pkg"
 FOLBY_SMOKE_BINARY=1 FOLBY_SMOKE_RECOVERY=restart bash scripts/linux/smoke.sh "$pkg"
