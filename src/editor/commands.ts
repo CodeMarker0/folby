@@ -8,6 +8,7 @@ import {
 } from '@codemirror/state'
 import type { SyntaxNode } from '@lezer/common'
 import type { EditorCommand } from './types'
+import { toggleFence, wrapFence } from './fences'
 
 const formats = {
   bold: ['**', '**', 'StrongEmphasis'],
@@ -226,9 +227,20 @@ function makeBlock(state: EditorState, action: EditorCommand, value?: string): T
     return replaceSelected(state, before + table + after, before.length + table.length + 1)
   }
   if (action === 'hr') return replaceSelected(state, before + '---' + after)
-  const fence = action === 'mathBlock' ? '$$' : '`'.repeat(Math.max(3, longestBacktickRun(content) + 1))
-  const language = action === 'codeBlock' ? (value || '').replace(/[^\w+#.-]/g, '') : ''
-  const open = before + fence + language + '\n'
+  if (action === 'codeBlock') {
+    const language = (value || '').replace(/[^\w+#.-]/g, '')
+    const toggle = toggleFence(state, language)
+    if (toggle) return toggle
+    const diagram = language === 'mermaid'
+    const code =
+      diagram && !content
+        ? 'flowchart LR\n  A[' + t('构思') + '] --> B[' + t('起草') + '] --> C[' + t('修订') + ']'
+        : content
+    const marker = '`'.repeat(Math.max(3, longestBacktickRun(code) + 1))
+    return wrapFence(state, code, marker, language, before, after, diagram)
+  }
+  const fence = '$$'
+  const open = before + fence + '\n'
   return replaceSelected(
     state,
     open + content + '\n' + fence + after,

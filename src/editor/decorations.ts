@@ -24,6 +24,7 @@ import { TableWidget } from './table'
 import { isDiagramLanguage, limits } from '../diagrams'
 import { DiagramWidget, showRenderedDiagram } from './diagram'
 import { imeActive } from './composition'
+import { metadataEnd } from './metadata'
 import { labelKey, references } from './references'
 import { editorOptions } from './types'
 import {
@@ -41,7 +42,6 @@ const hidden = Decoration.replace({})
 const marker = Decoration.mark({ class: 'qy-marker' })
 const noBlockWidgets = new WeakSet<Tree>()
 const blockHints = new WeakMap<Text, boolean>()
-const metadataLengths = new WeakMap<Text, number>()
 const blockStart =
   /^[ \t]*(?:\$\$|(?:\|[ \t]*)?:?-+:?[ \t]*\||(?:\x60{3,}|~{3,})[ \t]*(?:mermaid|mmd)(?:\s|$))/im
 const inlineTypes: Record<string, string> = {
@@ -82,18 +82,7 @@ function editingBlock(state: EditorState, from: number, to: number) {
   )
 }
 
-function metadataEnd(state: EditorState) {
-  const doc = state.doc
-  const cached = metadataLengths.get(doc)
-  if (cached !== undefined) return cached
-  let end = 0
-  if (doc.sliceString(0, 3) === '---') {
-    const front = /^---[ \t]*\n([\s\S]*?)\n(?:---|\.\.\.)[ \t]*(?=\n|$)/.exec(doc.sliceString(0, 65536))
-    if (front && /^[^\s:#][^:\n]*:(?:\s|$)/m.test(front[1])) end = front[0].length
-  }
-  metadataLengths.set(doc, end)
-  return end
-}
+export { metadataEnd }
 
 class HeadingNumber extends GutterMarker {
   constructor(readonly elementClass: string) {
@@ -498,17 +487,24 @@ function formatInline(view: EditorView) {
           if (!['Link', 'LinkReference'].includes(ref.node.parent?.name ?? ''))
             linked(from, to, doc.sliceString(from, to))
         } else if (name === 'FencedCode' || name === 'CodeBlock') {
-          lines(from, to, 'qy-code')
-          if (name === 'CodeBlock') return false
+          if (name === 'CodeBlock') {
+            lines(from, to, 'qy-code')
+            return false
+          }
           const node = ref.node,
             info = node.getChild('CodeInfo')
           const header = doc.lineAt(from)
           const closing = node.lastChild
           const closed = closing?.name === 'CodeMark' && closing.from > header.to
           const language = info ? doc.sliceString(info.from, info.to) : ''
+          // A lone opening marker has no code to copy or style. In
+          // particular, never turn a leftover closing line into a new UI.
+          if (!closed && !language && to - header.to <= 512 && !doc.sliceString(header.to, to).trim())
+            return false
+          lines(from, to, 'qy-code')
           line(from, 'qy-code-open')
           const editing = touches(state, from, header.to + 1)
-          hide(from, header.to, editing, new CodeHeader(language, header.to - from, to - from, !!closed))
+          hide(from, header.to, editing, new CodeHeader(language, to - from, !!closed, state.readOnly))
           if (closed) {
             const reveal = touches(state, closing.from - 1, closing.to)
             line(closing.from, reveal ? 'qy-code-close' : 'qy-code-close qy-end')

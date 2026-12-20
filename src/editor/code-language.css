@@ -1,0 +1,183 @@
+.qy-code-header .qy-code-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 28px;
+  max-width: 75%;
+  margin: 0 auto 0 -7px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 500 12px/1.5 var(--font-ui, system-ui);
+  cursor: pointer;
+}
+.qy-code-header .qy-code-language :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qy-code-language .qy-code-info {
+  font: 11px/1.4 var(--font-mono, monospace);
+  color: var(--muted);
+  max-width: 55%;
+}
+.qy-code-header .qy-code-language:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+.qy-code-header .qy-code-language:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.qy-code-language svg {
+  flex: none;
+}
+.qy-language-menu,
+dialog.qy-language-menu[open] {
+  box-sizing: border-box;
+  opacity: 0;
+  pointer-events: none;
+  position: fixed;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  z-index: 15;
+  padding: 0;
+  margin: 0;
+  width: 274px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  box-shadow: var(--shadow, 0 8px 32px #0002);
+  font: 13px/1.5 var(--font-ui, system-ui);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.qy-language-menu.qy-language-inline {
+  width: 232px;
+}
+.qy-language-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 13px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.qy-language-search input {
+  padding: 0;
+  border: none;
+  outline: none;
+  min-width: 0;
+  background: transparent;
+  flex: 1;
+  font: inherit;
+  height: 41px;
+  color: var(--text);
+  caret-color: var(--accent);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.qy-language-search:focus-within {
+  color: var(--accent);
+}
+.qy-language-list {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  margin: 5px;
+  max-height: 256px;
+  scrollbar-width: thin;
+}
+.qy-language-inline .qy-language-list {
+  max-height: 192px;
+}
+.qy-language-empty {
+  padding: 12px 9px;
+  color: var(--muted);
+}
+.qy-language-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  min-height: 32px;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.qy-language-row > span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.qy-language-row > small {
+  font: 11px/1.3 var(--font-mono, monospace);
+  color: var(--muted);
+}
+.qy-language-row > svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+.qy-language-row:hover {
+  background: var(--hover);
+}
+.qy-language-row[aria-selected='true'] {
+  color: var(--accent);
+  background: var(--accent-soft, var(--hover));
+}
+.qy-language-menu .qy-language-source,
+.qy-language-hint {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--muted);
+  padding: 0 14px;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  font: 12px/1.4 var(--font-ui, system-ui);
+  min-height: 34px;
+  background: transparent;
+  flex: none;
+  cursor: pointer;
+}
+.qy-language-menu .qy-language-source:is(:hover, :focus-visible) {
+  color: var(--text);
+  background: var(--hover);
+}
+.qy-language-hint {
+  justify-content: flex-end;
+  font-size: 11px;
+  min-height: 27px;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .qy-code-header .qy-code-language,
+  .qy-language-row,
+  .qy-language-menu .qy-language-source {
+    min-height: 44px;
+  }
+  .qy-language-search input {
+    height: 44px;
+    font-size: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .qy-language-row[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

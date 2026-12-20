@@ -1,6 +1,6 @@
 import { markdown } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { languages } from '@codemirror/language-data'
+import { codeGrammar } from '../code-languages'
 import { tags as t } from '@lezer/highlight'
 import { GFM } from '@lezer/markdown'
 
@@ -8,7 +8,7 @@ import { extras } from '../markdown-syntax'
 export { extras } from '../markdown-syntax'
 export const markdownSupport = markdown({
   extensions: [GFM, extras],
-  codeLanguages: languages,
+  codeLanguages: codeGrammar,
   addKeymap: false,
   completeHTMLTags: false,
 })

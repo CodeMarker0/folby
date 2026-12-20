@@ -3,6 +3,7 @@ import { WidgetType, type EditorView } from '@codemirror/view'
 import { Check, Copy, Eye, FileSliders, ImageOff, createElement } from 'lucide'
 import { isDiagramLanguage } from '../diagrams'
 import { previewDiagram } from './diagram'
+import { languageButton } from './code-language-picker'
 import { iconButton } from './dom'
 import type { EditorOptions } from './types'
 
@@ -113,16 +114,16 @@ export class TaskWidget extends LocalizedWidget {
 export class CodeHeader extends LocalizedWidget {
   constructor(
     readonly info: string,
-    readonly width: number,
     readonly length: number,
     readonly closed: boolean,
+    readonly readOnly: boolean,
   ) {
     super()
   }
   matches(other: this) {
     return (
       this.info === other.info &&
-      this.width === other.width &&
+      this.readOnly === other.readOnly &&
       this.length === other.length &&
       this.closed === other.closed
     )
@@ -130,17 +131,14 @@ export class CodeHeader extends LocalizedWidget {
   toDOM(view: EditorView) {
     const el = document.createElement('span')
     el.className = 'qy-code-header'
-    const label = document.createElement('span')
-    label.textContent = this.info || t('纯文本')
-    reveal(label, view, this.width - this.info.length, this.info.length)
+    const label = languageButton(view, el, this.info)
     const copy = iconButton(Copy, t('复制代码'), async () => {
       try {
         const pos = view.posAtDOM(el)
         const first = view.state.doc.lineAt(pos)
         const end = this.closed ? view.state.doc.lineAt(pos + this.length).from - 1 : pos + this.length
-        await navigator.clipboard.writeText(
-          view.state.sliceDoc(first.to + 1, Math.max(first.to + 1, end)),
-        )
+        const start = Math.min(first.to + 1, view.state.doc.length)
+        await navigator.clipboard.writeText(view.state.sliceDoc(start, Math.max(start, end)))
         copy.replaceChildren(createElement(Check, { width: 14, height: 14 }))
         setTimeout(() => copy.replaceChildren(createElement(Copy, { width: 14, height: 14 })), 1600)
       } catch {

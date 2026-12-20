@@ -26,8 +26,10 @@ import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { editorShortcut } from './shortcuts'
 import { activeCommands, format, replaceSelected } from './commands'
 import { BodyComposition, imeActive } from './composition'
+import { codeLanguageCompletions } from './code-language-picker'
 import { blockDecorations, liveMarkdown } from './decorations'
 import { previewDiagram } from './diagram'
+import { completeFence, deleteFence, fenceHistory, leaveFence } from './fences'
 import { highlighting } from './language'
 import { longLines } from './long-lines'
 import { documentMarkdown, refreshWindow, structure } from './manuscript'
@@ -96,10 +98,23 @@ function firstColumn(view: EditorView, key: 'Home' | 'Backspace' | 'Enter') {
   return false
 }
 
-function closeFence(view: EditorView) {
+function closeFence(view: EditorView, exit = false) {
   const { state } = view
   const { head, empty } = state.selection.main
-  if (!empty || state.readOnly || state.facet(editorOptions).source) return false
+  if (
+    !empty ||
+    state.readOnly ||
+    state.facet(editorOptions).source ||
+    view.compositionStarted ||
+    state.field(imeActive)
+  )
+    return false
+  const leave = leaveFence(state, !exit)
+  if (leave) {
+    view.dispatch(leave)
+    return true
+  }
+  if (exit) return false
   const line = state.doc.lineAt(head)
   if (head !== line.to) return false
   const fence = /^( {0,3})(`{3,}|~{3,}|\$\$)[\w+#.-]*\s*$/.exec(line.text)
@@ -108,9 +123,22 @@ function closeFence(view: EditorView) {
   const parent = block.name === 'CodeMark' ? block.parent : block
   if (!parent || parent.from !== line.from + fence[1].length) return false
   if (parent.name !== 'DisplayMath' && parent.name !== 'FencedCode') return false
+  if (parent.name === 'FencedCode') {
+    if (parent.lastChild?.name === 'CodeMark' && parent.lastChild.from > head) return false
+    view.dispatch(completeFence(state, line, fence[1], fence[2]))
+    return true
+  }
   if (parent.to > head && state.doc.lineAt(parent.to).text.trim().startsWith(fence[2])) return false
   const body = '\n' + fence[1]
   view.dispatch(replaceSelected(state, body + body + fence[2], body.length))
+  return true
+}
+
+function eraseFence(view: EditorView, direction: -1 | 1) {
+  if (view.compositionStarted) return false
+  const spec = deleteFence(view.state, direction)
+  if (!spec) return false
+  view.dispatch(spec)
   return true
 }
 
@@ -291,10 +319,12 @@ export class MarkdownEditor {
         this.settings.of(configureEditor(this.options)),
         EditorView.lineWrapping,
         history(),
+        fenceHistory,
         imeActive,
         indentUnit.of('  '),
         EditorState.tabSize.of(4),
         liveMarkdown,
+        codeLanguageCompletions,
         longLines,
         findPanel,
         interactions,
@@ -311,6 +341,7 @@ export class MarkdownEditor {
         }),
         keymap.of([
           { key: 'Home', run: (view) => firstColumn(view, 'Home') },
+          { key: 'Mod-Enter', run: (view) => closeFence(view, true) },
           { key: 'Enter', run: (view) => closeFence(view) || firstColumn(view, 'Enter') },
           {
             key: 'Enter',
@@ -319,8 +350,10 @@ export class MarkdownEditor {
           },
           {
             key: 'Backspace',
-            run: (view) => firstColumn(view, 'Backspace') || deleteMarkupBackward(view),
+            run: (view) =>
+              eraseFence(view, -1) || firstColumn(view, 'Backspace') || deleteMarkupBackward(view),
           },
+          { key: 'Delete', run: (view) => eraseFence(view, 1) },
           { key: 'F3', run: findNext, shift: findPrevious, preventDefault: true },
           { key: 'Escape', run: closeSearchPanel },
           { key: 'Escape', run: previewDiagram },

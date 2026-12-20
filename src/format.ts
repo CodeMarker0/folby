@@ -199,21 +199,7 @@ export class Format {
     this.editor.focus()
   }
   private diagram() {
-    const { state } = this.editor.view
-    const { from, to } = state.selection.main
-    const prefix = state.doc.lineAt(from).from !== from ? '\n\n' : ''
-    const suffix = state.doc.lineAt(to).to !== to ? '\n\n' : '\n'
-    const sample =
-      prefix +
-      '```mermaid\nflowchart LR\n  A[' +
-      tr('构思') +
-      '] --> B[' +
-      tr('起草') +
-      '] --> C[' +
-      tr('修订') +
-      ']\n```' +
-      suffix
-    this.editor.insert(sample, sample.length)
+    this.editor.command('codeBlock', 'mermaid')
   }
   private tablePicker(anchor: HTMLElement) {
     const panel = el('div', 'table-picker')
