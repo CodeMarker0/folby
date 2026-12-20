@@ -55,9 +55,10 @@ node scripts/check-manual.mjs release
 
 ```powershell
 $run = [guid]::NewGuid().ToString('N').Substring(0,16)
+$current = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
 .\scripts\windows-stage.ps1 -RunId $run -Revision '74e1056','HEAD'
-.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.2','1.1.3-beta.1'
-.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.3-beta.1'
+.\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.2',$current
+.\scripts\windows-lifecycle.ps1 -RunId $run -Versions $current
 ```
 
 每个批次都有独立的产品名、单实例标识、AppData、文件扩展名和安装目录。测试用真实的当前用户安装器安装到含中文和空格的路径。它会在测试实例中修改示例文稿、生成历史和两份草稿、强制中断该实例，再检查恢复、修复安装、运行中拦截、卸载保留文件、重装和明确清除数据。脚本还检查另一程序的模拟文件关联。失败时保留当前批次现场，请勿拿正式程序的卸载器清理。向导二次确认须另行检查，在三种语言下分别勾选删除数据并验证默认按钮是“否”。

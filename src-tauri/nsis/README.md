@@ -20,11 +20,12 @@
 
 ## 验证
 
-在独立 Windows 测试账户中，用 PowerShell 7 从仓库根目录运行。示例假设两个标签均已在本地且经过信任验证。候选版未打标签时可用包含模板和测试脚本的已提交版本替换。暂存脚本会执行指定提交的构建脚本。
+在独立 Windows 测试账户中，用 PowerShell 7 从仓库根目录运行。示例使用 1.1.2 的公开提交和当前提交，请先核对源码，确保工作区和 HEAD 的版本一致。暂存脚本会执行指定提交的构建脚本。
 
     $run = [guid]::NewGuid().ToString('N').Substring(0,16)
-    .\scripts\windows-stage.ps1 -RunId $run -Revision 'v1.1.2','v1.1.3-beta.1'
-    .\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.2','1.1.3-beta.1'
+    $current = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+    .\scripts\windows-stage.ps1 -RunId $run -Revision '74e1056','HEAD'
+    .\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.2',$current
 
 每次使用新的测试产品名、单实例标识、文件扩展名和应用数据目录。测试脚本核对完整的卸载登记版本和 PE 数字版本，检查运行中拦截、错误登记、降级、占用文件、数据恢复和重装。升级前向测试卸载键写入见证值，升级后该值必须消失。直接覆盖旧文件不会通过此检查。
 
