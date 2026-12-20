@@ -7,8 +7,9 @@ import { expect } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { launchDesktop, waitUntilExit, invoke, button } from './desktop-launch.mjs'
 
-const [id, phase, version, trial] = process.argv.slice(2)
+const [id, phase, version, trial, latest] = process.argv.slice(2)
 assert.match(id, /^[a-f0-9]{16}$/)
+assert.match(latest, /^\d+\.\d+\.\d+$/)
 assert.match(version, /^\d+\.\d+\.\d+$/)
 assert(['seed', 'recover', 'busy', 'reopen'].includes(phase))
 assert.match(trial, /^[a-f0-9]{32}$/)
@@ -36,6 +37,16 @@ const save = async (content) => {
 }
 const count = async (n) =>
   expect.poll(async () => (await invoke(page, 'list_draft_ids')).length, { timeout: 12000 }).toBe(n)
+function expectBlocked(program, args) {
+  const task = spawnSync(program, args, {
+    windowsHide: true,
+    windowsVerbatimArguments: true,
+    timeout: 30000,
+  })
+  if (task.error) throw task.error
+  assert.equal(task.status, 2, 'Busy editor must block ' + program)
+  assert.equal(child.exitCode, null)
+}
 try {
   if (phase === 'seed') {
     await expect(page.locator('.tab.current')).toContainText('湖上清晨')
@@ -53,6 +64,13 @@ try {
     await page.keyboard.insertText(untitled)
     await count(2)
     await expect.poll(async () => (await invoke(page, 'load_settings')).theme).toBe('dark')
+    if (latest !== version) {
+      expectBlocked(join(work, latest + '.exe'), ['/S', '/NS', '/UPDATE'])
+      assert.equal(await text(), original + saved)
+      await expect(page.locator('.cm-content')).toContainText(untitled)
+      await count(2)
+      console.log('Blocked update with active drafts', version, 'to', latest)
+    }
     child.kill()
   } else {
     const original = await readFile(originalPath, 'utf8')
@@ -88,14 +106,7 @@ try {
         [join(work, version + '.exe'), ['/S', '/NS', '/UPDATE']],
         [join(directory, 'uninstall.exe'), ['/S', '_?=' + directory]],
       ]) {
-        const task = spawnSync(program, args, {
-          windowsHide: true,
-          windowsVerbatimArguments: true,
-          timeout: 30000,
-        })
-        if (task.error) throw task.error
-        assert.equal(task.status, 2, 'Busy editor must block ' + program)
-        assert.equal(child.exitCode, null)
+        expectBlocked(program, args)
         assert.equal(await text(), before)
         assert.equal(await page.locator('.cm-content').getByText(during, { exact: false }).count(), 1)
       }

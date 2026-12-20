@@ -44,7 +44,7 @@ function Assert-Install([string]$Version) {
   Write-Output "Verified install, version, registration and associations for $Version"
 }
 function Test-Editor([string]$Phase, [string]$Version) {
-  node scripts/windows-lifecycle.mjs $RunId $Phase $Version $Trial
+  node scripts/windows-lifecycle.mjs $RunId $Phase $Version $Trial $Latest
   if ($LASTEXITCODE) { throw "Editor $Phase failed" }
   Check-Binary $Data
   Start-Sleep -Milliseconds 600
@@ -94,6 +94,7 @@ try {
         New-ItemProperty -LiteralPath $Type -Name "Other$RunId.Markdown" -Value '' -PropertyType String | Out-Null
       }
       Test-Editor seed $Version
+      Assert-Install $Version
       $First = $false
     }
   }
