@@ -1,4 +1,6 @@
 export const publishMessages = {
+  '导出 PDF': ['Export PDF', 'PDF を書き出す'],
+  系统打印: ['System print dialog', 'システム印刷'],
   已完成: ['Completed', '完了'],
   待完成: ['To do', '未完了'],
   无标题: ['Untitled heading', '見出しなし'],

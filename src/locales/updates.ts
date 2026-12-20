@@ -11,6 +11,7 @@ export const updateMessages: Messages = {
     'Check GitHub Releases for stable versions.',
     'GitHub Releases で正式版を確認します。',
   ],
+  重试: ['Retry', '再試行'],
   检查更新: ['Check for updates', '更新を確認'],
   '正在检查并验证更新…': ['Checking and verifying updates…', '更新を確認して検証しています…'],
   '发现新版本 {version}': ['Version {version} is available', '新しいバージョン {version} があります'],

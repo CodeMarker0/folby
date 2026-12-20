@@ -8,6 +8,7 @@ const localized = new Set([
   'pick_save',
   'pick_image',
   'publish_html',
+  'export_pdf',
   'starter_folder',
   'set_native_locale',
 ])

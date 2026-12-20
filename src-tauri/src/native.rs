@@ -27,7 +27,7 @@ pub(crate) enum Locale {
 }
 
 impl Locale {
-    fn parse(tag: Option<&str>) -> Self {
+    pub(crate) fn parse(tag: Option<&str>) -> Self {
         match tag.unwrap_or_default().split(['-', '_']).next() {
             Some("en") => Self::En,
             Some("ja") => Self::Ja,

@@ -67,6 +67,7 @@ import { ImageTools } from './image-tools'
 import './image-tools.css'
 import { Sidebar } from './sidebar'
 import { preferences } from './preferences'
+import { configureUpdates, finishUpdates, updatePanel, watchUpdates } from './update-panel'
 import { analyze, countWords, fileName, joinPath, relativeDoc, stem, type Incoming } from './document'
 import {
   $,
@@ -505,6 +506,7 @@ function userSettings() {
 let appliedLocale = ''
 function apply() {
   const s = session.settings
+  configureUpdates(s.autoUpdate)
   setLocale(s.language)
   if (appliedLocale !== getLocale()) {
     appliedLocale = getLocale()
@@ -719,7 +721,7 @@ async function insertImage(t: Tab, dataUrl?: string, valid = captureInsertion(t)
 }
 
 let publishing = false
-async function publish(print = false) {
+async function publish(print = false, systemPrinter = false) {
   if (publishing) {
     notify(tr('已有导出任务进行中'))
     return
@@ -730,7 +732,8 @@ async function publish(print = false) {
   const { font, theme, toc } = session.settings
   const path = t.path,
     text = t.text
-  const task = progress(print ? tr('正在准备打印…') : tr('正在导出…'), t.name, true)
+  const nativePdf = print && !systemPrinter && desktop && windows
+  const task = progress(print && !nativePdf ? tr('正在准备打印…') : tr('正在导出…'), t.name, true)
   const options = {
     signal: task.signal,
     onProgress: task.onProgress,
@@ -746,8 +749,24 @@ async function publish(print = false) {
   try {
     const module = await import('./publish')
     if (print) {
-      const result = await module.printMarkdown(text, options)
-      if (result.warnings.length) notify(result.warnings.join(' · '), true)
+      const result = await module.printMarkdown(text, {
+        ...options,
+        sourceName: t.name,
+        exportPdf: nativePdf
+          ? async (name) => {
+              task.close()
+              if (task.signal.aborted) return null
+              return call<string | null>('export_pdf', { name })
+            }
+          : undefined,
+      })
+      if (result.path)
+        notify(
+          [tr('已导出 {name}', { name: fileName(result.path) }), ...result.warnings].join(' · '),
+          !!result.warnings.length,
+        )
+      else if (result.path === undefined && result.warnings.length)
+        notify(result.warnings.join(' · '), true)
     } else {
       const { html, warnings } = await module.exportHtml(text, options)
       task.close()
@@ -792,7 +811,15 @@ function exportItems(): Items {
     { name: tr('导出 Markdown 和图片'), glyph: FolderArchive, fn: () => preflight(true) },
     null,
     { name: tr('导出 HTML'), glyph: FileCode2, fn: () => publish() },
-    { name: tr('打印 / 导出 PDF'), glyph: Printer, keys: 'Ctrl Alt P', fn: () => publish(true) },
+    {
+      name: desktop && windows ? tr('导出 PDF') : tr('打印 / 导出 PDF'),
+      glyph: Printer,
+      keys: 'Ctrl Alt P',
+      fn: () => publish(true),
+    },
+    ...(desktop && windows
+      ? [{ name: tr('系统打印'), glyph: Printer, fn: () => publish(true, true) }]
+      : []),
     null,
     {
       name: tr('另存为 Markdown'),
@@ -897,7 +924,7 @@ async function goLine() {
   jumpTo(editor.view.state.doc.line(n).from)
 }
 function about() {
-  const { content, show } = dialog(tr('关于栖页'), 'about')
+  const { root, content, show } = dialog(tr('关于栖页'), 'about')
   const logo = el('img')
   logo.src = '/qiye.svg'
   logo.alt = ''
@@ -907,6 +934,7 @@ function about() {
     el('h2', '', tr('{app} · 栖页', { app: productName })),
     el('p', '', version + tr('   ·   本地 Markdown 编辑器')),
     el('small', '', tr('使用 Rust、Tauri 和 CodeMirror 构建。文稿、设置和版本历史保存在本机。')),
+    updatePanel(root),
   )
   show()
 }
@@ -1041,7 +1069,7 @@ function keys(e: KeyboardEvent) {
       editor.command('replace')
     }
   }
-  if (combo === 'escape' && !$('.qy-find')) {
+  if (combo === 'escape' && !$('.qy-find, .qy-language-inline')) {
     if (focused) map.escape = toggleFocus
     else if (fullScreen) map.escape = toggleFull
   }
@@ -1120,7 +1148,18 @@ async function start() {
       }
       if (document.querySelector('dialog[open]')) return
       try {
-        if (await session.quit()) await win!.destroy()
+        if (await session.quit()) {
+          try {
+            await finishUpdates()
+          } catch {
+            // The session is already safely closed. A failed updater must
+            // not resurrect discarded drafts or block the next launch.
+            try {
+              localStorage.setItem('folby.update.failed', '1')
+            } catch {}
+          }
+          await win!.destroy()
+        }
       } catch (err) {
         session.resume()
         report(err)
@@ -1169,6 +1208,13 @@ async function start() {
   )
   await session.load()
   apply()
+  watchUpdates()
+  try {
+    if (localStorage.getItem('folby.update.failed')) {
+      localStorage.removeItem('folby.update.failed')
+      notify(tr('更新未完成，将保留当前版本。'), true)
+    }
+  } catch {}
   const { settings: s } = session
   const restored = session.tabs[0]
   if (restored) session.activate(restored)

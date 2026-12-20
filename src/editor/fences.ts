@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import { invertedEffects, isolateHistory } from '@codemirror/commands'
 import {
   EditorSelection,
+  EditorState,
   Prec,
   RangeSet,
   RangeValue,
@@ -9,7 +10,6 @@ import {
   StateField,
   Transaction,
   type ChangeSpec,
-  EditorState,
   type Line,
   type Range,
   type TransactionSpec,
@@ -17,7 +17,7 @@ import {
 import { EditorView } from '@codemirror/view'
 import { editorOptions } from './types'
 import { imeActive } from './composition'
-import { metadataEnd } from './decorations'
+import { metadataEnd } from './metadata'
 import { changeLanguage, languageRange } from './code-language-range'
 import type { SyntaxNode } from '@lezer/common'
 

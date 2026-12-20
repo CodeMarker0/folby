@@ -1,5 +1,5 @@
 # Restrict automation to a disposable Folby installation and a new file.
-param([int]$AppProcess,[string]$FileName)
+param([int]$AppProcess,[string]$FileName,[string]$ExpectedName,[switch]$Cancel)
 $ErrorActionPreference='Stop'
 if((Get-Process -Id $AppProcess).ProcessName -notin @('qiye','Folby')){throw 'Unexpected test process'}
 $Target=[IO.Path]::GetFullPath($FileName)
@@ -25,7 +25,9 @@ public static class Dialogs {
     static extern IntPtr SendMessage(IntPtr w,int m,IntPtr wp,string lp);
     [DllImport("user32.dll")]
     static extern bool PostMessage(IntPtr w,int m,IntPtr wp,IntPtr lp);
-    public static bool Save(uint pid,string filename) {
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageW")]
+    static extern IntPtr ReadMessage(IntPtr w, int msg, IntPtr size, StringBuilder text);
+    public static bool Save(uint pid,string filename,string expected,bool cancel) {
         IntPtr h=IntPtr.Zero;
         while ((h=FindWindowEx(IntPtr.Zero,h,"#32770",null))!=IntPtr.Zero) {
             uint id;
@@ -40,6 +42,13 @@ public static class Dialogs {
               return true;
             },IntPtr.Zero);
             if(edit!=IntPtr.Zero && ok!=IntPtr.Zero){
+              if(!String.IsNullOrEmpty(expected)){
+                var name=new StringBuilder(2048);
+                ReadMessage(edit,13,(IntPtr)name.Capacity,name);
+                if(name.Length==0)continue;
+                if(name.ToString()!=expected)throw new Exception("Unexpected suggested name: " + name);
+              }
+              if(cancel)return PostMessage(h,16,IntPtr.Zero,IntPtr.Zero);
               if(SendMessage(edit,12,IntPtr.Zero,filename)==IntPtr.Zero)return false;
               System.Threading.Thread.Sleep(140);
               return PostMessage(ok,245,IntPtr.Zero,IntPtr.Zero);
@@ -51,7 +60,7 @@ public static class Dialogs {
 '@
 $Until=[DateTime]::UtcNow.AddSeconds(8)
 while([DateTime]::UtcNow -lt $Until){
-  if([Dialogs]::Save($AppProcess,$Target)){exit 0}
+  if([Dialogs]::Save($AppProcess,$Target,$ExpectedName,$Cancel.IsPresent)){exit 0}
   Start-Sleep -Milliseconds 160
 }
 throw 'Folby save dialog not found'

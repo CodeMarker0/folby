@@ -3,7 +3,9 @@ mod hosting;
 mod macos;
 mod memory;
 mod native;
+mod pdf;
 mod storage;
+mod updates;
 
 use native::{LaunchQueue, NativeData};
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager, WindowEvent};
@@ -23,6 +25,7 @@ pub fn run() {
     // Install the path queue at builder time, before native events arrive.
     let builder = tauri::Builder::default()
         .manage(LaunchQueue::default())
+        .manage(updates::Updates::default())
         .manage(native::bundle::Exports::default());
     #[cfg(target_os = "macos")]
     let builder = builder.menu(macos::menu).on_menu_event(macos::menu_event);
@@ -35,6 +38,7 @@ pub fn run() {
                 .map(|p| std::path::Path::new(&cwd).join(p));
             native::enqueue(app, paths);
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let base = native::data_root(app.handle())?;
             app.manage(storage::Storage::new(base.clone()).map_err(std::io::Error::other)?);
@@ -59,6 +63,9 @@ pub fn run() {
             _ => (),
         })
         .invoke_handler(tauri::generate_handler![
+            pdf::export_pdf,
+            updates::check_update,
+            updates::install_pending_update,
             hosting::upload_image,
             hosting::fetch_remote_image,
             memory::webview_idle,

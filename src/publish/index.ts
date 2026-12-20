@@ -3,6 +3,7 @@ import { productName } from '../../src-tauri/tauri.conf.json'
 import { getLocale, t } from '../i18n'
 import { type Heading, parse, plainText } from './parser'
 import { checkCancellation, prepareDiagrams } from './diagrams'
+import { titleForPrint, saveNativePdf, prepareSystemPrint, type PrintOptions } from './pdf'
 import stylesheet from './article.css?raw'
 import darkPalette from './dark.css?raw'
 
@@ -215,6 +216,10 @@ export async function exportHtml(markdown: string, options: PublishOptions = {})
     embedImages(doc.images, options, warnings, report),
   ])
   checkCancellation(options.signal)
+  if (code) {
+    await code.prepareCode(doc.tokens, options.signal)
+    checkCancellation(options.signal)
+  }
   const charts = await prepareDiagrams(
     doc.diagrams,
     {
@@ -357,7 +362,7 @@ async function loadPrintTarget(frame: HTMLIFrameElement, html: string, signal?: 
 }
 
 /** Open the system print dialog with this article only, never the editor chrome. */
-export async function printMarkdown(markdown: string, options: PublishOptions = {}) {
+export async function printMarkdown(markdown: string, options: PublishOptions & PrintOptions = {}) {
   const { html, warnings } = await exportHtml(markdown, { ...options, toc: false, theme: 'light' })
   const frame = document.createElement('iframe')
   frame.title = t('打印文档')
@@ -373,6 +378,16 @@ export async function printMarkdown(markdown: string, options: PublishOptions = 
   try {
     const target = await loadPrintTarget(frame, html, options.signal)
     checkCancellation(options.signal)
+    const name = titleForPrint(target.document, options.sourceName || options.title)
+    target.document.title = name
+    if (options.exportPdf) {
+      try {
+        const path = await saveNativePdf(target.document, name, options.exportPdf, options.signal)
+        return { warnings, path }
+      } finally {
+        discard()
+      }
+    }
     // Some WebView builds omit afterprint on cancel. Retain at most one
     // fallback frame; removing it immediately can interrupt print preview.
     releasePrintFrame?.()
@@ -385,10 +400,17 @@ export async function printMarkdown(markdown: string, options: PublishOptions = 
       },
       { once: true },
     )
-    target.print()
+    prepareSystemPrint(target.document)
+    const prior = document.title
+    document.title = name
+    try {
+      target.print()
+    } finally {
+      if (document.title === name) document.title = prior
+    }
   } catch (error) {
     discard()
     throw error
   }
-  return { warnings }
+  return { warnings, path: undefined }
 }
