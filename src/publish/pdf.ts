@@ -100,6 +100,9 @@ export async function saveNativePdf(
   const html = document.createElement('html')
   html.lang = article.documentElement.lang
   const body = document.createElement('body')
+  // WebView2 already reserves the page margin. Let the content end at
+  // the last line, otherwise trailing body padding can create a blank page.
+  body.style.paddingBottom = '0'
   html.append(body)
   shadow.append(style, html)
   const outside = document.createElement('style')

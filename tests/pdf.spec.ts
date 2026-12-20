@@ -16,6 +16,29 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('a near-full A4 page does not spill the article bottom padding onto a blank page', async ({
+  page,
+  browserName,
+}) => {
+  await page.exposeFunction('pdfCapture', async () => {
+    await page.emulateMedia({ media: 'print' })
+    const stage = page.locator('#folby-pdf')
+    // A4 has 263 mm of content space. With 4 mm at the top this leaves
+    // 2 mm at the bottom, less than the screen article's extra 4 mm.
+    await stage.locator('article > p').evaluate((line) => {
+      line.style.height = '257mm'
+      line.style.margin = '0'
+    })
+    if (browserName === 'chromium') {
+      const pdf = await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: false })
+      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
+    }
+    await expect(stage.locator('body')).toHaveCSS('padding-bottom', '0px')
+    return null
+  })
+  await page.evaluate(() => window.pdfModule.printMarkdown('One page', { exportPdf: window.pdfCapture }))
+})
+
 test('PDF staging prints the full article, with no editor UI, and releases it on completion', async ({
   page,
   browserName,
