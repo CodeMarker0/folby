@@ -248,6 +248,28 @@ test('cell editing preserves padding, supports passing through cells and structu
   await expect(page.locator('.cm-content')).toBeFocused()
 })
 
+test('IME publishes committed text before the matching caret and keeps candidates local', async ({
+  page,
+}) => {
+  await start(page, '')
+  await setText(page, '甲')
+  await page.evaluate(() => {
+    const ed = window.testEditor
+    ed.configure({
+      onChange: (text) => window.editorEvents.push('text ' + text),
+      onSelection: (s) => window.editorEvents.push('caret ' + s.from + ' ' + ed.text),
+    })
+    window.editorEvents = []
+  })
+  const ime = await preedit(page)
+  await ime.candidate('pin')
+  await ime.candidate('pinyin')
+  expect(await source(page)).toBe('甲pinyin')
+  expect(await ime.events()).toEqual([])
+  await ime.commit('拼音')
+  await expect.poll(() => ime.events()).toEqual(['text 甲拼音', 'caret 3 甲拼音'])
+})
+
 test('IME replaces across Markdown spans without retaining the first pinyin letter', async ({
   page,
 }) => {

@@ -391,7 +391,12 @@ export class MarkdownEditor {
               this.options.onChange?.(this.markdown, update.changes)
             }
           }
-          if (!this.composition.active && (update.selectionSet || update.docChanged))
+          // The IME commit reports selection after publishing the matching text.
+          if (
+            (update.selectionSet || update.docChanged) &&
+            !this.composition.active &&
+            !update.startState.field(imeActive)
+          )
             this.options.onSelection?.(selectionInfo(update.state))
         }),
       ],

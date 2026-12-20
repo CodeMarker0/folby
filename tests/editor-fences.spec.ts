@@ -45,6 +45,8 @@ for (const erase of ['Backspace', 'Delete']) {
     async ({ page }) => {
       await toolbar(page).click()
       await expect(page.locator(block)).toHaveCount(1)
+      // Keep this deletion burst inside CodeMirror's 500 ms undo window.
+      await page.clock.setFixedTime(new Date())
       await page.keyboard.type('abc')
       if (erase === 'Delete') await key(page, 'Home')
       for (const expected of erase === 'Delete' ? ['bc', 'c', ''] : ['ab', 'a', '']) {
@@ -67,6 +69,21 @@ for (const erase of ['Backspace', 'Delete']) {
     },
   )
 }
+
+test('a pause between deletions keeps separate undo steps', async ({ page }) => {
+  const now = Date.now()
+  await page.clock.setFixedTime(now)
+  await toolbar(page).click()
+  await page.keyboard.type('abc')
+  await key(page, 'Home')
+  await key(page, 'Delete')
+  await page.clock.setFixedTime(now + 800)
+  await key(page, 'Delete')
+  await key(page, 'Control+z')
+  expect(await markdown(page)).toBe(empty.replace('\n\n', '\nbc\n'))
+  await key(page, 'Control+z')
+  expect(await markdown(page)).toBe(empty.replace('\n\n', '\nabc\n'))
+})
 
 test('repeated toolbar insertion toggles the pair and redo restores an editable body', async ({
   page,
