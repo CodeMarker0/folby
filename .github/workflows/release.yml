@@ -1,0 +1,193 @@
+name: Release Folby
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+      - '[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: folby-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'CodeMarker0/folby' && (github.event_name == 'push' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate version and release ancestry
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/master
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            tag="v$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          fi
+          version=$(python3 scripts/tag_release.py version "$tag")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          python3 scripts/test_release.py
+          python3 scripts/test_tag_release.py
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, name: windows}
+          - {os: ubuntu-22.04, name: linux}
+          - {os: macos-15, name: macos}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    env:
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Prepare release checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/tag_release.py prepare "$RELEASE_TAG"
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          npm ci
+          mkdir delivery
+      - name: Test and package Windows x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm test
+          if ($LASTEXITCODE) {throw 'Frontend tests failed'}
+          cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE) {throw 'Native tests failed'}
+          npm run package
+          if ($LASTEXITCODE) {throw 'Package failed'}
+          .\scripts\release.ps1 -Destination delivery
+          python scripts/verify-release.py delivery
+      - name: Build and verify Linux amd64
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libdbus-1-dev libwayland-dev libssl-dev librsvg2-dev libxdo-dev libayatana-appindicator3-dev desktop-file-utils
+          npm run build
+          python scripts/linux/build.py --use-dist
+          package="Folby_${VERSION}_amd64.deb"
+          python scripts/linux/lifecycle.py "release/$package"
+          cp "release/$package" delivery/
+      - name: Build macOS universal for Apple silicon and Intel
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npx tauri build --bundles app,dmg --target universal-apple-darwin
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          lipo -verify_arch arm64 x86_64 "$bundle/macos/Folby.app/Contents/MacOS/qiye"
+          cp "$bundle"/dmg/*.dmg "delivery/Folby_${VERSION}_universal.dmg"
+          COPYFILE_DISABLE=1 tar -czf "delivery/Folby_${VERSION}_universal.app.tar.gz" -C "$bundle/macos" Folby.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.name }}
+          path: delivery/Folby_*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  assemble:
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: delivery
+      - name: Install verification tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Sign updates and check every package against the embedded public key
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: python3 scripts/tag_release.py assemble "$RELEASE_TAG"
+      - run: cd delivery && sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distribution
+          path: delivery/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [prepare, assemble]
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distribution
+          path: delivery
+      - name: Publish only the complete verified distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd delivery
+          sha256sum -c SHA256SUMS.txt
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease --latest=false); fi
+          cat > ../notes.md <<'NOTES'
+          Folby 是免费的 MIT 开源 Markdown 编辑器，提供实时排版、源码编辑、表格、代码高亮、Mermaid、图片与本地历史恢复。安装前请保存文稿并退出旧版。Windows 用户可直接运行 x64-setup.exe，或解压 portable.zip 使用便携版。Linux 使用 amd64.deb，macOS 使用 universal.dmg。
+
+          **未签名提示**　Windows 文件尚无受信任的 Authenticode 发布者签名。macOS 构建未完成 Developer ID 签名与公证。请从本仓库下载，用 SHA256SUMS.txt 核对 SHA-256。Tauri 更新包签名用于客户端校验，不能代替操作系统发布者证书。
+
+          Free, open-source Markdown editor for Windows, Linux and macOS. Windows builds are unsigned. macOS builds are not notarized. Check SHA256SUMS.txt before installation. Automatic updates only follow stable releases.
+
+          [Code signing policy](https://github.com/CodeMarker0/folby#code-signing-policy) · [Privacy policy](https://github.com/CodeMarker0/folby/blob/master/PRIVACY.md) · [Changelog](https://github.com/CodeMarker0/folby/blob/master/CHANGELOG.md)
+          NOTES
+          echo >> ../notes.md
+          echo '### SHA-256' >> ../notes.md
+          echo '```text' >> ../notes.md
+          cat SHA256SUMS.txt >> ../notes.md
+          echo '```' >> ../notes.md
+          gh release create "$TAG" --verify-tag --draft --title "Folby $VERSION" --notes-file ../notes.md "${flags[@]}" ./*
+          gh release edit "$TAG" --draft=false "${flags[@]}"
