@@ -5,6 +5,8 @@ import argparse
 import hashlib
 import io
 import json
+import lzma
+import zlib
 from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
@@ -119,6 +121,64 @@ def compare_source(archive, entries, prefix):
                         f'Source differs from HEAD at {member.name}')
 
 
+def nsis_blocks(raw):
+    """Read the solid LZMA layout produced by our x64 Tauri/NSIS build."""
+    def number(buf, at):
+        return int.from_bytes(buf[at:at+4], 'little')
+
+    offset = raw.find(b'\xef\xbe\xad\xdeNullsoftInst') - 4
+    require(raw.startswith(b'MZ') and offset >= 512 and offset % 512 == 0, 'NSIS header')
+    end = offset + number(raw, offset+24)
+    start = offset + 28
+    require(start + 9 < end <= len(raw), 'Truncated NSIS payload')
+    require(zlib.crc32(raw[512:end-4]) == number(raw, end-4), 'NSIS CRC mismatch')
+    dictionary = number(raw, start+1)
+    require(raw[start] == 0x5d and 4096 <= dictionary <= 64 << 20, 'Unexpected NSIS compression')
+    decoder = lzma.LZMADecompressor(format=lzma.FORMAT_RAW, filters=[
+        {'id': lzma.FILTER_LZMA1, 'dict_size': dictionary}])
+    unpacked = decoder.decompress(raw[start+5:end-4], max_length=128 << 20)
+    require(decoder.eof and number(unpacked, 0) == number(raw, offset+20), 'Invalid NSIS stream')
+    pos = 0
+    blocks = []
+    while pos < len(unpacked):
+        size = number(unpacked, pos)
+        pos += 4
+        require(0 < size <= len(unpacked) - pos and len(blocks) < 1024, 'Invalid NSIS block')
+        blocks.append(unpacked[pos:pos+size])
+        pos += size
+    return blocks[1:]
+
+
+def verify_nsis(raw, portable, resources):
+    blocks = nsis_blocks(raw)
+    marker = b'__TAURI_BUNDLE_TYPE_VAR_UNK'
+    installed = b'__TAURI_BUNDLE_TYPE_VAR_NSS'
+    require(portable.count(marker) == 1, 'Unexpected portable bundle marker')
+    apps = [block for block in blocks if block.startswith(b'MZ') and installed in block]
+    require(len(apps) == 1, 'Expected one NSIS application')
+    expected = portable.replace(marker, installed)
+    if apps[0] != expected:
+        # Signing occurs after the marker is stamped. Independently signed
+        # images differ in PE checksum, certificate table entry and signature.
+        # Compare the complete program bytes. Windows verifies both signatures
+        # and the publisher separately in windows-install-test.ps1.
+        def signed_parts(image):
+            pe = int.from_bytes(image[60:64], 'little')
+            opt = pe + 24
+            cert = opt + 112 + 4 * 8
+            require(image[pe:pe+4] == b'PE\0\0' and image[opt:opt+2] == b'\x0b\x02',
+                    'Expected signed PE32+ executable')
+            start = int.from_bytes(image[cert:cert+4], 'little')
+            size = int.from_bytes(image[cert+4:cert+8], 'little')
+            require(cert + 8 < start and size > 8 and start + size == len(image),
+                    'Invalid certificate table')
+            return image[:opt+64], image[opt+68:cert], image[cert+8:start]
+
+        require(signed_parts(expected) == signed_parts(apps[0]), 'Stale signed NSIS application')
+    for name, data in resources.items():
+        require(blocks.count(data) == 1, f'Stale NSIS resource {name}')
+
+
 def verify(out):
     config = json.loads((ROOT / 'src-tauri/tauri.conf.json').read_text(encoding='utf-8'))
     brand, version = config['productName'], config['version']
@@ -161,6 +221,10 @@ def verify(out):
         }
         if (release/'WebView2Loader.dll').exists():
             sources['WebView2Loader.dll'] = release/'WebView2Loader.dll'
+        verify_nsis((out/setup).read_bytes(), sources[brand+'.exe'].read_bytes(),
+                    {name: path.read_bytes() for name, path in sources.items()
+                     if name in ('LICENSE', 'THIRD_PARTY_NOTICES.txt', 'WebView2Loader.dll')})
+        print('Verified NSIS CRC, application payload, loader and license texts')
         expected = set(sources) | {brand+'.portable'}
         require(set(entries) == expected, f'Unexpected portable files {set(entries) ^ expected}')
         require(entries[brand+'.portable'].file_size == 0, 'Portable mode marker')

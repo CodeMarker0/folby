@@ -1,5 +1,7 @@
 """Checks for the local release validator. Run with python scripts/test_release.py."""
 import io
+import lzma
+import zlib
 from pathlib import Path
 import runpy
 import subprocess
@@ -48,6 +50,35 @@ class ReleaseTest(unittest.TestCase):
                 changed.comment = z.comment
                 with self.assertRaisesRegex(ValueError, "Source differs from HEAD"):
                     validator["compare_source"](changed, validator["archive_files"](changed), "src/")
+
+    @staticmethod
+    def nsis_image(blocks):
+        def word(n):
+            return n.to_bytes(4, "little")
+
+        payload = b"".join(word(len(data)) + data for data in [b"index", *blocks])
+        compressed = lzma.compress(payload, format=lzma.FORMAT_RAW, filters=[
+            {"id": lzma.FILTER_LZMA1, "dict_size": 8192}])
+        data = b"\x5d" + word(8192) + compressed
+        body = word(0) + b"\xef\xbe\xad\xdeNullsoftInst" + word(5) + word(32 + len(data)) + data
+        return b"MZ".ljust(512, b"\0") + body + word(zlib.crc32(body))
+
+    def test_nsis_matches_portable_and_resources(self):
+        portable = b"MZ__TAURI_BUNDLE_TYPE_VAR_UNKapp"
+        installed = portable.replace(b"UNK", b"NSS")
+        check = validator["verify_nsis"]
+        resources = {"license": b"license text"}
+        check(self.nsis_image([installed, *resources.values()]), portable, resources)
+        for bad in ([portable], [installed], [installed, installed, b"license text"],
+                    [installed + b"extra", b"license text"]):
+            with self.assertRaises(ValueError):
+                check(self.nsis_image(bad), portable, resources)
+
+    def test_nsis_rejects_truncation_crc_and_invalid_blocks(self):
+        image = self.nsis_image([b"content"])
+        for bad in (b"MZ", image[:-1], image[:-4] + bytes(4), self.nsis_image([b""])):
+            with self.assertRaises(ValueError):
+                validator["nsis_blocks"](bad)
 
     def test_bad_deb_container(self):
         for data in (b"!", b"!<arch>\n", b"!<arch>\ncontrol.tar.xz"):

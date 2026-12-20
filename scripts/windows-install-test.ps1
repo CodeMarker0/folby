@@ -31,7 +31,17 @@ try {
     }
     if ($Name -eq 'WebView2Loader.dll' -and !(Test-Path -LiteralPath $Reference)) { continue }
     $Installed=Join-Path $Dir $Name
-    if ($Name -eq 'Folby.exe') {
+    if ($Name -eq 'Folby.exe' -and (Get-AuthenticodeSignature -LiteralPath $Installer).Status -ne 'NotSigned') {
+      # NSIS and portable executables are independently signed after Tauri
+      # stamps the bundle type. verify-release.py compares their program bytes.
+      $Publisher = (Get-AuthenticodeSignature -LiteralPath $Installer).SignerCertificate.Thumbprint
+      foreach ($File in @($Installer,$Reference,$Installed,$Uninstall)) {
+        $Signature = Get-AuthenticodeSignature -LiteralPath $File
+        if ($Signature.Status -ne 'Valid' -or !$Signature.TimeStamperCertificate -or
+            $Signature.SignerCertificate.Thumbprint -ne $Publisher) { throw "Signature check failed: $File" }
+      }
+      Write-Output 'Verified installer, portable, installed and uninstall signatures'
+    } elseif ($Name -eq 'Folby.exe') {
       # The Tauri bundler stamps the installation format during packaging.
       # Construct the expected bytes in memory and verify the entire image.
       $Compare=@'
