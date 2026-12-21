@@ -129,7 +129,7 @@ impl Storage {
         self.0
             .writes
             .lock()
-            .map_err(|_| "存储服务繁忙，请重新启动栖页".into())
+            .map_err(|_| "存储服务繁忙，请重新启动 Folby".into())
     }
 
     // Lock rename pairs in a fixed order after releasing the registry lock.

@@ -1,4 +1,4 @@
-// Provide previously extracted *trusted* 1.0 and 1.1 release directories.
+// Use two trusted releases sharing the FolbyData layout (1.1.5 or newer).
 // Both launches use disposable copies. The fixture does not touch AppData.
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -24,7 +24,7 @@ let running
 try {
   running = await launch()
   let { page, child } = running
-  assert((await page.title()).includes('栖页'), 'Expected the previous build first')
+  assert((await page.title()).includes('Folby'), 'Expected a Folby build')
   const original = await readFile(documentPath, 'utf8')
   const art = await readFile(join(root, '插图', '湖上.webp'))
   await button(page, '切换主题').click()
@@ -70,7 +70,7 @@ try {
     const dict = JSON.parse(await readFile('src-tauri/locales/' + locale + '.json', 'utf8'))
     labels = [dict['已从本机恢复未保存的草稿。'], dict['关闭窗口'], dict['不保存']]
   }
-  assert.equal((await invoke(page, 'load_settings')).language ?? 'system', 'system')
+  assert.equal((await invoke(page, 'load_settings')).language, 'zh-CN')
   const restored = await invoke(page, 'list_drafts')
   assert(restored.some((d) => !d.path && d.text === '无路径的草稿。'))
   assert(restored.some((d) => d.path && d.text === saved + '旧版未保存的内容。🌲'))

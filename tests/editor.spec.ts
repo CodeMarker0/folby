@@ -140,7 +140,7 @@ test.beforeEach(({ page }) => {
 })
 test.afterEach(() => expect(errors).toEqual([]))
 
-if (process.env.QIYE_EDITOR_PROFILE === '1') {
+if (process.env.FOLBY_EDITOR_PROFILE === '1') {
   test('Chinese manuscript CPU and heap profile', async ({ page }, info) => {
     await start(page, '')
     await profileEditor(page, info)

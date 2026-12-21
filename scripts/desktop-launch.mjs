@@ -71,7 +71,7 @@ async function launchDesktop({ exe, home, data, results }, ...args) {
     await page.waitForFunction(() => document.documentElement.dataset.ready === 'true')
     const timing = await page.evaluate(() => ({
       navigation: Math.round(
-        performance.getEntriesByName('qiye-ready')[0]?.startTime ?? performance.now(),
+        performance.getEntriesByName('folby-ready')[0]?.startTime ?? performance.now(),
       ),
       title: document.title,
       navigationStart: Math.round(performance.timeOrigin),

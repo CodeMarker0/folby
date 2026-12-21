@@ -82,8 +82,8 @@ try {
     const before = performance.now()
     const stamp = '（' + round + '）'
     await insert(stamp)
-    await ime(proc, 'qiyexiezuo', '栖页写作')
-    n.text += stamp + '栖页写作'
+    await ime(proc, 'zhongwenxiezuo', '中文写作')
+    n.text += stamp + '中文写作'
     if (round % 3 === 1) {
       await ctrl('z')
       if (round % 2) await ctrl('z', 10)
@@ -113,7 +113,7 @@ try {
     if (round % 12 === 8) {
       await ctrl('f')
       await until("!!document.querySelector('.qy-find [name=search]')")
-      await insert('栖页')
+      await insert('Folby')
       await key('Escape', 'Escape', 27, 0)
       await until("!document.querySelector('.qy-find')")
     }

@@ -4,7 +4,7 @@ import extensions from '../src-tauri/languages.json'
 
 const roots: Record<string, string> = {
   ...Object.fromEntries(Object.entries(extensions).map(([tag, { folder }]) => [tag, 'D:/' + folder])),
-  'zh-CN': 'D:/栖页手记',
+  'zh-CN': 'D:/Folby 手记',
   en: 'D:/Folby Notebook',
   ja: 'D:/Folby ノート',
 }
@@ -37,6 +37,7 @@ const recent = new Set<string>()
 
 const backups = new Map<string, { id: string; text: string; modified: number; size: number }[]>()
 type TestCommand =
+  | 'browse'
   | 'read_image'
   | 'list_history'
   | 'read_history'

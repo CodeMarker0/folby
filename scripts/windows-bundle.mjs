@@ -15,7 +15,7 @@ import {
   invoke,
 } from './desktop-test.mjs'
 
-const data = join(home, 'QiyeData')
+const data = join(home, 'FolbyData')
 let running
 try {
   await mkdir(data, { recursive: true })
@@ -127,7 +127,7 @@ try {
   await button(page, '关闭窗口').click()
   await waitUntilExit(child)
   running = await launch(article)
-  await expect(running.page.locator('.tab.current')).toContainText('article.md')
+  await expect(running.page.locator('.tab.current')).toHaveText('article')
   await expect(running.page.locator('.qy-image img')).toBeVisible()
   await running.page.waitForFunction(() => document.querySelector('.qy-image img').naturalWidth > 0)
   await button(running.page, '关闭窗口').click()

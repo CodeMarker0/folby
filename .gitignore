@@ -10,7 +10,7 @@ release/
 .DS_Store
 docs/results/
 docs/internal/
-QiyeData/
+FolbyData/
 .env
 .env.*
 !.env.example

@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { writeFile } from 'node:fs/promises'
 const directory = 'src-tauri/icons/'
-const glyph = sharp('public/qiye.svg', { density: 600 })
+const glyph = sharp('public/folby.svg', { density: 600 })
 const pngs = await Promise.all(
   [16, 24, 32, 48, 64, 128, 256].map((size) => glyph.clone().resize(size).png().toBuffer()),
 )
@@ -49,7 +49,7 @@ function block(tag, data) {
 }
 const icons = await Promise.all(
   Object.entries(sizes).map(async ([id, size]) =>
-    block(id, await sharp('public/qiye.svg', { density: 700 }).resize(size).png().toBuffer()),
+    block(id, await sharp('public/folby.svg', { density: 700 }).resize(size).png().toBuffer()),
   ),
 )
 await writeFile(directory + 'icon.icns', block('icns', Buffer.concat(icons)))

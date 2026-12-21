@@ -31,7 +31,7 @@ try {
     cargo build --release --locked --features tauri/custom-protocol
     if($LASTEXITCODE){throw 'Native build failed'}
     $Target=Join-Path $env:CARGO_TARGET_DIR 'release'
-    Copy-Item -LiteralPath "$Target\qiye.exe" -Destination "$Bin\Folby.exe"
+    Copy-Item -LiteralPath "$Target\folby.exe" -Destination "$Bin\Folby.exe"
     if(Test-Path -LiteralPath "$Target\WebView2Loader.dll"){
       Copy-Item -LiteralPath "$Target\WebView2Loader.dll" -Destination $Bin
     }

@@ -31,7 +31,7 @@ def digest(path):
 def archive_files(archive):
     by_name = {}
     folded = set()
-    bad = {'.git', 'node_modules', '.dev', 'target', 'QiyeData', 'profile'}
+    bad = {'.git', 'node_modules', '.dev', 'target', 'FolbyData', 'profile'}
     for member in archive.infolist():
         name = member.filename.replace('\\', '/')
         path = PurePosixPath(name)
@@ -86,20 +86,20 @@ def verify_deb(path, brand, version):
     admin = deb_files(parts['control.tar.xz'])
     require(set(admin) == {'control', 'md5sums'}, 'Unexpected package control files')
     control = admin['control'][1].decode('utf-8').splitlines()
-    expected = ['Package: qiye', 'Architecture: amd64', 'Version: ' + version.replace('-', '~', 1),
+    expected = ['Package: folby', 'Architecture: amd64', 'Version: ' + version.replace('-', '~', 1),
                 'Description: ' + brand + ' desktop Markdown editor']
     require(all(field in control for field in expected), 'Wrong Debian version, title or arch')
     files = deb_files(parts['data.tar.xz'])
-    mode, exe = files['usr/bin/qiye']
+    mode, exe = files['usr/bin/folby']
     require(mode == 0o755 and exe.startswith(b'\x7fELF\x02\x01') and exe[18:20] == b'\x3e\x00',
             'Expected an executable Linux x86-64 ELF')
-    desktop = files['usr/share/applications/qiye.desktop'][1].decode('utf-8').splitlines()
-    require('Exec=qiye %F' in desktop and 'Name=' + brand in desktop, 'Wrong desktop launcher')
-    require(files['usr/share/doc/qiye/THIRD_PARTY_NOTICES.txt'][1]
+    desktop = files['usr/share/applications/folby.desktop'][1].decode('utf-8').splitlines()
+    require('Exec=folby %F' in desktop and 'Name=' + brand in desktop, 'Wrong desktop launcher')
+    require(files['usr/share/doc/folby/THIRD_PARTY_NOTICES.txt'][1]
             == (ROOT / 'THIRD_PARTY_NOTICES.txt').read_bytes(), 'Stale Linux notices')
-    require(files['usr/share/doc/qiye/LINUX.md'][1] == (ROOT/'docs/LINUX.md').read_bytes(),
+    require(files['usr/share/doc/folby/LINUX.md'][1] == (ROOT/'docs/LINUX.md').read_bytes(),
             'Missing or stale Linux notes')
-    require(files['usr/share/doc/qiye/LICENSE'][1] == (ROOT/'LICENSE').read_bytes(),
+    require(files['usr/share/doc/folby/LICENSE'][1] == (ROOT/'LICENSE').read_bytes(),
             'Missing or stale Linux license')
     # Compare all regular files to the list that dpkg --verify uses locally.
     manifest = ''.join(

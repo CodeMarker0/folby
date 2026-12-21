@@ -36,7 +36,7 @@ class ReleaseTagTest(unittest.TestCase):
             self.assertEqual(after['']['version'], '123.4.5')
             del before[''], after['']
             self.assertEqual(before, after)
-            self.assertIn('name = "qiye"\nversion = "123.4.5"', (root/'src-tauri/Cargo.lock').read_text('utf-8'))
+            self.assertIn('name = "folby"\nversion = "123.4.5"', (root/'src-tauri/Cargo.lock').read_text('utf-8'))
 
     def test_missing_extra_or_empty_packages_abort(self):
         for fault in ('missing', 'unexpected', 'empty'):

@@ -1,11 +1,24 @@
+.app-menu.update-ready {
+  position: relative;
+}
+.app-menu.update-ready::after {
+  content: '';
+  position: absolute;
+  inset: 3px 3px auto auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.prefs-page .setting-row.update-switch {
+  border-bottom: none;
+}
 .update-panel {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-top: 16px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
+  padding: 6px 0;
   text-align: start;
 }
 .update-panel [role='status'] {

@@ -17,7 +17,7 @@ Windows x64 提供 NSIS 安装包和便携 ZIP。Linux amd64 提供 deb，预发
 
 ## 更新签名
 
-客户端只接受指定仓库发布的稳定版，检查平台、版本、包名、下载来源和 Tauri 签名，下载后及安装前都验证。安装版在用户通过正常关闭流程后安装。取消保存提示或仍在写作时不会安装。便携版仅提供下载链接。升级行为和测试细节见 [Windows 安装器](../src-tauri/nsis/README.md)。
+客户端只接受指定仓库发布的稳定版，验证平台、版本、来源和更新签名。下载就绪后由用户点击“安装更新”并完成文稿保存。取消保存或普通退出都不会触发安装。便携版仅提供下载链接。参阅 [Windows 安装器](../src-tauri/nsis/README.md)。
 
 仓库的 Actions Secret `TAURI_SIGNING_PRIVATE_KEY` 只用于合并后的签名步骤。公钥随客户端发布，位于 `src-tauri/tauri.conf.json`。每个更新包均用锁定版本的 Tauri CLI 签名并绑定版本，工作流使用 Minisign 复核后生成 `latest.json`。不要把私钥、密码、临时签名材料或个人凭据加入仓库。请维护者单独安全备份密钥，轮换前须先制定兼容旧版客户端的迁移方案。该签名不能代替 Windows Authenticode 或 macOS Developer ID。
 

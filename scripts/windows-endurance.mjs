@@ -49,11 +49,11 @@ try {
     const stamp = '（' + round + '）'
     await page.keyboard.insertText(stamp)
     n.text += stamp
-    await ime(cdp, 'qiyexiezuo', '栖页写作')
-    n.text += '栖页写作'
+    await ime(cdp, 'zhongwenxiezuo', '中文写作')
+    n.text += '中文写作'
     if (round % 3 === 1) {
       await page.keyboard.press('Control+z')
-      await page.keyboard.press(process.env.QIYE_REDO || 'Control+y')
+      await page.keyboard.press(process.env.FOLBY_REDO || 'Control+y')
       results.undos++
     }
     await page.keyboard.insertText('。')
@@ -75,7 +75,7 @@ try {
     if (round % 12 === 8) {
       await page.keyboard.press('Control+f')
       const field = page.locator('.qy-find [name=search]')
-      await field.fill('栖页')
+      await field.fill('Folby')
       await field.press('Escape')
       await expect(page.locator('.qy-find')).toHaveCount(0)
     }
@@ -106,7 +106,7 @@ try {
   await sample(cdp, 'explicit GC after test')
   // The low-memory probe is outside the measured editing loop. Never
   // promote post-probe numbers as normal active memory consumption.
-  if (process.env.QIYE_PROBE_LOW === '1') {
+  if (process.env.FOLBY_PROBE_LOW === '1') {
     await invoke(page, 'webview_idle', { idle: true })
     await pause(12000)
     await sample(cdp, 'WebView2 low memory target')

@@ -9,20 +9,13 @@ for tool in dpkg-deb ldd dbus-run-session xvfb-run xdotool xclip python3; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 
-# Older CI jobs can keep their QIYE_SMOKE_* names. An explicit Folby value wins.
-for option in BINARY CONTROL DOC DURATION HIDE_SIDEBAR IME LANGUAGE LINGER LIVE RECOVERY SCREENSHOT SETTLE; do
-  prior="QIYE_SMOKE_$option"
-  current="FOLBY_SMOKE_$option"
-  if [[ -v $prior && ! -v $current ]]; then export "$current=${!prior}"; fi
-done
-
 export LC_ALL=C.UTF-8
-stage=$(mktemp -d /tmp/qiye-smoke.XXXXXXXXXX)
-trap '[[ $stage == /tmp/qiye-smoke.?????????? ]] && rm -rf -- "$stage"' EXIT
+stage=$(mktemp -d /tmp/folby-smoke.XXXXXXXXXX)
+trap '[[ $stage == /tmp/folby-smoke.?????????? ]] && rm -rf -- "$stage"' EXIT
 dpkg-deb --raw-extract "$1" "$stage/unpacked"
 (cd "$stage/unpacked"; md5sum -c DEBIAN/md5sums)
-export QIYE_BIN="$stage/unpacked/usr/bin/qiye"
-ldd "$QIYE_BIN" > "$stage/links"
+export FOLBY_BIN="$stage/unpacked/usr/bin/folby"
+ldd "$FOLBY_BIN" > "$stage/links"
 if grep 'not found' "$stage/links"; then exit 1; fi
 
 export HOME="$stage/home"
@@ -33,8 +26,8 @@ mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
 language=${FOLBY_SMOKE_LANGUAGE:-zh-CN}
 case "$language" in
   zh-CN|en|ja|zh-TW|ko|de|es|fr|pt-BR|ru)
-    mkdir -p "$XDG_DATA_HOME/studio.qiye.writer"
-    printf '{"language":"%s"}\n' "$language" >"$XDG_DATA_HOME/studio.qiye.writer/settings.json" ;;
+    mkdir -p "$XDG_DATA_HOME/studio.folby.writer"
+    printf '{"language":"%s"}\n' "$language" >"$XDG_DATA_HOME/studio.folby.writer/settings.json" ;;
   system) ;;
   *) echo 'Unsupported FOLBY_SMOKE_LANGUAGE' >&2; exit 2 ;;
 esac
@@ -62,7 +55,7 @@ if [[ -n ${FOLBY_SMOKE_DURATION:-} ]]; then
 fi
 export FOLBY_TEST_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 xvfb-run -a -s '-noreset -screen 0 1440x960x24' dbus-run-session -- bash -seu <<'CHECK'
-sample="$HOME/栖页 smoke.md"
+sample="$HOME/Folby smoke.md"
 python3 -B - "$sample" <<'PY'
 import os, sys
 from pathlib import Path
@@ -89,7 +82,7 @@ Path.home().joinpath('original.bin').write_bytes(raw)
 print(f'Fixture {kind}: {len(raw)} UTF-8 bytes')
 PY
 start=$(date +%s%3N)
-"$QIYE_BIN" "$sample" > "$HOME/run.log" 2>&1 &
+"$FOLBY_BIN" "$sample" > "$HOME/run.log" 2>&1 &
 app=$!
 trap 'if kill -0 "$app" 2>/dev/null; then kill "$app"; fi; cat "$HOME/run.log"' EXIT
 # xdotool --sync polls only every 500 ms on Ubuntu 22.04. Use a shorter
@@ -168,7 +161,7 @@ PY
 if [[ ${FOLBY_SMOKE_DOC:-small} == small ]]; then
   # WebKitGTK may expose only the async clipboard API for a native image.
   # One paste should produce exactly one Markdown link and one sibling PNG.
-  png="$(dirname "$QIYE_BIN")/../share/icons/hicolor/128x128/apps/qiye.png"
+  png="$(dirname "$FOLBY_BIN")/../share/icons/hicolor/128x128/apps/folby.png"
   cp "$sample" "$HOME/after-text.bin"
   sleep .7
   xclip -selection clipboard -t image/png -i < "$png"
@@ -191,7 +184,7 @@ links = re.findall(r'!\[[^\]]*\]\((assets/[^)]+\.png)\)', doc.read_text(encoding
 images = list((doc.parent / 'assets').glob('*.png'))
 if len(links) != 1 or images != [doc.parent / links[0]]:
     raise SystemExit('Expected one relative link and one inserted PNG')
-desktop = Path(os.environ['QIYE_BIN']).parents[1] / 'share/applications/qiye.desktop'
+desktop = Path(os.environ['FOLBY_BIN']).parents[1] / 'share/applications/folby.desktop'
 original = Path(argv[2]).read_bytes()
 if 'Name=Folby' in desktop.read_text(encoding='utf-8').splitlines():
     digest = hashlib.sha256(original).hexdigest()[:24]
@@ -234,7 +227,7 @@ PY
 esac
 second="$HOME/第二篇 Linux.md"
 printf '# 第二篇\n' > "$second"
-timeout 15s "$QIYE_BIN" "$second"
+timeout 15s "$FOLBY_BIN" "$second"
 for _ in {1..100}; do
   if xdotool getwindowname "$window" | grep -q '第二篇 Linux'; then
     echo 'PASS: opening a second document reuses the first window'

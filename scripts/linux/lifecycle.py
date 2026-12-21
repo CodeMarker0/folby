@@ -25,20 +25,20 @@ def exercise(work, packages):
     document.parent.mkdir(parents=True)
     text = "\ufeff# 手记\r\n\r\n保存此文件。".encode()
     document.write_bytes(text)
-    app = root / "usr/bin/qiye"
-    launcher = root / "usr/share/applications/qiye.desktop"
+    app = root / "usr/bin/folby"
+    launcher = root / "usr/share/applications/folby.desktop"
     command = ["dpkg", f"--root={root}", f"--log={root}/dpkg.log", "--force-not-root"]
-    query = ["dpkg-query", f"--admindir={admin}", "--show", "--showformat=${Version}", "qiye"]
+    query = ["dpkg-query", f"--admindir={admin}", "--show", "--showformat=${Version}", "folby"]
     previous = set()
     for package in packages:
         package = package.resolve(strict=True)
-        if output("dpkg-deb", "-f", package, "Package") != "qiye":
+        if output("dpkg-deb", "-f", package, "Package") != "folby":
             raise ValueError("Expected a Folby package")
         version = output("dpkg-deb", "-f", package, "Version")
         subprocess.run([*command, "--unpack", package], check=True)
         if output(*query) != version or not os.access(app, os.X_OK) or not launcher.is_file():
             raise RuntimeError("Incorrect package state")
-        manifest = (admin / "info/qiye.md5sums").read_text().splitlines()
+        manifest = (admin / "info/folby.md5sums").read_text().splitlines()
         paths = set()
         for entry in manifest:
             checksum, name = entry.split("  ", 1)
@@ -54,7 +54,7 @@ def exercise(work, packages):
             raise RuntimeError("An obsolete file survived the upgrade")
         previous = paths
         print(f"Verified {version} and {len(paths)} installed files", flush=True)
-    subprocess.run([*command, "--remove", "qiye"], check=True)
+    subprocess.run([*command, "--remove", "folby"], check=True)
     if any(path.exists() for path in paths) or document.read_bytes() != text:
         raise RuntimeError("Failed to remove package cleanly")
     print("Removed Folby and retained the document", flush=True)

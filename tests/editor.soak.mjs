@@ -176,7 +176,7 @@ async function exercise(browser) {
     '日本語',
     '％，。',
     '编写……',
-    '《栖页》',
+    '《Folby》',
   ]
   const clusters = new Intl.Segmenter('zh', { granularity: 'grapheme' })
   const safe = (t, i) => {

@@ -35,7 +35,7 @@ test('settings are keyboard navigable, persist after reload and can reset typogr
 test('narrow display keeps save and discard separated and app menu reachable', async ({ page }) => {
   await page.setViewportSize({ width: 660, height: 460 })
   await click(page, '更多操作')
-  await expect(page.getByRole('menuitem', { name: '关于栖页' })).toBeInViewport({ ratio: 0.95 })
+  await expect(page.getByRole('menuitem', { name: '关于 Folby' })).toBeInViewport({ ratio: 0.95 })
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+n')
   await page.keyboard.insertText('不能丢掉的文件')

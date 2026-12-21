@@ -185,7 +185,7 @@ impl Storage {
         self.0
             .grants
             .lock()
-            .map_err(|_| "文件权限服务不可用，请重新启动栖页".into())
+            .map_err(|_| "文件权限服务不可用，请重新启动 Folby".into())
     }
 
     pub(super) fn restore_grants(&self) -> Result<()> {

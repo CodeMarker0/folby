@@ -2,7 +2,7 @@
 param([int]$Count=6)
 $ErrorActionPreference='Stop'
 $Root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-if(Get-Process -Name qiye,Folby -ErrorAction SilentlyContinue){throw 'Close Folby before running this isolated test'}
+if(Get-Process -Name Folby -ErrorAction SilentlyContinue){throw 'Close Folby before running this isolated test'}
 $Target=Join-Path $Root 'src-tauri\target\release'
 $RunDir=Join-Path $Root ('.dev\startup-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $RunDir -Force | Out-Null

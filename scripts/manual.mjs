@@ -13,7 +13,7 @@ const content = await Promise.all(
 const markdown = content
   .join('\n\n---\n\n')
   .replaceAll('(LINUX.md)', '(#folby-linux-版)')
-  .replaceAll('(GUIDE.md)', '(#栖页使用手册)')
+  .replaceAll('(GUIDE.md)', '(#folby-使用手册)')
 const dom = new JSDOM('')
 globalThis.window = dom.window
 globalThis.document = dom.window.document
@@ -26,7 +26,7 @@ const server = await createServer({
 try {
   const { exportHtml } = await server.ssrLoadModule('/src/publish/index.ts')
   const { html: article, warnings } = await exportHtml(markdown, {
-    title: productName + ' · 栖页 ' + version + ' · 使用手册',
+    title: productName + ' ' + version + ' · 使用手册',
     toc: true,
     theme: 'auto',
     resolveImage: async (src) => {
@@ -37,7 +37,7 @@ try {
   assert.deepEqual(warnings, [])
   const logo = (await readFile('src-tauri/icons/128x128.png')).toString('base64')
   const shortcuts = `<header class="book-nav"><span><img width="30" height="30" src="data:image/png;base64,${logo}" alt="">${productName}　${version}</span>
-    <a href="#h-栖页使用手册">使用手册</a><a href="#h-编辑与排版">编辑与排版</a>
+    <a href="#h-folby-使用手册">使用手册</a><a href="#h-编辑与排版">编辑与排版</a>
     <a href="#h-folby-linux-版">Linux</a><a href="#h-保存与恢复">保存与恢复</a></header>`
   const theme = `
     .book-nav{font-family:var(--sans);font-size:14px;display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:0 0 20px;margin:0 0 34px;color:var(--ink)}

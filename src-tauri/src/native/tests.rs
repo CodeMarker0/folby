@@ -52,7 +52,7 @@ fn localized_notebooks_are_independent_and_preserve_edits_after_upgrade() {
     let (temp, _, state) = fixture();
     let base = temp.path().join("data");
     for (language, folder, title, image) in [
-        (None, "栖页手记", "湖上清晨.md", "插图/湖上.webp"),
+        (None, "Folby 手记", "湖上清晨.md", "插图/湖上.webp"),
         (
             Some("en"),
             "Folby Notebook",

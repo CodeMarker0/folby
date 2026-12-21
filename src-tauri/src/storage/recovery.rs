@@ -5,7 +5,7 @@ use std::{
 };
 
 const SETTINGS: &str = "settings.json";
-const ACCESS: &str = "__qiyeAccess";
+const ACCESS: &str = "__folbyAccess";
 // JSON escaping can consume 6 bytes for one control byte.
 const DRAFT_LIMIT: usize = 6 * MAX_DOCUMENT + MIB;
 
@@ -29,7 +29,7 @@ fn draft_file(id: &str) -> Result<String> {
 }
 
 fn sidecar(name: &str) -> Option<(&str, bool)> {
-    let (id, suffix) = name.strip_prefix(".draft-")?.split_once(".json.qiye-")?;
+    let (id, suffix) = name.strip_prefix(".draft-")?.split_once(".json.folby-")?;
     draft_file(id).ok()?;
     let (stamp, kind) = suffix.split_once('.')?;
     disk::generated_time(stamp)?;
@@ -121,7 +121,7 @@ impl Storage {
         self.0
             .draft_io
             .lock()
-            .map_err(|_| "草稿存储异常，请重新启动栖页".into())
+            .map_err(|_| "草稿存储异常，请重新启动 Folby".into())
     }
 
     fn settings_record(&self) -> Result<Value> {
@@ -167,7 +167,7 @@ impl Storage {
             .0
             .settings_io
             .lock()
-            .map_err(|_| "设置存储异常，请重新启动栖页")?;
+            .map_err(|_| "设置存储异常，请重新启动 Folby")?;
         disk::write(&self.0.data.join(SETTINGS), &bytes)
     }
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Folby",
-  "version": "1.1.4",
-  "identifier": "studio.qiye.writer",
+  "version": "1.1.5",
+  "identifier": "studio.folby.writer",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:15298",
@@ -23,6 +23,7 @@
         "decorations": false,
         "shadow": true,
         "visible": false,
+        "additionalBrowserArgs": "--disable-gpu-shader-disk-cache --disk-cache-size=4194304",
         "dragDropEnabled": true,
         "backgroundColor": "#FFFFFF"
       }

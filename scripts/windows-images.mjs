@@ -40,7 +40,7 @@ const server = createServer(async (req, res) => {
   )
 })
 const token = 'only-test-secret-61'
-const data = join(home, 'QiyeData')
+const data = join(home, 'FolbyData')
 async function openImage(page) {
   const target = page.locator('.qy-image').first()
   await expect(target.locator('img')).toBeVisible()

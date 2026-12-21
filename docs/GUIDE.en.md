@@ -4,13 +4,13 @@ Folby edits local Markdown files. Your text, recovery drafts and version history
 
 ## Start writing
 
-On Windows x64, run `Folby_1.1.4_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep `Folby.portable` and all bundled files in place. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
+On Windows x64, run `Folby_1.1.5_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep `Folby.portable` and all bundled files in place. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
 
 **Windows upgrades and removal** Save your work and close all copies of Folby, including portable ones. Run the new installer in the same location. The installer and uninstaller stop if the editor is still open in your session. A normal uninstall keeps local data. If you select **Delete the application data** and confirm, the entire starter notebook, including your own files there, recovery drafts, history and settings will be permanently deleted. Save important files to your Documents folder first. Choose **No** to keep your data and continue uninstalling.
 
-On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.4_amd64.deb` and run `qiye`. The universal macOS DMG targets macOS 13.3 and later. The macOS build has no Developer ID signature or notarization.
+On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.5_amd64.deb` and run `folby`. The universal macOS DMG targets macOS 13.3 and later. The macOS build has no Developer ID signature or notarization.
 
-**Automatic updates** Check GitHub for stable releases at startup and every six hours. Installed copies verify the download and update on normal exit. Portable copies show a link. Turn this off in Settings → Storage or use About to check manually. Linux may require authorization.
+**Updates** Installed copies check for new releases and verify the download. Select **Install update** in the menu, Settings or About when ready. Quitting alone leaves the update pending. Portable copies offer a download link. Turn automatic checks off in Settings → Storage.
 
 After three backticks, type a language such as py and press Tab to complete it. Use Alt + Down inside a code block to change the language. Backspace removes both ends of an empty block. Line numbers restart at 1 in each block and stay out of copied code. Press Ctrl + Enter to continue on the line after the closing fence.
 
@@ -64,4 +64,4 @@ Autosave is off by default. It can write changes to existing files after two sec
 
 Open **More actions → Version history**. Compare an earlier save with the current document. Select the passages to recover and click **Restore selected**. Ctrl + Z reverses the entire recovery. You can also open a snapshot in its own tab. A manual save is required to write a recovery back to disk.
 
-The application keeps up to 40 earlier versions per document, subject to a global limit of 2,048 snapshots and 128 MiB. Local drafts and history are unencrypted. Keep independent backups. On Windows, app data is in `%LOCALAPPDATA%\studio.qiye.writer` or the portable `QiyeData` directory. Existing Qiye users should close the previous app and keep their data when upgrading.
+Folby keeps up to 40 earlier versions per document, subject to a global limit of 2,048 snapshots and 128 MiB. Drafts and history are unencrypted. On Windows, Folby uses `%LOCALAPPDATA%\studio.folby.writer` or the portable `FolbyData` folder. Version 1.1.5 uses new data folders. Before upgrading from 1.1.4 or earlier, save your drafts as files and back up your old data. Settings, drafts and history do not migrate automatically.

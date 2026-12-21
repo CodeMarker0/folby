@@ -38,6 +38,7 @@ import {
   terminalFence,
 } from './fences'
 import { highlighting } from './language'
+import { eraseImage, imageInsertion, insertImage } from './images'
 import { longLines } from './long-lines'
 import { documentMarkdown, refreshWindow, structure } from './manuscript'
 import { findPanel, showSearch, searchPanelState, restorePanel } from './search'
@@ -201,6 +202,7 @@ const centerTyping = EditorState.transactionExtender.of((tr) => {
   if (!tr.startState.facet(editorOptions).typewriter) return null
   if (tr.isUserEvent('select.pointer') || !tr.newSelection.main.empty) return null
   if (!tr.docChanged && !tr.selection) return null
+  if (tr.isUserEvent('select.outline')) return null
   return { effects: EditorView.scrollIntoView(tr.newSelection.main.head, { y: 'center' }) }
 })
 
@@ -215,6 +217,14 @@ function handleImage(view: EditorView, data: DataTransfer | null) {
 
 const interactions = EditorView.domEventHandlers({
   beforeinput(event, view) {
+    if (
+      event.target === view.contentDOM &&
+      event.cancelable &&
+      !event.defaultPrevented &&
+      !event.isComposing &&
+      (event.inputType === 'deleteContentBackward' || event.inputType === 'deleteContentForward')
+    )
+      return eraseImage(view, event.inputType === 'deleteContentBackward' ? -1 : 1)
     // A multiline insertText (e.g. a text-expansion service) can make
     // Chromium rebuild several contenteditable blocks. During reconciliation
     // an empty line at the edge of the viewport may be lost. Apply the full
@@ -340,6 +350,7 @@ export class MarkdownEditor {
         EditorView.lineWrapping,
         history(),
         fenceHistory,
+        imageInsertion,
         imeActive,
         indentUnit.of('  '),
         EditorState.tabSize.of(4),
@@ -374,9 +385,12 @@ export class MarkdownEditor {
           {
             key: 'Backspace',
             run: (view) =>
-              eraseFence(view, -1) || firstColumn(view, 'Backspace') || deleteMarkupBackward(view),
+              eraseImage(view, -1) ||
+              eraseFence(view, -1) ||
+              firstColumn(view, 'Backspace') ||
+              deleteMarkupBackward(view),
           },
-          { key: 'Delete', run: (view) => eraseFence(view, 1) },
+          { key: 'Delete', run: (view) => eraseImage(view, 1) || eraseFence(view, 1) },
           { key: 'F3', run: findNext, shift: findPrevious, preventDefault: true },
           { key: 'Escape', run: closeSearchPanel },
           { key: 'Escape', run: previewDiagram },
@@ -582,13 +596,21 @@ export class MarkdownEditor {
     this.focus()
   }
 
-  goTo(pos: number, to = pos) {
+  insertImage(prefix: string, markdown: string, suffix: string) {
+    if (this.view.state.readOnly) return
+    this.finishComposition()
+    this.view.dispatch(insertImage(this.view.state, prefix, markdown, suffix))
+    this.focus()
+  }
+
+  goTo(pos: number, to = pos, align: 'center' | 'start' = 'center') {
     this.finishComposition()
     const clamp = (n: number) => Math.min(this.view.state.doc.length, Math.max(n, 0))
     const anchor = pos === to ? safeCaret(this.view.state.doc, clamp(pos)) : clamp(pos)
     this.view.dispatch({
       selection: { anchor, head: pos === to ? anchor : clamp(to) },
-      effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
+      userEvent: align === 'start' ? 'select.outline' : undefined,
+      effects: EditorView.scrollIntoView(anchor, { y: align, yMargin: align === 'start' ? 28 : 0 }),
     })
     this.focus()
   }

@@ -8,10 +8,10 @@ $Build=(Resolve-Path -LiteralPath $Build).Path
 $Exe=Join-Path $Build 'Folby.exe'
 $Special=Join-Path (Split-Path $Build) 'src-tauri\tauri.conf.json'
 $Isolated=(Test-Path -LiteralPath $Special) -and
-    (Get-Content -Raw -LiteralPath $Special | ConvertFrom-Json).identifier -eq 'studio.qiye.inactivetest'
+    (Get-Content -Raw -LiteralPath $Special | ConvertFrom-Json).identifier -eq 'studio.folby.inactivetest'
 if ($Isolated) {
-    $Exe=Join-Path $Build 'qiye.exe'
-} elseif (Get-Process -Name qiye,Folby -ErrorAction SilentlyContinue) {
+    $Exe=Join-Path $Build 'folby.exe'
+} elseif (Get-Process -Name Folby -ErrorAction SilentlyContinue) {
     throw 'Please use a test profile with no active Folby writer'
 }
 if (!(Test-Path -LiteralPath $Exe)) {throw "Missing $Exe"}

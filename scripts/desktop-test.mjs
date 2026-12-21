@@ -8,15 +8,10 @@ await mkdir('.dev', { recursive: true })
 const home = await mkdtemp(resolve('.dev/native-'))
 console.log('Sandbox', home)
 const exe = join(home, 'Folby.exe')
-try {
-  await copyFile(join(build, 'Folby.exe'), exe)
-} catch (error) {
-  if (error.code !== 'ENOENT') throw error
-  await copyFile(join(build, 'qiye.exe'), exe)
-}
+await copyFile(join(build, 'Folby.exe'), exe)
 await copyFile(join(build, 'WebView2Loader.dll'), join(home, 'WebView2Loader.dll')).catch(() => {})
 await writeFile(join(home, 'Folby.portable'), '')
-const root = join(home, 'QiyeData', '栖页手记')
+const root = join(home, 'FolbyData', 'Folby 手记')
 const documentPath = join(root, '湖上清晨.md')
 const results = { runs: [], checks: [], errors: [] }
 const record = (message) => {
@@ -24,6 +19,6 @@ const record = (message) => {
   results.checks.push(message)
 }
 
-const launch = (...args) => launchDesktop({ exe, home, data: join(home, 'QiyeData'), results }, ...args)
+const launch = (...args) => launchDesktop({ exe, home, data: join(home, 'FolbyData'), results }, ...args)
 
 export { home, exe, root, documentPath, results, record, launch, waitUntilExit, invoke, button }

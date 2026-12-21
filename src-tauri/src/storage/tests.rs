@@ -13,7 +13,7 @@ struct Sandbox {
 impl Sandbox {
     fn new() -> Self {
         let root = tempdir().unwrap();
-        let storage = Storage::new(root.path().join("栖页数据")).unwrap();
+        let storage = Storage::new(root.path().join("Folby数据")).unwrap();
         let docs = root.path().join("工作 文档");
         fs::create_dir(&docs).unwrap();
         let docs = disk::canonical(&docs).unwrap();
@@ -487,7 +487,7 @@ fn grants_do_not_escape_to_siblings_or_traversal_or_streams() {
 fn native_paths_reject_dos_devices_before_touching_filesystem() {
     let t = Sandbox::new();
     for path in [
-        r"\\.\pipe\qiye-test.md",
+        r"\\.\pipe\folby-test.md",
         r"\\?\GLOBALROOT\Device\some.md",
         r"C:\notes\aux.md",
         r"C:\archive.txt:secret.md",
@@ -704,14 +704,14 @@ fn only_authorized_session_entries_survive_clearing_recent_list() {
     fs::create_dir(&extra).unwrap();
     let extra = PathBuf::from(s.grant(extra).unwrap());
     let injection = serde_json::json!({
-        "__qiyeAccess": [{"path": t.docs, "name": "work", "isDir": true}],
+        "__folbyAccess": [{"path": t.docs, "name": "work", "isDir": true}],
         "root": extra, "opened": [doc, unselected]
     });
     s.save_settings(&injection).unwrap();
     s.clear_recent().unwrap();
     let next = Storage::new(s.0.data.clone()).unwrap();
     assert!(next.recent().unwrap().is_empty());
-    assert!(next.settings().unwrap().get("__qiyeAccess").is_none());
+    assert!(next.settings().unwrap().get("__folbyAccess").is_none());
     assert_eq!(next.read(&doc).unwrap().text, "view");
     assert!(next.folder(&extra).is_ok());
     assert!(next.folder(&t.docs).is_err());
@@ -825,7 +825,7 @@ fn startup_recovers_completed_staging_when_interrupted_before_first_rename() {
 #[test]
 fn abrupt_exit_after_flush_recovers_the_new_draft_and_retains_the_old_one() {
     use std::process::Command;
-    const CHILD: &str = "QIYE_DRAFT_INTERRUPTION_CHILD";
+    const CHILD: &str = "FOLBY_DRAFT_INTERRUPTION_CHILD";
     const GOOD_EXIT: i32 = 73;
     // A fresh copy of this one test process exits without running destructors
     // exactly after the file flush, before the final rename. Only the isolated
@@ -833,7 +833,7 @@ fn abrupt_exit_after_flush_recovers_the_new_draft_and_retains_the_old_one() {
     if let Some(token) = std::env::var_os(CHILD) {
         let cwd = std::env::current_dir().unwrap();
         assert_eq!(cwd.file_name().unwrap(), token);
-        assert!(token.to_string_lossy().starts_with("qiye-interrupt-"));
+        assert!(token.to_string_lossy().starts_with("folby-interrupt-"));
         let path = cwd.join("profile").join("drafts").join("draft-quit.json");
         let replacement = serde_json::to_vec(&draft("quit", None, "last edit 🌿", 2)).unwrap();
         disk::replace(&path, &replacement, true, || std::process::exit(GOOD_EXIT)).unwrap();
@@ -841,7 +841,7 @@ fn abrupt_exit_after_flush_recovers_the_new_draft_and_retains_the_old_one() {
     }
 
     let root = tempfile::Builder::new()
-        .prefix("qiye-interrupt-")
+        .prefix("folby-interrupt-")
         .tempdir()
         .unwrap();
     let profile = root.path().join("profile");
@@ -915,7 +915,7 @@ fn interrupted_later_draft_keeps_both_contents_and_never_imports_partial_or_fore
         serde_json::to_vec(&draft("someone-else", None, "ignore", 2)).unwrap(),
     )
     .unwrap();
-    let foreign = dir.join(".draft-working.json.qiye-not-a-stamp.tmp");
+    let foreign = dir.join(".draft-working.json.folby-not-a-stamp.tmp");
     fs::write(&foreign, b"do not touch").unwrap();
     let restarted = Storage::new(s.0.data.clone()).unwrap();
     let records = restarted.drafts().unwrap();
@@ -1027,14 +1027,14 @@ fn paste_is_deduplicated_and_percent_encoded_local_images_work() {
 #[test]
 fn old_pasted_images_remain_readable_after_brand_change() {
     let t = Sandbox::new();
-    let p = t.open(b"![image](assets/qiye-preview.png)");
+    let p = t.open(b"![image](assets/folby-preview.png)");
     let src = t.storage.save_image(&p, PNG).unwrap();
-    let legacy = "assets/qiye-preview.png";
+    let legacy = "assets/folby-preview.png";
     fs::rename(t.docs.join(&src), t.docs.join(legacy)).unwrap();
     assert_eq!(t.storage.read_image(&p, legacy).unwrap(), PNG);
     assert_eq!(t.storage.save_image(&p, PNG).unwrap(), src);
     assert_eq!(t.storage.read_image(&p, legacy).unwrap(), PNG);
-    assert_eq!(fs::read(p).unwrap(), b"![image](assets/qiye-preview.png)");
+    assert_eq!(fs::read(p).unwrap(), b"![image](assets/folby-preview.png)");
 }
 
 #[test]
@@ -1156,10 +1156,10 @@ fn link_dir(target: &Path, link: &Path) {
         // A local junction works without elevated privileges or Developer Mode.
         let result = Command::new("powershell.exe")
             .creation_flags(0x08000000)
-            .env("QIYE_TEST_LINK", link)
-            .env("QIYE_TEST_TARGET", target)
+            .env("FOLBY_TEST_LINK", link)
+            .env("FOLBY_TEST_TARGET", target)
             .args(["-NoProfile", "-NonInteractive", "-Command",
-                "New-Item -ItemType Junction -Path $env:QIYE_TEST_LINK -Target $env:QIYE_TEST_TARGET -ErrorAction Stop | Out-Null"])
+                "New-Item -ItemType Junction -Path $env:FOLBY_TEST_LINK -Target $env:FOLBY_TEST_TARGET -ErrorAction Stop | Out-Null"])
             .output().unwrap();
         assert!(
             result.status.success(),
@@ -1360,7 +1360,7 @@ fn one_mib_round_trip_streams_version_checks_across_chunks() {
     use std::time::Instant;
     let t = Sandbox::new();
     let s = &t.storage;
-    let line = "Writing 栖页 **强调** and [links](./local.md).\n";
+    let line = "Writing Folby **强调** and [links](./local.md).\n";
     let source = line.repeat(MIB.div_ceil(line.len()));
     let p = t.open(source.as_bytes());
     let start = Instant::now();

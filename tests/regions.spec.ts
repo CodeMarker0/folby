@@ -28,7 +28,7 @@ for (const [tag, locale] of Object.entries(regional)) {
       page.on('pageerror', (e) => errors.push(String(e)))
       await start(page)
       await expect(page.locator('html')).toHaveAttribute('lang', tag)
-      await expect(page.locator('.tab.current')).toContainText(dict['湖上清晨.md'])
+      await expect(page.locator('.tab.current')).toHaveText(dict['湖上清晨.md'].slice(0, -3))
       await expect(page.locator('.qy-image img[src]').first()).toBeVisible()
       await expect(page.locator('.cm-content')).toHaveAttribute('aria-label', dict['Markdown 编辑器'])
       await expect(page.locator('#state')).toHaveText(dict['已保存'])
@@ -40,7 +40,7 @@ for (const [tag, locale] of Object.entries(regional)) {
       )
       await page.keyboard.press('Escape')
       await page.keyboard.press('F1')
-      await expect(page.locator('.tab.current')).toContainText(dict['写作指南.md'])
+      await expect(page.locator('.tab.current')).toHaveText(dict['写作指南.md'].slice(0, -3))
       await page.keyboard.press('Control+End')
       const diagram = page.locator('.qy-diagram').first()
       await diagram.scrollIntoViewIfNeeded({ timeout: 10000 })
@@ -67,7 +67,7 @@ test('loads only requested packs and respects a manual choice when the system ch
     }, languages)
   await change(['nl-NL', 'fr-CA'])
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
-  await expect(page.locator('.tab.current')).toContainText('湖上清晨.md')
+  await expect(page.locator('.tab.current')).toHaveText('湖上清晨')
   await expect(page.locator('.tab.current .close-tab')).toHaveAccessibleName(
     dictionaries.get('fr')!['关闭 {name}'].replace('{name}', '湖上清晨.md'),
   )
@@ -78,7 +78,9 @@ test('loads only requested packs and respects a manual choice when the system ch
   await change(['es-ES'])
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
   await page.keyboard.press('F1')
-  await expect(page.locator('.tab.current')).toContainText(dictionaries.get('ko')!['写作指南.md'])
+  await expect(page.locator('.tab.current')).toHaveText(
+    dictionaries.get('ko')!['写作指南.md'].slice(0, -3),
+  )
   expect([...packs].sort()).toEqual(['fr', 'ko'])
 })
 

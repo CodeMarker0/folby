@@ -12,7 +12,7 @@ export async function connectApp(...files) {
   const port = portServer.address().port
   await new Promise((resolve) => portServer.close(resolve))
 
-  const data = join(home, 'QiyeData')
+  const data = join(home, 'FolbyData')
   await mkdir(data, { recursive: true })
   await writeFile(join(data, 'settings.json'), JSON.stringify({ language: 'zh-CN' }), {
     flag: 'wx',

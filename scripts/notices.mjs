@@ -498,7 +498,7 @@ async function buildNotices() {
     productName + ' ' + version + '  ·  第三方声明与许可  ·  THIRD-PARTY NOTICES',
     '',
     '本清单随发行文件提供。方括号内是许可文本的索引，可在第 6 节按编号查找。',
-    '栖页的应用代码与第三方组件分别适用各自的条款。字体和图标的许可单独列出。',
+    'Folby 的应用代码与第三方组件分别适用各自的条款。字体和图标的许可单独列出。',
     '清单涵盖构建与运行依赖，包含其他平台的条件依赖。各平台实际使用的组件可能不同。',
     '',
     'This inventory includes the npm production dependency closure, selected bundler',

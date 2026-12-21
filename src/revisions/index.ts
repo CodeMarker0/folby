@@ -90,7 +90,7 @@ export async function history(session: Session, editor: MarkdownEditor, update: 
   if (!unchanged() || document.querySelector('dialog[open]')) return
   const { root, content, close, show } = dialog(t('版本历史 · ') + tab.name, 'history')
   if (!entries.length) {
-    content.append(el('p', 'empty', t('暂无历史版本。下次保存更改前，栖页会保留一份旧版本。')))
+    content.append(el('p', 'empty', t('暂无历史版本。下次保存更改前，Folby 会保留一份旧版本。')))
     show()
     return
   }

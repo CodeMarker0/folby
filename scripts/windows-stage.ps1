@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $Work = Join-Path $Root ".dev\lifecycle-$RunId"
 $Name = "FolbyQA$RunId"
-$Id = "studio.qiye.test$RunId"
+$Id = "studio.folby.test$RunId"
 $OldTarget = $env:CARGO_TARGET_DIR
 $OldConfig = $env:TAURI_CONFIG
 Push-Location $Root

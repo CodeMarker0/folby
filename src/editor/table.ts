@@ -160,7 +160,15 @@ class TableView {
           el.onmousedown = (event) => {
             if (event.button !== 0 || event.target === this.active || followCellReference(event)) return
             event.preventDefault()
-            this.focus(r, c)
+            const box =
+              event.target instanceof Element &&
+              event.target.closest<HTMLElement>('[data-qy-image-offset]')
+            const source = this.model.rows[r][c]?.text
+            if (box && source) {
+              const start = Number(box.dataset.qyImageOffset)
+              const offset = (pos: number) => source.slice(0, pos).replace(/\\\|/g, '|').length
+              this.focus(r, c, [offset(start), offset(start + Number(box.dataset.qyImageLength))])
+            } else this.focus(r, c)
           }
         }
       }
@@ -276,6 +284,7 @@ class TableView {
     this.view.dispatch({
       changes: { from: this.from + from, to: this.from + to, insert },
       userEvent,
+      annotations: userEvent === 'delete.selection' ? isolateHistory.of('full') : undefined,
       effects: cellEdit,
     })
   }
@@ -381,6 +390,27 @@ class TableView {
         input.setRangeText(markdown, from, to, 'end')
         input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }))
         input.blur()
+        // The cell now shows a preview and no longer owns a native input.
+        // Keep the inserted picture keyboard accessible until focus moves.
+        const offset = escapeCell(input.value.slice(0, from)).trimStart().length
+        const box = this.table.rows[row].cells[column].querySelector<HTMLElement>(
+          '[data-qy-image-offset="' + offset + '"]',
+        )
+        if (!box || !box.isConnected) return
+        box.tabIndex = -1
+        box.onblur = () => {
+          box.onkeydown = box.onblur = null
+          box.removeAttribute('tabindex')
+        }
+        box.onkeydown = (event) => {
+          if (isPreedit(event)) return
+          if (event.key !== 'Backspace' && event.key !== 'Delete') return this.key(event)
+          event.preventDefault()
+          event.stopPropagation()
+          const start = this.model.rows[row][column].from + offset
+          this.commit(start, start + Number(box.dataset.qyImageLength), '', 'delete.selection')
+        }
+        box.focus({ preventScroll: true })
       },
     }
   }

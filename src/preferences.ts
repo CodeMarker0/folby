@@ -147,6 +147,7 @@ export function preferences(
     row.onclick = (e) => {
       if (e.target !== control) control.click()
     }
+    return row
   }
   choice('language', tr('界面语言'), [
     ['system', tr('跟随系统')],
@@ -280,7 +281,7 @@ export function preferences(
   toggle('autosave', tr('自动保存'), tr('停笔 2 秒后保存已有文件'))
   content.append(el('div', 'privacy-note', tr('草稿和每篇最多 40 个历史版本保存在本机，未经加密。')))
   content.append(el('h3', '', tr('软件更新')))
-  toggle('autoUpdate', tr('自动更新'), tr('每 6 小时检查一次'))
+  toggle('autoUpdate', tr('自动更新')).classList.add('update-switch')
   content.append(updatePanel(root))
   content.append(el('h3', '', tr('本地数据')))
   add(

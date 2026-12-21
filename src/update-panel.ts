@@ -1,13 +1,24 @@
 import { call, desktop } from './host'
+import { ArrowDownToLine } from 'lucide'
 import { t as tr } from './i18n'
-import { el, run } from './ui'
+import { el, run, type Action } from './ui'
 import { UpdateController, type UpdateStatus } from './updates'
 import './update-panel.css'
 
 const stamp = 'folby.update.last'
 const controller = new UpdateController({
   check: (download) => call<UpdateStatus>('check_update', { download }),
-  install: () => call('install_pending_update'),
+  restore: () => call<UpdateStatus | null>('restore_pending_update'),
+  install: async (version) => {
+    try {
+      await call('install_pending_update', { version })
+    } catch {
+      // Saving and draft disposal are already complete. Report the failure on next launch.
+      try {
+        localStorage.setItem('folby.update.failed', '1')
+      } catch {}
+    }
+  },
   lastCheck: () => {
     try {
       return Number(localStorage.getItem(stamp))
@@ -28,8 +39,13 @@ export function configureUpdates(enabled: boolean) {
   controller.configure(desktop && enabled)
 }
 
-export function watchUpdates() {
+let requestInstall: (version: string) => Promise<void>
+
+export function watchUpdates(button: HTMLElement, install: typeof requestInstall) {
+  requestInstall = install
+  controller.observe(() => button.classList.toggle('update-ready', controller.status.state === 'ready'))
   if (!desktop) return
+  void controller.restore()
   const wake = () => {
     if (!document.hidden) controller.wake()
   }
@@ -37,7 +53,19 @@ export function watchUpdates() {
   document.addEventListener('visibilitychange', wake)
 }
 
-export const finishUpdates = () => controller.afterQuit()
+export function installAction(): Action | undefined {
+  const s = controller.status
+  if (s.state === 'ready')
+    return {
+      name: tr('安装更新') + ' ' + s.version,
+      glyph: ArrowDownToLine,
+      fn: () => requestInstall(s.version),
+    }
+}
+
+export const stopUpdates = () => controller.stop()
+export const installUpdate = (version: string, prepare: () => Promise<boolean>) =>
+  controller.install(version, prepare)
 
 export function updatePanel(root: HTMLDialogElement) {
   const panel = el('div', 'update-panel')
@@ -48,7 +76,7 @@ export function updatePanel(root: HTMLDialogElement) {
   panel.append(label, action)
   const off = controller.observe(() => {
     const s = controller.status
-    action.disabled = s.state === 'checking' || s.state === 'ready'
+    action.disabled = s.state === 'checking'
     action.textContent = tr('检查更新')
     switch (s.state) {
       case 'idle':
@@ -63,8 +91,8 @@ export function updatePanel(root: HTMLDialogElement) {
         action.textContent = s.state === 'manual' ? tr('查看下载') : tr('下载更新')
         break
       case 'ready':
-        label.textContent = tr('退出后安装 {version}', { version: s.version })
-        action.textContent = tr('准备就绪')
+        label.textContent = tr('已下载 {version}', { version: s.version })
+        action.textContent = tr('安装更新')
         break
       case 'current':
         label.textContent = tr('已是最新版本。')
@@ -75,9 +103,14 @@ export function updatePanel(root: HTMLDialogElement) {
     }
   })
   root.addEventListener('close', off, { once: true })
-  action.onclick = () => {
+  action.onclick = (event) => {
     const s = controller.status
-    if (s.state === 'manual')
+    if (s.state === 'ready') {
+      // A double-click on Download can land on Install when a cached check completes.
+      if (!root.open || event.detail > 1) return
+      root.close()
+      run(() => requestInstall(s.version))
+    } else if (s.state === 'manual')
       run(() => call('browse', { href: 'https://github.com/CodeMarker0/folby/releases/latest' }))
     else if (s.state === 'available') void controller.check(true)
     else void controller.check()

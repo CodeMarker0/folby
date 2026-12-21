@@ -11,7 +11,7 @@ const browser = await chromium.launch({ channel: process.env.CI ? undefined : 'c
 const page = await browser.newPage({
   locale: 'zh-CN',
   viewport: { width: 1232, height: 812 },
-  deviceScaleFactor: Number(process.env.QIYE_DPI || 1),
+  deviceScaleFactor: Number(process.env.FOLBY_DPI || 1),
 })
 const errors = [],
   shots = []

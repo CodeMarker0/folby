@@ -1,4 +1,15 @@
-# Folby · 栖页更新记录
+# Folby 更新记录
+
+## 1.1.5 · 2026-12-21
+
+**升级前请将草稿另存为文件，并备份旧数据目录。** 本版统一使用 Folby 标识，新目录不会自动导入旧设置、草稿或历史。已保存的 Markdown 文件可以直接打开。Linux 的包名和命令改为 `folby`，便携版数据保存在 `FolbyData`。
+
+- 后台检查并下载更新。自 1.1.5 起，安装版只有在点击“安装更新”后才会安装，正常退出不会触发安装。便携版提供下载链接。
+- 渲染模式下，插图后按 Backspace 可一次移除图片和自动插入的留白，支持撤销，磁盘上的原图会保留。
+- 大纲跳转将标题放在视口上方，标签页隐藏 Markdown 后缀，悬停仍可查看完整路径。
+- 减少 Windows 磁盘缓存占用，简化更新设置。在“关于 Folby”可以打开 GitHub 项目主页。
+
+**Before upgrading, save drafts as files and back up your data.** Folby now uses a new application identifier and data folders. Settings, drafts and history do not migrate automatically. Linux users can launch the new package with `folby`. Starting in 1.1.5, installing a downloaded update requires a click on **Install update**.
 
 ## 1.1.4 · 2026-12-20
 
@@ -54,7 +65,7 @@
 
 ## 1.1.0 候选版 · 2026-12-20
 
-写好一篇，连图交稿。栖页的英文品牌从这一版起使用 **Folby**。
+写好一篇，连图交稿。
 
 ### 写完之后
 
@@ -71,9 +82,9 @@
 
 ### 升级和兼容性
 
-1. 先保存文稿、退出旧版并备份个人文件及数据目录。Windows 安装版继续使用 `%LOCALAPPDATA%\studio.qiye.writer`。卸载旧版时保留用户数据。
-2. 便携版解压到独立的可写目录，第一次启动前把备份的 `QiyeData` 复制到新版程序旁。旧图片路径仍可读取。新粘贴的配图改用 `folby-` 前缀。
-3. Linux 沿用软件包名和命令 `qiye`。macOS 最低目标版本调到 13.3，仅提供源码和打包配置。
+1. 先保存文稿、退出旧版并备份个人文件及数据目录。Windows 安装版继续使用 `%LOCALAPPDATA%\studio.folby.writer`。卸载旧版时保留用户数据。
+2. 便携版解压到独立的可写目录，第一次启动前把备份的 `FolbyData` 复制到新版程序旁。旧图片路径仍可读取。新粘贴的配图改用 `folby-` 前缀。
+3. Linux 沿用软件包名和命令 `folby`。macOS 最低目标版本调到 13.3，仅提供源码和打包配置。
 4. 升级后检查最近文稿、历史和草稿。需要回退时，先将新版中尚未落盘的更改另存为 Markdown，退出新版，再用独立的旧版数据备份启动旧程序。
 
 ### 已知限制

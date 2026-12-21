@@ -127,7 +127,7 @@ fn missing_changed_or_denied_assets_leave_no_partial_or_replaced_file() {
     assert!(!fs::read_dir(temp.path())
         .unwrap()
         .flatten()
-        .any(|item| item.file_name().to_string_lossy().starts_with(".qiye-")));
+        .any(|item| item.file_name().to_string_lossy().starts_with(".folby-")));
 }
 
 #[test]

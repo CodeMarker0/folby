@@ -29,7 +29,7 @@ def executable_sha(package):
     payload = subprocess.check_output(["dpkg-deb", "--fsys-tarfile", package])
     with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as archive:
         for entry in archive:
-            if entry.isfile() and entry.name in ("usr/bin/qiye", "./usr/bin/qiye"):
+            if entry.isfile() and entry.name in ("usr/bin/folby", "./usr/bin/folby"):
                 return hashlib.sha256(archive.extractfile(entry).read()).hexdigest()
     raise SystemExit("Editor executable missing from package")
 

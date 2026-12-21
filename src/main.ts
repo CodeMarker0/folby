@@ -8,6 +8,8 @@ import { sectionEnd, moveSection } from './sections'
 import { review } from './review'
 import { searchFolder } from './search'
 import {
+  Star,
+  ExternalLink,
   ArrowUpFromLine,
   FolderArchive,
   ClipboardCheck,
@@ -68,7 +70,14 @@ import { ImageTools } from './image-tools'
 import './image-tools.css'
 import { Sidebar } from './sidebar'
 import { preferences } from './preferences'
-import { configureUpdates, finishUpdates, updatePanel, watchUpdates } from './update-panel'
+import {
+  configureUpdates,
+  installAction,
+  installUpdate,
+  stopUpdates,
+  updatePanel,
+  watchUpdates,
+} from './update-panel'
 import { analyze, countWords, fileName, joinPath, relativeDoc, stem, type Incoming } from './document'
 import {
   $,
@@ -210,7 +219,7 @@ const side = new Sidebar(session, {
     focused = false
   },
   theme: toggleTheme,
-  jump: jumpTo,
+  jump: (pos) => jumpTo(pos, 'start'),
   apply,
   history: versions,
   goExamples: () => examples(false),
@@ -430,9 +439,9 @@ editor.view.scrollDOM.addEventListener(
   },
   { passive: true },
 )
-function jumpTo(pos: number) {
+function jumpTo(pos: number, align: 'center' | 'start' = 'center') {
   followReading = false
-  editor.goTo(pos)
+  editor.goTo(pos, pos, align)
   side.locate(pos)
 }
 function create() {
@@ -742,7 +751,7 @@ async function insertImage(t: Tab, dataUrl?: string, { valid, cell } = captureIn
   if (editor.inTableRow()) return editor.insert(escapeCell(image))
   const prefix = doc.lineAt(from).from === from ? '' : '\n\n'
   const suffix = doc.lineAt(to).to === to ? '\n' : '\n\n'
-  editor.insert(prefix + image + suffix)
+  editor.insertImage(prefix, image, suffix)
 }
 
 let publishing = false
@@ -889,7 +898,8 @@ function fileItems(): Items {
       fn: userSettings,
     },
     { name: tr('写作指南'), glyph: BookOpen, keys: 'F1', fn: () => examples(true) },
-    { name: tr('关于栖页'), glyph: Info, fn: about },
+    installAction(),
+    { name: tr('关于 Folby'), glyph: Info, fn: about },
   ]
 }
 function workspaceSearch() {
@@ -949,16 +959,25 @@ async function goLine() {
   jumpTo(editor.view.state.doc.line(n).from)
 }
 function about() {
-  const { root, content, show } = dialog(tr('关于栖页'), 'about')
+  const { root, content, show } = dialog(tr('关于 Folby'), 'about')
   const logo = el('img')
-  logo.src = '/qiye.svg'
+  logo.src = '/folby.svg'
   logo.alt = ''
   logo.width = 62
+  const repository = el('a', 'project-link')
+  repository.href = 'https://github.com/CodeMarker0/folby'
+  repository.title = repository.href
+  repository.append(icon(Star, 16), el('span', '', tr('在 GitHub 上点个 Star')), icon(ExternalLink, 13))
+  repository.onclick = (event) => {
+    event.preventDefault()
+    run(() => call('browse', { href: repository.href }))
+  }
   content.append(
     logo,
-    el('h2', '', tr('{app} · 栖页', { app: productName })),
+    el('h2', '', productName),
     el('p', '', version + tr('   ·   本地 Markdown 编辑器')),
     el('small', '', tr('文稿和历史保存在本机。')),
+    repository,
     updatePanel(root),
   )
   show()
@@ -1163,32 +1182,31 @@ async function incoming(startup = false) {
   }
   return !!inputs.length
 }
+async function quitEditor(installVersion?: string) {
+  if (!ready) {
+    session.skipStartup()
+    return
+  }
+  if (session.closing || document.querySelector('dialog[open]')) return
+  try {
+    if (installVersion) {
+      if (!(await installUpdate(installVersion, () => session.quit()))) return
+    } else {
+      if (!(await session.quit())) return
+      stopUpdates()
+    }
+    if (win) await win.destroy()
+    else session.resume()
+  } catch (err) {
+    session.resume()
+    report(err)
+  }
+}
 async function start() {
   if (win) {
     await win.onCloseRequested(async (e) => {
       e.preventDefault()
-      if (!ready) {
-        session.skipStartup()
-        return
-      }
-      if (document.querySelector('dialog[open]')) return
-      try {
-        if (await session.quit()) {
-          try {
-            await finishUpdates()
-          } catch {
-            // The session is already safely closed. A failed updater must
-            // not resurrect discarded drafts or block the next launch.
-            try {
-              localStorage.setItem('folby.update.failed', '1')
-            } catch {}
-          }
-          await win!.destroy()
-        }
-      } catch (err) {
-        session.resume()
-        report(err)
-      }
+      await quitEditor()
     })
     win
       .listen<boolean>('drop-hover', (ev) => {
@@ -1233,7 +1251,7 @@ async function start() {
   )
   await session.load()
   apply()
-  watchUpdates()
+  watchUpdates(more, quitEditor)
   try {
     if (localStorage.getItem('folby.update.failed')) {
       localStorage.removeItem('folby.update.failed')
@@ -1271,7 +1289,7 @@ async function start() {
 }
 const loading = el('div', 'loading')
 const logo = el('img')
-logo.src = '/qiye.svg'
+logo.src = '/folby.svg'
 logo.width = 38
 loading.append(
   logo,
@@ -1305,7 +1323,7 @@ start()
     }
     primeEditor()
     doc.dataset.ready = 'true'
-    performance.mark('qiye-ready')
+    performance.mark('folby-ready')
     if (win)
       run(async () => {
         await win!.show()

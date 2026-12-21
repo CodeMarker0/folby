@@ -34,7 +34,7 @@ def main():
     if mode not in {"restart", "conflict"}:
         raise SystemExit("FOLBY_SMOKE_RECOVERY must be restart or conflict")
     home, executable = private_editor()
-    profile = home / "data/studio.qiye.writer"
+    profile = home / "data/studio.folby.writer"
     path = home / "中断恢复 test.md"
     original = "\ufeff# 纸上笔记\r\n\r\nLinux smoke test\r\n".encode()
     if os.environ.get("FOLBY_SMOKE_BINARY") == "1":

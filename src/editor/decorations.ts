@@ -594,4 +594,15 @@ const inlineDecorations = ViewPlugin.fromClass(
   },
 )
 
+export function renderedImage(view: EditorView, pos: number, direction: -1 | 1) {
+  let image: { from: number; to: number } | undefined
+  view.plugin(inlineDecorations)?.decorations.between(pos, pos, (from, to, decoration) => {
+    if ((direction < 0 ? to : from) === pos && decoration.spec.widget instanceof ImageWidget) {
+      image = { from, to }
+      return false
+    }
+  })
+  return image
+}
+
 export const liveMarkdown = [blockDecorations, sourceHeadings, inlineDecorations]

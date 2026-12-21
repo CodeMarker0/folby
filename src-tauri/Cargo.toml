@@ -1,11 +1,11 @@
 [package]
-name = "qiye"
-version = "1.1.4"
+name = "folby"
+version = "1.1.5"
 description = "Folby · Markdown editor"
 edition = "2021"
 authors = ["Folby"]
 license = "MIT"
-default-run = "qiye"
+default-run = "folby"
 
 [build-dependencies]
 serde_json = "1"

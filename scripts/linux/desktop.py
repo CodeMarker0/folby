@@ -7,12 +7,12 @@ import time
 
 def private_editor():
     home = Path.home().resolve()
-    app_path = Path(os.environ["QIYE_BIN"]).resolve()
+    app_path = Path(os.environ["FOLBY_BIN"]).resolve()
     if (
         home.parent.parent != Path("/tmp")
-        or not home.parent.name.startswith("qiye-smoke.")
+        or not home.parent.name.startswith("folby-smoke.")
         or home.name != "home"
-        or app_path != home.parent / "unpacked/usr/bin/qiye"
+        or app_path != home.parent / "unpacked/usr/bin/folby"
         or Path(os.environ["XDG_DATA_HOME"]).resolve() != home / "data"
         or not os.getenv("DISPLAY")
         or not os.getenv("DBUS_SESSION_BUS_ADDRESS")

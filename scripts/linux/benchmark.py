@@ -29,7 +29,7 @@ CASES = {
 def measure(package, case):
     clean = {
         key: value for key, value in os.environ.items()
-        if not key.startswith(("FOLBY_SMOKE_", "QIYE_SMOKE_"))
+        if not key.startswith("FOLBY_SMOKE_")
     }
     with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as output:
         result = subprocess.run(

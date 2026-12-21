@@ -10,6 +10,39 @@ async function paste(page: Page, text: string) {
   }, text)
 }
 
+test('outline jumps leave space below the heading in live and source mode', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true')
+  await page.keyboard.press('Control+n')
+  const paragraphs = '段落内容。\n\n'.repeat(45)
+  await paste(page, '# 开篇\n\n' + paragraphs + '## 导航目标\n\n' + paragraphs)
+  for (const mode of ['live', 'source', 'typewriter']) {
+    if (mode === 'source') await page.keyboard.press('Control+Slash')
+    if (mode === 'typewriter') {
+      await page.keyboard.press('Control+Slash')
+      await page.keyboard.press('F9')
+    }
+    await page.keyboard.press('Control+Home')
+    await page.locator('.outline-item').filter({ hasText: '导航目标' }).click()
+    await expect
+      .poll(
+        () =>
+          page
+            .locator('.cm-line')
+            .filter({ hasText: '导航目标' })
+            .evaluate((line) => {
+              const viewport = line.closest('.cm-scroller')!
+              const margin = line.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+              return margin >= 12 && margin <= 65
+            }),
+        { message: mode },
+      )
+      .toBe(true)
+    await expect(page.locator('.outline-item.current')).toHaveText('导航目标')
+    await expect(page.locator('.cm-content')).toBeFocused()
+  }
+})
+
 test('large outline draws only the viewport and follows changes before hidden headings', async ({
   page,
 }) => {

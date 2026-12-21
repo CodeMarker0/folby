@@ -26,7 +26,7 @@ class ReleaseTest(unittest.TestCase):
             validator["archive_files"](z)
 
     def test_bad_archive_names(self):
-        for name in ("/docs/file", r"..\文稿", "C:/foo", "src/.git/HEAD", "QiyeData/drafts"):
+        for name in ("/docs/file", r"..\文稿", "C:/foo", "src/.git/HEAD", "FolbyData/drafts"):
             with self.subTest(path=name):
                 self.invalid_zip(name)
         self.invalid_zip("docs/Foo", r"Docs\foo")
@@ -87,10 +87,10 @@ class ReleaseTest(unittest.TestCase):
 
     def test_deb_members(self):
         for name, kind, uid, valid in (
-            ("./usr/bin/qiye", tarfile.REGTYPE, 0, True),
-            ("../usr/bin/qiye", tarfile.REGTYPE, 0, False),
-            ("./usr/bin/qiye", tarfile.SYMTYPE, 0, False),
-            ("./usr/bin/qiye", tarfile.REGTYPE, 1000, False),
+            ("./usr/bin/folby", tarfile.REGTYPE, 0, True),
+            ("../usr/bin/folby", tarfile.REGTYPE, 0, False),
+            ("./usr/bin/folby", tarfile.SYMTYPE, 0, False),
+            ("./usr/bin/folby", tarfile.REGTYPE, 1000, False),
         ):
             with self.subTest(path=name, kind=kind, uid=uid):
                 stream = io.BytesIO()
@@ -100,7 +100,7 @@ class ReleaseTest(unittest.TestCase):
                     entry.uid = uid
                     archive.addfile(entry)
                 if valid:
-                    self.assertIn("usr/bin/qiye", validator["deb_files"](stream.getvalue()))
+                    self.assertIn("usr/bin/folby", validator["deb_files"](stream.getvalue()))
                 else:
                     with self.assertRaises(ValueError):
                         validator["deb_files"](stream.getvalue())

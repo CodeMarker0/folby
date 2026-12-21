@@ -20,23 +20,22 @@ if not re.fullmatch(r"[A-Za-z][A-Za-z0-9.-]*", PRODUCT):
 DESKTOP = f"""[Desktop Entry]
 Type=Application
 Name={PRODUCT}
-Name[zh_CN]=栖页
 GenericName=Markdown Editor
 GenericName[zh_CN]=Markdown 编辑器
 GenericName[ja]=Markdown エディタ
 Comment=Write and edit local Markdown documents
 Comment[zh_CN]=撰写与编辑本地 Markdown 文稿
 Comment[ja]=ローカルの Markdown 文書を作成・編集します
-TryExec=qiye
-Exec=qiye %F
-Icon=qiye
-StartupWMClass=Qiye
+TryExec=folby
+Exec=folby %F
+Icon=folby
+StartupWMClass=Folby
 Terminal=false
 Categories=Utility;TextEditor;
 MimeType=text/markdown;text/x-markdown;text/plain;
-Keywords=Qiye;Markdown;Editor;Writing;
-Keywords[zh_CN]={PRODUCT};Qiye;Markdown;编辑;写作;
-Keywords[ja]=Qiye;Markdown;エディタ;執筆;
+Keywords=Folby;Markdown;Editor;Writing;
+Keywords[zh_CN]={PRODUCT};Markdown;编辑;写作;
+Keywords[ja]=Folby;Markdown;エディタ;執筆;
 """
 
 
@@ -56,7 +55,7 @@ def package(staging, executable, version, arch):
     staging.chmod(0o755)
     # The updater must identify this as a dpkg-managed executable. The
     # Tauri bundler normally stamps this marker after Cargo finishes.
-    target = staging / "usr/bin/qiye"
+    target = staging / "usr/bin/folby"
     install(executable, target, 0o755)
     image = target.read_bytes()
     marker = b"__TAURI_BUNDLE_TYPE_VAR_UNK"
@@ -64,22 +63,22 @@ def package(staging, executable, version, arch):
         raise ValueError("Missing or ambiguous Tauri package marker")
     target.write_bytes(image.replace(marker, b"__TAURI_BUNDLE_TYPE_VAR_DEB"))
     share = staging / "usr/share"
-    desktop = share / "applications/qiye.desktop"
+    desktop = share / "applications/folby.desktop"
     write(desktop, DESKTOP)
     if shutil.which("desktop-file-validate"):
         subprocess.run(["desktop-file-validate", desktop], check=True)
     for icon in sorted((TAURI / "icons").glob("*.png")):
         width, height = struct.unpack(">II", icon.read_bytes()[16:24])
         size = f"{width}x{height}"
-        install(icon, share / f"icons/hicolor/{size}/apps/qiye.png")
+        install(icon, share / f"icons/hicolor/{size}/apps/folby.png")
     for name in ("THIRD_PARTY_NOTICES.txt", "LICENSE", "docs/LINUX.md"):
         source = ROOT / name
         if source.is_file():
-            install(source, share / "doc/qiye" / source.name)
+            install(source, share / "doc/folby" / source.name)
 
     payload = sorted(p for p in (staging / "usr").rglob("*") if p.is_file())
     size = sum((p.stat().st_size + 1023) // 1024 for p in payload)
-    write(staging / "DEBIAN/control", f"""Package: qiye
+    write(staging / "DEBIAN/control", f"""Package: folby
 Version: {version.replace('-', '~', 1)}
 Architecture: {arch}
 Section: editors
@@ -125,14 +124,14 @@ def main():
     metadata = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"], cwd=TAURI,
     ))
-    version = next(p["version"] for p in metadata["packages"] if p["name"] == "qiye")
+    version = next(p["version"] for p in metadata["packages"] if p["name"] == "folby")
     arch = subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip()
     subprocess.run([
         "cargo", "build", "--locked", "--release", "--features", "tauri/custom-protocol",
         "-j", os.environ.get("CARGO_BUILD_JOBS", "2"),
     ], cwd=TAURI, check=True)
-    executable = Path(metadata["target_directory"]) / "release/qiye"
-    with tempfile.TemporaryDirectory(prefix="qiye-deb-") as staging:
+    executable = Path(metadata["target_directory"]) / "release/folby"
+    with tempfile.TemporaryDirectory(prefix="folby-deb-") as staging:
         package(Path(staging), executable, version, arch)
 
 

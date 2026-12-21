@@ -19,8 +19,8 @@ export function pauseBetween() {
     return pause(rounds ? delay : Math.min(delay, Math.max(0, duration - (Date.now() - start))))
 }
 
-const duration = Number(process.env.QIYE_SOAK_MINUTES || 1) * 60000
-const delay = Number(process.env.QIYE_SOAK_PAUSE || 500)
+const duration = Number(process.env.FOLBY_SOAK_MINUTES || 1) * 60000
+const delay = Number(process.env.FOLBY_SOAK_PAUSE || 500)
 assert(Number.isFinite(duration) && duration > 0 && delay >= 0)
 const report = join(home, 'endurance.json')
 const log = join(home, 'measurements.jsonl')
@@ -95,7 +95,7 @@ async function measure(cdp, label, pid) {
         '-Command',
         '$ids=@(' +
           pid +
-          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4|ForEach-Object{$ids+=@($wv|Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids }|Select-Object -ExpandProperty ProcessId)}; Get-Process | Where-Object {$_.Id -in $ids} | ForEach-Object{$p=$_;$cmd=($wv|Where-Object ProcessId -eq $p.Id).CommandLine;$role=if($cmd -match "--type=([a-z-]+)"){$Matches[1]}elseif($p.Name -in @("qiye","Folby")){"native"}else{"browser"};[pscustomobject]@{Role=$role;Name=$p.Name;Id=$p.Id;Handles=$p.HandleCount;PrivateMemorySize64=$p.PrivateMemorySize64;WorkingSet64=$p.WorkingSet64;CPU=$p.CPU}}|ConvertTo-Json -Compress',
+          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4|ForEach-Object{$ids+=@($wv|Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids }|Select-Object -ExpandProperty ProcessId)}; Get-Process | Where-Object {$_.Id -in $ids} | ForEach-Object{$p=$_;$cmd=($wv|Where-Object ProcessId -eq $p.Id).CommandLine;$role=if($cmd -match "--type=([a-z-]+)"){$Matches[1]}elseif($p.Name -in @("Folby")){"native"}else{"browser"};[pscustomobject]@{Role=$role;Name=$p.Name;Id=$p.Id;Handles=$p.HandleCount;PrivateMemorySize64=$p.PrivateMemorySize64;WorkingSet64=$p.WorkingSet64;CPU=$p.CPU}}|ConvertTo-Json -Compress',
       ],
       { windowsHide: true, encoding: 'utf8' },
     ),

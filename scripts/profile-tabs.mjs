@@ -8,8 +8,8 @@ import { strict as assert } from 'node:assert'
 import { home, waitUntilExit, results } from './desktop-test.mjs'
 import { connectApp } from './raw-session.mjs'
 
-const count = Number(process.env.QIYE_TABS || 16)
-const cycles = Number(process.env.QIYE_CYCLES || 3)
+const count = Number(process.env.FOLBY_TABS || 16)
+const cycles = Number(process.env.FOLBY_CYCLES || 3)
 const file = (i) => '长文稿 ' + String(i).padStart(2, '0') + '.md'
 const files = []
 const base =
@@ -97,7 +97,7 @@ async function launch(...args) {
   proc = await connectApp(...args)
   await tabCount(count)
   const row = await proc.evaluate(
-    "({navigation: Math.round(performance.getEntriesByName('qiye-ready')[0]?.startTime??performance.now()),title:document.title})",
+    "({navigation: Math.round(performance.getEntriesByName('folby-ready')[0]?.startTime??performance.now()),title:document.title})",
   )
   const run = { elapsed: Math.round(performance.now() - begin), ...row }
   results.runs.push(run)

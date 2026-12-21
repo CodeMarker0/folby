@@ -31,7 +31,7 @@ async function checkpoint(phase, collect = true) {
         '-Command',
         '$ids=@(' +
           proc.child.pid +
-          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4 | ForEach-Object { $ids+=@($wv | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | Select-Object -ExpandProperty ProcessId) };Get-Process -Id $ids -ErrorAction SilentlyContinue|ForEach-Object{$p=$_;$cmd=($wv|Where-Object ProcessId -eq $p.Id).CommandLine;$role=if($cmd -match "--type=([a-z-]+)"){$Matches[1]}elseif($p.Name -in @("qiye","Folby")){"native"}else{"browser"};[pscustomobject]@{role=$role;pid=$p.Id;handles=$p.HandleCount;bytes=$p.PrivateMemorySize64;cpu=$p.CPU}}|ConvertTo-Json -Compress',
+          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4 | ForEach-Object { $ids+=@($wv | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | Select-Object -ExpandProperty ProcessId) };Get-Process -Id $ids -ErrorAction SilentlyContinue|ForEach-Object{$p=$_;$cmd=($wv|Where-Object ProcessId -eq $p.Id).CommandLine;$role=if($cmd -match "--type=([a-z-]+)"){$Matches[1]}elseif($p.Name -in @("Folby")){"native"}else{"browser"};[pscustomobject]@{role=$role;pid=$p.Id;handles=$p.HandleCount;bytes=$p.PrivateMemorySize64;cpu=$p.CPU}}|ConvertTo-Json -Compress',
       ],
       { windowsHide: true, encoding: 'utf8' },
     ),
@@ -51,7 +51,7 @@ async function checkpoint(phase, collect = true) {
   await writeFile(join(home, 'memory.json'), JSON.stringify(results, null, 2))
 }
 const began = performance.now()
-const turns = Number(process.env.QIYE_MEMORY_TURNS || 60)
+const turns = Number(process.env.FOLBY_MEMORY_TURNS || 60)
 assert(turns > 0 && turns < 1501)
 try {
   proc = await launch(...files)

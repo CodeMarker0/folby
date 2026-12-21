@@ -3,7 +3,7 @@ import { analyze, countWords, asSettings, equalPath, relativeDoc, proposedName }
 
 describe('文档信息', () => {
   it('中文、数字与英文单词混排，链接仅计算文本', () => {
-    expect(countWords('湖上 ABC 2 [栖页](assets/a.png)')).toBe(6)
+    expect(countWords('湖上 ABC 2 [中文](assets/a.png)')).toBe(6)
     expect(countWords('- [x] 阅读\n- [ ] writing')).toBe(3)
   })
   it('保留标题的字符位置，忽略代码块、数学公式里的井号与任务', () => {

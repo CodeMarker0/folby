@@ -20,17 +20,17 @@ pub(super) fn localized_menu(app: &AppHandle, lang: native::Locale) -> tauri::Re
         "Folby",
         true,
         &[
-            &item("about", lang.text("关于栖页"), None)?,
+            &item("about", lang.text("关于 Folby"), None)?,
             &System::separator(app)?,
             &item("preferences", lang.text("偏好设置…"), Some("Cmd+Comma"))?,
             &System::separator(app)?,
             &System::services(app, Some(lang.text("服务")))?,
             &System::separator(app)?,
-            &System::hide(app, Some(lang.text("隐藏栖页")))?,
+            &System::hide(app, Some(lang.text("隐藏 Folby")))?,
             &System::hide_others(app, Some(lang.text("隐藏其他应用")))?,
             &System::show_all(app, Some(lang.text("全部显示")))?,
             &System::separator(app)?,
-            &item("request-quit", lang.text("退出栖页"), Some("Cmd+Q"))?,
+            &item("request-quit", lang.text("退出 Folby"), Some("Cmd+Q"))?,
         ],
     )?;
     let file = Submenu::with_items(

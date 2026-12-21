@@ -7,8 +7,8 @@ $Installer=(Resolve-Path -LiteralPath $Installer).Path
 $Reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Folby'
 $Association='HKCU:\Software\Classes\Folby.Markdown'
 $Default=Join-Path $env:LOCALAPPDATA 'Folby'
-if ((Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Qiye')) -or (Test-Path -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Qiye') -or (Test-Path -LiteralPath $Reg) -or (Test-Path -LiteralPath $Association) -or
-    (Test-Path -LiteralPath $Default) -or (Get-Process -Name qiye,Folby -ErrorAction SilentlyContinue)) {
+if ((Test-Path -LiteralPath $Reg) -or (Test-Path -LiteralPath $Association) -or
+    (Test-Path -LiteralPath $Default) -or (Get-Process -Name Folby -ErrorAction SilentlyContinue)) {
     throw 'Existing Folby installation or process detected. Run only on a clean test profile.'
 }
 $Dir=Join-Path $Root ('.dev\install-'+[Guid]::NewGuid().ToString('N'))
@@ -73,7 +73,7 @@ console.log('Verified Tauri NSIS marker and all remaining executable bytes')
   if ((Get-ItemProperty -LiteralPath $Verb).FriendlyAppName -ne 'Folby'){throw 'Wrong Open With label'}
   if ((Get-ItemProperty -LiteralPath $Reg).DisplayName -ne 'Folby'){throw 'Wrong uninstall label'}
   Write-Output 'Open With target and product name verified'
-  $env:QIYE_TEST_EXPORT='true'
+  $env:FOLBY_TEST_EXPORT='true'
   node (Join-Path $PSScriptRoot 'windows-smoke.mjs') $Dir
   if($LASTEXITCODE -ne 0){throw 'Native checks failed'}
   Write-Output 'Installed program payload and local profile verified'

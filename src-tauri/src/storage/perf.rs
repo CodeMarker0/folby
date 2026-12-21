@@ -3,8 +3,8 @@
 //!
 //! Run from src-tauri with:
 //! cargo test --release --lib benchmark_storage -- --ignored --nocapture --test-threads=1
-//! Optional environment variables: QIYE_BENCH_MIB=8, QIYE_BENCH_RUNS=5,
-//! QIYE_BENCH_EOL=LF (or CRLF). Use one process per size for peak RSS.
+//! Optional environment variables: FOLBY_BENCH_MIB=8, FOLBY_BENCH_RUNS=5,
+//! FOLBY_BENCH_EOL=LF (or CRLF). Use one process per size for peak RSS.
 
 use super::*;
 use std::{env, fs, hint::black_box, time::Instant};
@@ -42,14 +42,14 @@ fn parameter(key: &str, default: usize, max: usize) -> usize {
 #[test]
 #[ignore = "runs repeated durable writes against temporary long documents"]
 fn benchmark_storage() {
-    let mib = parameter("QIYE_BENCH_MIB", 8, 28);
-    let runs = parameter("QIYE_BENCH_RUNS", 5, 20);
-    let crlf = env::var("QIYE_BENCH_EOL").is_ok_and(|s| s == "CRLF");
+    let mib = parameter("FOLBY_BENCH_MIB", 8, 28);
+    let runs = parameter("FOLBY_BENCH_RUNS", 5, 20);
+    let crlf = env::var("FOLBY_BENCH_EOL").is_ok_and(|s| s == "CRLF");
     let sandbox = tempfile::tempdir().unwrap();
     let store = Storage::new(sandbox.path().join("profile")).unwrap();
     let path = sandbox.path().join("长篇写作 🚲.md");
     {
-        let raw = "1. 栖页 Markdown 编辑器，长文中的一段话。**重点** and [links](./file.md) 🌿\n";
+        let raw = "1. Folby Markdown 编辑器，长文中的一段话。**重点** and [links](./file.md) 🌿\n";
         let line = if crlf {
             raw.replace('\n', "\r\n")
         } else {

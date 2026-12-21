@@ -79,7 +79,7 @@ function next() {
   try {
     worker ??= new Worker(new URL('./renderer.worker.ts', import.meta.url), {
       type: 'module',
-      name: 'qiye-mermaid',
+      name: 'folby-mermaid',
     })
     worker.onerror = (event) => {
       event.preventDefault()

@@ -24,7 +24,7 @@ def boundary_selection(window):
     document = Path.home() / "标记边界.md"
     original = "起 **词语**，终"
     document.write_text(original, encoding="utf-8")
-    command(os.environ["QIYE_BIN"], str(document))
+    command(os.environ["FOLBY_BIN"], str(document))
     wait_until(
         lambda: document.name in command("xdotool", "getwindowname", window),
         "open boundary document",

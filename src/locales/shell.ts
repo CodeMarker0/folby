@@ -152,7 +152,8 @@ export const shellMessages = {
   进入全屏: ['Enter full screen', 'フルスクリーンにする'],
   偏好设置: ['Settings', '設定'],
   写作指南: ['Writing Guide', '執筆ガイド'],
-  关于栖页: ['About Folby', 'Folby について'],
+  '在 GitHub 上点个 Star': ['Star Folby on GitHub', 'GitHub でスターを付ける'],
+  '关于 Folby': ['About Folby', 'Folby について'],
   切换标签页: ['Switch tabs', 'タブを切り替える'],
   重新打开关闭的文稿: ['Reopen closed tab', '閉じたタブを再度開く'],
   快速打开: ['Quick open', 'すぐに開く'],
@@ -169,7 +170,6 @@ export const shellMessages = {
   输入命令或查找快捷键: ['Search commands and shortcuts', 'コマンドやショートカットを検索'],
   跳转: ['Go', '移動'],
   无效的行号: ['Invalid line number', '行番号が無効です'],
-  '{app} · 栖页': ['{app}', '{app}'],
   '   ·   本地 Markdown 编辑器': ['   ·   Local Markdown editor', '   ·   ローカル Markdown エディタ'],
   '文稿和历史保存在本机。': [
     'Documents and history stay on this device.',
@@ -291,7 +291,7 @@ export const shellMessages = {
   一级至六级标题: ['Headings 1 to 6', '見出し 1～6'],
   请先保存文稿: ['Save the document first', '先に文書を保存してください'],
   '版本历史 · ': ['Version history · ', 'バージョン履歴 · '],
-  '暂无历史版本。下次保存更改前，栖页会保留一份旧版本。': [
+  '暂无历史版本。下次保存更改前，Folby 会保留一份旧版本。': [
     'No previous versions yet. Folby will keep a copy when you save your next change.',
     '履歴はまだありません。次に変更を保存するとき、以前の内容を残します。',
   ],

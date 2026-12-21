@@ -103,7 +103,7 @@ async fn blocking<T: Send + 'static>(
 pub fn data_root(app: &AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let exe = std::env::current_exe()?;
     if exe.with_extension("portable").is_file() {
-        return Ok(exe.with_file_name("QiyeData"));
+        return Ok(exe.with_file_name("FolbyData"));
     }
     Ok(app.path().app_local_data_dir()?)
 }
@@ -437,12 +437,12 @@ pub async fn starter_folder(
 }
 
 pub(crate) fn is_notebook_folder(name: &str) -> bool {
-    name == "栖页手记" || NOTEBOOKS.iter().any(|(_, folder, _)| *folder == name)
+    name == "Folby 手记" || NOTEBOOKS.iter().any(|(_, folder, _)| *folder == name)
 }
 
 fn samples(base: &Path, state: &Storage, lang: Locale) -> Response<String> {
     let (folder, files) = match lang {
-        Locale::Zh => ("栖页手记", SAMPLES),
+        Locale::Zh => ("Folby 手记", SAMPLES),
         Locale::Pack(i) => (NOTEBOOKS[i].1, NOTEBOOKS[i].2),
     };
     let root = base.join(folder);

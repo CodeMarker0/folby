@@ -18,7 +18,7 @@ const section =
 const long =
   '# 纸上笔记\n\nLinux smoke test\n' + (plain ? section.replace('##', 'xx') : section).repeat(14000)
 const files = ['短稿.md', '长稿.md'].map((name) => join(home, name))
-const data = ['# 早晨\n\n栖页', '\uFEFF' + long.replaceAll('\n', '\r\n')]
+const data = ['# 早晨\n\nFolby', '\uFEFF' + long.replaceAll('\n', '\r\n')]
 const report = {
   headings: plain ? 0 : 14000,
   units: long.length,

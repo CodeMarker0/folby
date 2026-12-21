@@ -95,7 +95,7 @@ def endurance(app, window, short, duration):
         payload = payload.replace(b"## ", b"xx ")
     dense.write_bytes(payload)
     docs = {path: path.read_bytes() for path in (short, dense)}
-    command(os.environ["QIYE_BIN"], str(dense))
+    command(os.environ["FOLBY_BIN"], str(dense))
     switch(window, dense)
     command("xdotool", "windowfocus", "--sync", window)
     previous = process_tree(app.pid)

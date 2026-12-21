@@ -298,7 +298,7 @@ pub(super) fn staging_path(path: &Path) -> Result<PathBuf> {
     } else {
         ".".into()
     };
-    Ok(parent(path)?.join(format!("{prefix}qiye-{}.tmp", unique())))
+    Ok(parent(path)?.join(format!("{prefix}folby-{}.tmp", unique())))
 }
 
 pub(super) fn read_record(path: &Path, limit: usize) -> Result<Vec<u8>> {

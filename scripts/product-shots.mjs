@@ -75,7 +75,7 @@ try {
   await snap('windows-preflight')
   await page.keyboard.press('Escape')
   await page.keyboard.press('F1')
-  await expect(page.locator('.tab.current')).toContainText('写作指南.md')
+  await expect(page.locator('.tab.current')).toHaveText('写作指南')
   await page.locator('.outline-item').filter({ hasText: '绘制流程图' }).click()
   await expect(page.locator('.qy-diagram[data-status=ready]')).toBeVisible({ timeout: 15000 })
   await page

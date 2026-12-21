@@ -1,4 +1,4 @@
-# Folby · 栖页
+# Folby
 
 **写好一篇，连图交稿。** Folby 是一款本地优先的桌面 Markdown 编辑器，用 Rust、Tauri 和 CodeMirror 构建。无需注册，文稿、草稿与历史保存在自己的设备上。
 
@@ -12,7 +12,7 @@
 
 ## 界面语言
 
-Folby 1.1.4 支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Português (Brasil) 和 Русский。
+Folby 支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Português (Brasil) 和 Русский。
 
 默认跟随系统，也可以在 **偏好设置 → 外观 → 界面语言** 中手动切换。按 F1 打开当前语言的入门指南。所有语言包随应用安装，可离线使用。
 
@@ -49,7 +49,7 @@ npm run desktop
 
 Windows 也可通过 GNU 工具链构建。安装 `stable-x86_64-pc-windows-gnu` 并把 WinLibs 的 x64 UCRT 编译器解压到 `.dev/mingw64/`，使 `.dev/mingw64/bin/gcc.exe` 存在。执行 `.\scripts\with-gnu.ps1 package`。便携运行时需保留配套的 WebView2 加载器。
 
-Linux 命令名 `qiye`、应用标识和便携版 `QiyeData` 目录沿用早期版本约定，以保留用户设置和历史。安装包按当前用户注册，切换版本前请先保存文稿并退出程序。
+从 1.1.4 或更早版本升级前，请另存草稿并备份个人文稿。1.1.5 采用新标识 `studio.folby.writer`，便携版数据目录为 `FolbyData`，设置、草稿和历史不会自动迁移。Linux 的包名和命令均为 `folby`。
 
 Windows 1.1.2 起，交互式卸载需要再次确认才会清除应用数据。示例笔记本、恢复草稿和历史版本都在应用数据目录中。升级前请将重要原稿保存在独立的文档目录。安装、覆盖升级、卸载测试及可选代码签名详见[分发验证](docs/TESTING.md#分发验证)。
 
@@ -68,7 +68,7 @@ Windows 1.1.2 起，交互式卸载需要再次确认才会清除应用数据。
 
 - 当前 Windows 版本没有发布者签名，尚未获 SignPath Foundation 批准或签名。
 - 发布页提供 SHA-256。自动更新使用独立的 Tauri 更新密钥，客户端校验下载内容和签名绑定的版本。测试版不会推送到正式更新通道。
-- [Privacy policy · 隐私政策](PRIVACY.md) 说明本地存储、图片传输和更新检查。在“偏好设置 → 存储”可关闭默认开启的自动更新。手动检查位于“关于栖页”。
+- [Privacy policy · 隐私政策](PRIVACY.md) 说明本地存储、图片传输和更新检查。在“偏好设置 → 存储”可关闭默认开启的自动更新。手动检查位于“关于 Folby”。
 - [发布与复测](docs/RELEASING.md) 说明跨平台工作流、密钥管理和安装测试。
 
 ## 许可

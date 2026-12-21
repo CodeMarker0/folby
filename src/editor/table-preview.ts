@@ -135,6 +135,7 @@ export function showCell(
       const widget = new ImageWidget(src, label, null, state.facet(editorOptions).resolveImage)
       const box = widget.toDOM(view)
       box.dataset.qyImageOffset = String(node.from - from)
+      box.dataset.qyImageLength = String(node.to - node.from)
       images.set(box, widget)
       return box
     }

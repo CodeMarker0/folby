@@ -7,8 +7,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
-const pinyin = 'qiyexiezuo'
-const committed = '栖页写作'
+const pinyin = 'zhongwenxiezuo'
+const committed = '中文写作'
 const interruption = Number(process.argv[3])
 if (
   !process.argv[2] ||
@@ -84,7 +84,7 @@ try {
           type, target: event.target === window ? 'window' : 'editor',
           focused: document.hasFocus(), active: document.activeElement === body,
           trusted: event.isTrusted,
-          data: 'qiyexiezuo'.startsWith(data) || data === '栖页写作' ? data : '[other]'
+          data: 'zhongwenxiezuo'.startsWith(data) || data === '中文写作' ? data : '[other]'
         })
       }, true)
     }

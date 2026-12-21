@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$Archive)
 $ErrorActionPreference='Stop'
 $Root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-if (Get-Process -Name qiye,Folby -ErrorAction SilentlyContinue) {
+if (Get-Process -Name Folby -ErrorAction SilentlyContinue) {
   throw 'Run with no active desktop editor on a test profile'
 }
 $Folder=Join-Path $Root ('.dev\portable-test-'+[Guid]::NewGuid().ToString('N'))
@@ -12,7 +12,7 @@ $Document=Join-Path $Folder $Title
 New-Item -ItemType Directory -Path $Folder | Out-Null
 Expand-Archive -LiteralPath $Archive -DestinationPath $Copy
 $Program=Join-Path $Copy 'Folby.exe'
-$State=Join-Path $Copy 'QiyeData'
+$State=Join-Path $Copy 'FolbyData'
 $Settings=Join-Path $State 'settings.json'
 foreach ($name in 'Folby.exe','WebView2Loader.dll') {
   if ($name -eq 'WebView2Loader.dll' -and !(Test-Path -LiteralPath "$Root\src-tauri\target\release\$name")) { continue }

@@ -60,7 +60,7 @@ def prepare(root, version):
                     name == 'package-lock.json' and stamped['packages']['']['version'] != version):
                 raise ValueError('Version not stamped')
         elif name.endswith(('Cargo.lock', 'Cargo.toml')):
-            package = 'name = "qiye"\nversion = "'
+            package = 'name = "folby"\nversion = "'
             text = text.replace(package + old + '"', package + version + '"', 1)
         elif name.startswith('docs/'):
             text = text.replace(f'Folby_{old}_', f'Folby_{version}_')

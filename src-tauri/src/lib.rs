@@ -65,6 +65,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             pdf::export_pdf,
             updates::check_update,
+            updates::restore_pending_update,
             updates::install_pending_update,
             hosting::upload_image,
             hosting::fetch_remote_image,
@@ -110,7 +111,7 @@ pub fn run() {
             storage::clear_history
         ])
         .build(tauri::generate_context!())
-        .expect("栖页启动失败");
+        .expect("Folby 启动失败");
     application.run(|_app, _event| {
         #[cfg(target_os = "macos")]
         macos::run_event(_app, _event);

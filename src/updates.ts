@@ -7,13 +7,12 @@ const startupDelay = 30_000
 
 interface UpdateHost {
   check: (download: boolean) => Promise<UpdateStatus>
-  install: () => Promise<void>
+  restore: () => Promise<UpdateStatus | null>
+  install: (version: string) => Promise<void>
   lastCheck: () => number
   remember: (time: number) => void
 }
 
-// Only a successful, normal quit can consume a staged download. A cancelled
-// close, lost network or a timer reaching its deadline cannot restart Folby.
 export class UpdateController {
   status: UpdateStatus = { state: 'idle' }
   private enabled = false
@@ -21,6 +20,7 @@ export class UpdateController {
   private due = Infinity
   private generation = 0
   private running = false
+  private restoring?: Promise<void>
   private observers = new Set<() => void>()
 
   constructor(private host: UpdateHost) {}
@@ -36,6 +36,21 @@ export class UpdateController {
     for (const render of this.observers) render()
   }
 
+  restore() {
+    if (this.running || this.status.state !== 'idle') return
+    const generation = this.generation
+    this.restoring ??= this.host
+      .restore()
+      .then((pending) => {
+        if (generation === this.generation && pending?.state === 'ready') this.set(pending)
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.restoring = undefined
+      })
+    return this.restoring
+  }
+
   configure(enabled: boolean) {
     if (enabled === this.enabled) return
     this.enabled = enabled
@@ -43,7 +58,7 @@ export class UpdateController {
     clearTimeout(this.timer)
     this.due = Infinity
     if (!enabled) {
-      this.set({ state: 'idle' })
+      if (this.status.state !== 'ready') this.set({ state: 'idle' })
       return
     }
     const last = this.host.lastCheck()
@@ -67,17 +82,16 @@ export class UpdateController {
 
   async check(download = this.enabled) {
     if (this.running) return
-    this.running = true
     const generation = this.generation
+    if (this.restoring) await this.restoring
+    if (this.running || generation !== this.generation) return
+    this.running = true
     const previous = this.status
     this.set({ state: 'checking' })
     try {
       const result = await this.host.check(download)
       if (generation !== this.generation) return
-      // Downloads are private to this session. A fresh launch should check
-      // again if the previous session exited before installation completed.
-      if (result.state === 'current') this.host.remember(Date.now())
-      else this.host.remember(0)
+      this.host.remember(result.state === 'current' || result.state === 'ready' ? Date.now() : 0)
       this.set(result)
     } catch {
       if (generation === this.generation)
@@ -89,12 +103,26 @@ export class UpdateController {
     }
   }
 
-  async afterQuit() {
+  stop() {
     this.generation++
     this.enabled = false
     clearTimeout(this.timer)
-    if (this.status.state !== 'ready') return
     this.set({ state: 'idle' })
-    await this.host.install()
+  }
+
+  async install(version: string, prepare: () => Promise<boolean>) {
+    const ready = this.status
+    if (this.running || ready.state !== 'ready' || ready.version !== version) return false
+    this.running = true
+    try {
+      // Never carry an installation request across a cancelled save or a later close.
+      if (!(await prepare()) || this.status !== ready) return false
+      this.stop()
+      await this.host.install(version)
+      return true
+    } finally {
+      this.running = false
+      if (this.enabled) this.wake()
+    }
   }
 }

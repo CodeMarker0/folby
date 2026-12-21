@@ -1,7 +1,7 @@
 # Restrict automation to a disposable Folby installation and a new file.
 param([int]$AppProcess,[string]$FileName,[string]$ExpectedName,[switch]$Cancel)
 $ErrorActionPreference='Stop'
-if((Get-Process -Id $AppProcess).ProcessName -notin @('qiye','Folby')){throw 'Unexpected test process'}
+if((Get-Process -Id $AppProcess).ProcessName -notin @('Folby')){throw 'Unexpected test process'}
 $Target=[IO.Path]::GetFullPath($FileName)
 $Expected=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\.dev\native-'))
 if(!$Target.StartsWith($Expected) -or (Test-Path -LiteralPath $Target)){throw 'Unsafe or existing test path'}

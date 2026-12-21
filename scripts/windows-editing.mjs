@@ -14,7 +14,7 @@ let running
 try {
   running = await launch(path)
   let { page, child } = running
-  await expect(page.locator('.tab.current')).toContainText('表格 与引用.md')
+  await expect(page.locator('.tab.current')).toHaveText('表格 与引用')
   await page.keyboard.press('Control+End')
   await page.keyboard.type('| a | b |')
   await page.keyboard.press('Enter')

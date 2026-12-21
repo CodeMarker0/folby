@@ -11,7 +11,7 @@ fn main() {
                 let marker = "%{!shared:%:if-exists(default-manifest.o%s)}";
                 if end.contains(marker) {
                     let path = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap())
-                        .join("qiye.specs");
+                        .join("folby.specs");
                     std::fs::write(&path, format!("*endfile:\n{}\n\n", end.replace(marker, "")))
                         .unwrap();
                     println!("cargo:rustc-link-arg=-specs={}", path.display());

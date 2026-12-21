@@ -27,6 +27,10 @@ interface Parts {
   loading: boolean
 }
 
+export function tabLabel(name: string) {
+  return name.replace(/^(.*\S)\.(?:md|markdown|mdown|mkdn?|mdx)$/i, '$1')
+}
+
 export class TabStrip {
   private readonly elements = new Map<Tab, Parts>()
   private readonly root = $('#tabs')
@@ -276,8 +280,9 @@ export class TabStrip {
       }
       const { row, name, close } = item
       if (row !== this.root.children[i]) this.root.insertBefore(row, this.root.children[i] ?? null)
-      if (translated || name.textContent !== tab.name) {
-        name.textContent = tab.name
+      const caption = tabLabel(tab.name)
+      if (translated || name.textContent !== caption || row.title !== (tab.path || tab.name)) {
+        name.textContent = caption
         label(close, tr('关闭 {name}', { name: tab.name }), 'Ctrl + W')
       }
       const saving = dirty(tab)

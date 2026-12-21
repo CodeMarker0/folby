@@ -27,7 +27,7 @@ const until = async (expression) => {
 const sample = async (label) => measure(app, label, child.pid)
 const visit = async (i) => {
   await evaluate("document.querySelectorAll('.tab')[" + i + '].click()')
-  await until("document.querySelector('.tab.current')?.textContent.includes('chapter-" + i + ".md')")
+  await until("document.querySelector('.tab.current')?.textContent === 'chapter-" + i + "'")
   await evaluate("document.querySelector('.cm-content').focus()")
 }
 try {

@@ -67,7 +67,7 @@ export const nativeMessages = {
   ],
   草稿标识无效: ['Invalid draft ID.', '下書きの ID が無効です。'],
   '草稿超过 32 MiB 上限': ['The draft exceeds 32 MiB.', '下書きが 32 MiB を超えています。'],
-  '草稿存储异常，请重新启动栖页': [
+  '草稿存储异常，请重新启动 Folby': [
     'Draft storage is unavailable. Restart Folby.',
     '下書きを保存できません。Folby を再起動してください。',
   ],
@@ -87,7 +87,7 @@ export const nativeMessages = {
     'This document is read-only. Save a copy instead.',
     '読み取り専用の文書です。別名で保存してください。',
   ],
-  '存储服务繁忙，请重新启动栖页': [
+  '存储服务繁忙，请重新启动 Folby': [
     'Storage is busy. Restart Folby.',
     'ストレージを使用できません。Folby を再起動してください。',
   ],
@@ -128,7 +128,7 @@ export const nativeMessages = {
   ],
   路径或文件名无效: ['Invalid path or filename.', 'パスまたはファイル名が無効です。'],
   目录不可用: ['The directory is unavailable.', 'ディレクトリを使用できません。'],
-  栖页启动失败: ['Folby could not start.', 'Folby を起動できませんでした。'],
+  'Folby 启动失败': ['Folby could not start.', 'Folby を起動できませんでした。'],
   '请将搜索内容缩短至 256 个字符以内': [
     'Use 256 characters or fewer for your search.',
     '検索語を 256 文字以内にしてください。',
@@ -156,7 +156,7 @@ export const nativeMessages = {
     'Bearer の接頭辞とスペースを除いたトークンだけを入力してください。',
   ],
   '设置必须为 JSON 对象': ['Settings must be a JSON object.', '設定には JSON オブジェクトが必要です。'],
-  '设置存储异常，请重新启动栖页': [
+  '设置存储异常，请重新启动 Folby': [
     'Settings storage is unavailable. Restart Folby.',
     '設定を保存できません。Folby を再起動してください。',
   ],
@@ -269,7 +269,7 @@ export const nativeMessages = {
     'ファイル名を UTF-8 で表現できません。',
   ],
   文件名无效: ['Invalid filename.', 'ファイル名が無効です。'],
-  '文件权限服务不可用，请重新启动栖页': [
+  '文件权限服务不可用，请重新启动 Folby': [
     'File permissions are unavailable. Restart Folby.',
     'ファイルのアクセス権を確認できません。Folby を再起動してください。',
   ],

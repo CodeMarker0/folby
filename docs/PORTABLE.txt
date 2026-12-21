@@ -1,4 +1,4 @@
-Folby · 栖页
+Folby
 Windows x64     简体中文   /   English   /   日本語
 
 简体中文
@@ -7,12 +7,14 @@ Windows x64     简体中文   /   English   /   日本語
 Ctrl + N 新建，按 Ctrl + S 保存。离线手册在 docs\Handbook_zh-CN.html。
 Windows 版未做发布者签名，运行需要 Microsoft Edge WebView2 运行时。
 
-请保留 Folby.portable 和所有随附文件。程序旁的 QiyeData 目录
+请保留 Folby.portable 和所有随附文件。程序旁的 FolbyData 目录
 保存偏好、草稿、快照和示例。文稿保存在你选择的位置。草稿和历史是
 本机明文。分享程序时请使用原始 ZIP，以免把个人资料一起发出去。
 
-升级时先保存文稿并完全退出。备份个人文稿和 QiyeData，再将新版解压
-到新目录。首次启动前，把备份的 QiyeData 复制到新程序旁。检查文稿、
+从 1.1.4 或更早版本升级时，请先另存草稿并备份旧目录。旧数据不会自动迁移。
+
+升级时先保存文稿并完全退出。备份个人文稿和 FolbyData，再将新版解压
+到新目录。首次启动前，把备份的 FolbyData 复制到新程序旁。检查文稿、
 图片和历史后再处理旧版本。
 
 
@@ -24,13 +26,16 @@ Open docs\Guide_en.html for offline help. The Windows build is unsigned
 and requires the Microsoft Edge WebView2 Runtime.
 
 Keep Folby.portable and all other bundled files in place. Settings,
-recovery drafts, snapshots and examples live in QiyeData. Documents stay
+recovery drafts, snapshots and examples live in FolbyData. Documents stay
 where you save them. Drafts and history are stored as plain text.
 Share the original ZIP to keep your personal files private.
 
+Moving from 1.1.4 or earlier? Save drafts as files and back up your old
+folder first. Data does not migrate automatically.
+
 To upgrade, save your work, quit Folby and back up your documents and
-QiyeData. Extract the new release to a separate folder. Copy the backup
-of QiyeData next to the new executable before the first launch. Check
+FolbyData. Extract the new release to a separate folder. Copy the backup
+of FolbyData next to the new executable before the first launch. Check
 your files, images and history before retiring the old copy.
 
 
@@ -42,12 +47,15 @@ F1 で執筆ガイドを開き、Ctrl + N で新規作成、Ctrl + S で保存�
 未署名です。Microsoft Edge WebView2 ランタイムが必要です。
 
 Folby.portable を含め、同梱ファイルの配置は変更しないでください。
-設定、復元用の下書き、履歴、サンプルは QiyeData に保存されます。文書の
+設定、復元用の下書き、履歴、サンプルは FolbyData に保存されます。文書の
 保存先は自分で選べます。下書きと履歴は平文です。個人データが含まれない
 よう、配布するときは元の ZIP を使用してください。
 
-更新時は文書を保存し、アプリを終了してから文書と QiyeData をバックアップ
-します。新版を別のフォルダに展開し、初回起動前にバックアップした QiyeData
+1.1.4 以前から更新する場合は、下書きを保存し、旧フォルダをバックアップ
+してください。データは自動で移行されません。
+
+更新時は文書を保存し、アプリを終了してから文書と FolbyData をバックアップ
+します。新版を別のフォルダに展開し、初回起動前にバックアップした FolbyData
 を新しい Folby.exe の隣にコピーします。旧版を削除する前に、文書、画像、
 履歴を確認してください。
 

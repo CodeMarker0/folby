@@ -26,7 +26,7 @@ try {
   await wait(400)
   await page.screenshot({ path: join(home, 'light.png') })
   record('WebView2, starter images, relative UTF-8 paths')
-  if (process.env.QIYE_TEST_EXPORT) {
+  if (process.env.FOLBY_TEST_EXPORT) {
     const htmlPath = join(home, '实际导出.html')
     await button(page, '导出').click()
     await page.getByRole('menuitem', { name: '导出 HTML' }).click()
@@ -81,7 +81,7 @@ try {
   await wait(300)
   await page.screenshot({ path: join(home, 'dark.png') })
   await button(page, '切换主题').click()
-  if (process.env.QIYE_TEST_EXPORT) {
+  if (process.env.FOLBY_TEST_EXPORT) {
     const newPath = join(home, '中文 文件.md')
     await page.keyboard.press('Control+n')
     await page.keyboard.insertText('# 今天写Rust代码,明天读书。')
@@ -101,7 +101,7 @@ try {
       ],
       { windowsHide: true, timeout: 16500, stdio: 'inherit' },
     )
-    await expect(page.locator('.tab.current')).toContainText('中文 文件.md')
+    await expect(page.locator('.tab.current')).toHaveText('中文 文件')
     await expect(page.locator('#state')).toHaveText('已保存')
     assert.equal(await readFile(newPath, 'utf8'), '# 今天写 Rust 代码，明天读书。')
     await page.keyboard.press('Control+w')
@@ -110,7 +110,7 @@ try {
     await page.keyboard.press('Control+Shift+f')
     await page.getByRole('textbox', { name: '全文搜索' }).fill('小王子')
     await page.locator('.folder-search mark').first().click()
-    await expect(page.locator('.tab.current')).toContainText('阅读清单.md')
+    await expect(page.locator('.tab.current')).toHaveText('阅读清单')
     await expect(page.locator('.stat-text')).toContainText('选中 3 字')
     await page.keyboard.press('Control+w')
     await expect(page.locator('.tab')).toHaveCount(1)
@@ -161,7 +161,7 @@ try {
   await writeFile(fromShell, '\ufeff# 中文测试\r\n\r\nUTF-8 和 CRLF\r\n')
   proc = await launch(fromShell)
   ;({ page, child } = proc)
-  await expect(page.locator('.tab.current')).toContainText('打开 测试.md')
+  await expect(page.locator('.tab.current')).toHaveText('打开 测试')
   await page.locator('.cm-content').click()
   await page.keyboard.press('Control+End')
   await page.keyboard.insertText('附录')
@@ -170,21 +170,21 @@ try {
   assert((await readFile(fromShell, 'utf8')).startsWith('\ufeff# 中文测试\r\n\r\nUTF-8 和 CRLF\r\n'))
   const second = spawn(exe, [join(root, '语法速查.md')], { windowsHide: true })
   await waitUntilExit(second)
-  await expect(page.locator('.tab.current')).toContainText('语法速查.md')
+  await expect(page.locator('.tab.current')).toHaveText('语法速查')
   record('Shell path, BOM, CRLF and forwarding a second launch')
   await button(page, '关闭窗口').click()
   await waitUntilExit(child)
-  if (process.env.QIYE_TEST_BENCH) {
+  if (process.env.FOLBY_TEST_BENCH) {
     const longPath = join(home, '压力测试.md')
     const source = Array.from(
       { length: 400 },
       (_, i) =>
-        '# 第 ' + i + ' 节\n\n' + '栖页以纯文本保存文稿。Keep writing **Markdown**.\n\n'.repeat(50),
+        '# 第 ' + i + ' 节\n\n' + 'Folby以纯文本保存文稿。Keep writing **Markdown**.\n\n'.repeat(50),
     ).join('')
     await writeFile(longPath, source)
     proc = await launch(longPath)
     ;({ page, child } = proc)
-    await expect(page.locator('.tab.current')).toContainText('压力测试.md')
+    await expect(page.locator('.tab.current')).toHaveText('压力测试')
     await page.locator('.cm-content').click({ position: { x: 220, y: 155 } })
     await page.keyboard.press('Control+End')
     await wait(500)
@@ -216,7 +216,7 @@ try {
     await button(page, '关闭窗口').click()
     await waitUntilExit(child)
   }
-  if (process.env.QIYE_TEST_EXPORT) {
+  if (process.env.FOLBY_TEST_EXPORT) {
     proc = await launch(join(root, '语法速查.md'))
     await wait(900)
     const printing = proc.page.keyboard.press('Control+Alt+p').catch(() => {})
