@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { ensureFirstPaint } from './paint'
 
 function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true })
@@ -45,6 +46,7 @@ test('关闭未保存文稿时可取消或主动丢弃', async ({ page }) => {
 })
 test('斜杠菜单使用键盘插入，表格选择器和源码视图', async ({ page }) => {
   await page.keyboard.press('Control+n')
+  await ensureFirstPaint(page)
   await page.keyboard.type('/')
   await expect(page.locator('.slash')).toBeVisible()
   await page.keyboard.press('ArrowDown')

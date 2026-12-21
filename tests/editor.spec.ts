@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { ensureFirstPaint } from './paint'
 import type { MarkdownEditor } from '../src/editor'
 import { compositionDriver } from './editor.ime'
 import { profileEditor } from './editor.profile'
@@ -1097,6 +1098,7 @@ test('long fences and large tables preserve context, selection and undo in their
   const rows = '| 测试 | **标记** |\n'.repeat(7000)
   const doc = '## 章\n\n~~~js\n' + body + '~~~\n\n| 主题 | 内容 |\n|---|---|\n' + rows + '\n## 末尾\n'
   await start(page, doc)
+  await ensureFirstPaint(page)
   await watchDeltas(page)
   const codeOffset = doc.indexOf(body) + Math.floor(body.length / 2)
   const tableOffset = doc.indexOf(rows) + Math.floor(rows.length / 2)
