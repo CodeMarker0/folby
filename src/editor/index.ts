@@ -524,6 +524,8 @@ export class MarkdownEditor {
     }
     this.view.dispatch({ effects, selection: cell, userEvent: cell ? 'select.layout' : undefined })
     if (languageChanged && reading) this.view.dispatch({ effects: reading })
+    // CSS font and line-height changes can reflow text without resizing the editor.
+    this.view.requestMeasure()
     if (cell) this.view.focus()
     if (previousQuery) {
       showSearch(this.view, false)
