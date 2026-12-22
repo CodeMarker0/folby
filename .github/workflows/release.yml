@@ -65,7 +65,8 @@ jobs:
         include:
           - {os: windows-latest, name: windows}
           - {os: ubuntu-22.04, name: linux}
-          - os: ${{ inputs.rebuild_on_intel && 'macos-15-intel' || 'macos-15' }}
+          # Tag builds use the same runner as verified rebuilds. Both produce universal apps.
+          - os: ${{ (github.event_name == 'push' || inputs.rebuild_on_intel) && 'macos-15-intel' || 'macos-15' }}
             name: macos
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
