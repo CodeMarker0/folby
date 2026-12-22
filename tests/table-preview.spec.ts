@@ -322,13 +322,15 @@ test('cell images, reference aliases and math share body behavior while clicks e
   const table = page.locator('.qy-table')
   await expect(table.locator('img[src]')).toHaveCount(3)
   await expect(table.locator('img').first()).toHaveAttribute('alt', '山')
+  await expect(table.locator('img').nth(1)).toHaveAttribute('alt', '湖')
   await expect(table.locator('img').last()).toHaveAttribute('alt', '')
   await expect(table.locator('.katex annotation')).toHaveText(['x^2', '\\frac{a}{b}', '|x-y|'])
   await expect(table.locator('.qy-quote .katex-display')).toHaveCount(1)
   expect(await table.locator('.qy-math-block').evaluate((el) => getComputedStyle(el).overflowY)).toBe(
     'hidden',
   )
-  expect(await activeImages(page)).toEqual(['图 集/雪.png', 'lake.png', png])
+  // Reference definitions can resolve after inline images.
+  expect((await activeImages(page)).sort()).toEqual(['图 集/雪.png', 'lake.png', png].sort())
   const image = table.locator('img[alt="湖"]')
   await image.click({ modifiers: ['Control'] })
   expect(await events(page)).toEqual(['#湖'])

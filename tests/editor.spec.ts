@@ -167,6 +167,7 @@ test('live typography, task history and lossless source switching', async ({ pag
     '<img src=x onerror="window.untrustedHTML=true">',
   ].join('\n')
   await start(page, doc)
+  await ensureFirstPaint(page)
   const heading = page.locator('.qy-h1')
   await expect(heading).toHaveText('中文标题')
   await expect(page.locator('.qy-strong')).toHaveText('加粗')
