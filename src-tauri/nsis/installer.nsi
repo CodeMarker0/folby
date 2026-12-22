@@ -424,8 +424,18 @@ Function .onInstSuccess
     ${GetParameters} $InstallerArgs
     ${GetOptions} $InstallerArgs "/R" $LaunchArgs
     ${IfNot} ${Errors}
-      ${GetOptions} $InstallerArgs "/ARGS" $LaunchArgs
-      nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" "$LaunchArgs"
+      ${If} $UpdateMode = 1
+        ; Restore the last session instead of replaying the original shell arguments.
+        Call RunMainBinary
+      ${Else}
+        ${GetOptions} $InstallerArgs "/ARGS" $LaunchArgs
+        nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" "$LaunchArgs"
+      ${EndIf}
+    ${ElseIf} $PreviousInstallDir != ""
+    ${AndIf} $InstallerArgs == "/S /UPDATE"
+    ${AndIf} $EXEFILE == "${PRODUCTNAME}-${VERSION}-installer.exe"
+      ; Up to 1.1.6 the in-app updater omitted /R. Keep unattended installs silent.
+      Call RunMainBinary
     ${EndIf}
   ${EndIf}
 FunctionEnd

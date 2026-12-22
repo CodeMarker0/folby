@@ -103,6 +103,23 @@ it('does not apply an abandoned request when later leaving normally', async () =
   updates.stop()
   expect(install).not.toHaveBeenCalled()
 })
+it('reports installation failure without ending the session or changing the update preference', async () => {
+  for (const enabled of [true, false]) {
+    const { updates, check, install } = fixture()
+    updates.configure(enabled)
+    check.mockResolvedValue({ state: 'ready', version: '2.0.0' })
+    await updates.check(true)
+    install.mockRejectedValueOnce(Error('installer failed'))
+    await expect(updates.install('2.0.0', async () => true)).rejects.toThrow('installer failed')
+    expect(updates.status).toEqual({ state: 'failed' })
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(check).toHaveBeenCalledTimes(enabled ? 2 : 1)
+    expect(install).toHaveBeenCalledTimes(1)
+    await updates.check(true)
+    expect(await updates.install('2.0.0', async () => true)).toBe(true)
+    expect(install).toHaveBeenCalledTimes(2)
+  }
+})
 it('recovers a verified download offline without installing or downloading twice', async () => {
   const { updates, restore, install, check } = fixture(Date.now())
   const ready = { state: 'ready', version: '2.0.0' } as const

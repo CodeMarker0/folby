@@ -6,13 +6,13 @@ Folby edits local Markdown files. Your text, recovery drafts and version history
 
 Microsoft Store manages updates for the Store edition. Store and GitHub builds keep separate settings, drafts and history. Both open the same Markdown files. Save your documents outside the app folder before resetting or removing the app.
 
-On Windows x64, run `Folby_1.1.6_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep `Folby.portable` and all bundled files in place. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
+On Windows x64, run `Folby_1.1.7_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep `Folby.portable` and all bundled files in place. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
 
 **Windows upgrades and removal** Save your work and close all copies of Folby, including portable ones. Run the new installer in the same location. The installer and uninstaller stop if the editor is still open in your session. A normal uninstall keeps local data. If you select **Delete the application data** and confirm, the entire starter notebook, including your own files there, recovery drafts, history and settings will be permanently deleted. Save important files to your Documents folder first. Choose **No** to keep your data and continue uninstalling.
 
-On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.6_amd64.deb` and run `folby`. The universal macOS DMG targets macOS 13.3 and later. The macOS build has no Developer ID signature or notarization.
+On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.7_amd64.deb` and run `folby`. The universal macOS DMG targets macOS 13.3 and later. The macOS build has no Developer ID signature or notarization.
 
-**Updates** Installed copies check for new releases and verify the download. Select **Install update** in the menu, Settings or About when ready. Quitting alone leaves the update pending. Portable copies offer a download link. Turn automatic checks off in Settings → Storage.
+**Updates** Installed copies check for new releases and verify the download. Select **Install update** in the menu, Settings or About when ready. After installation Folby reopens and follows your session restore preferences. Quitting alone leaves the update pending. Portable copies offer a download link. Turn automatic checks off in Settings → Storage.
 
 After three backticks, type a language such as py and press Tab to complete it. Use Alt + Down inside a code block to change the language. Backspace removes both ends of an empty block. Line numbers restart at 1 in each block and stay out of copied code. Press Ctrl + Enter to continue on the line after the closing fence.
 

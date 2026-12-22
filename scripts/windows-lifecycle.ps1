@@ -95,6 +95,40 @@ function Test-Editor([string]$Phase, [string]$Version) {
   Check-Binary $Data
   Start-Sleep -Milliseconds 600
 }
+function Test-UpdateRelaunch {
+  $active = Join-Path $HomeDir 'current.md'
+  Set-Content -LiteralPath $active -Value '# Current document' -Encoding utf8
+  $initial = Start-Process -FilePath $Exe -ArgumentList ('"'+$active+'"') -WindowStyle Hidden -PassThru
+  function Assert-RestoredEditor {
+    for ($i=0; $i -lt 100; $i++) {
+      Start-Sleep -Milliseconds 200
+      $apps = @(Get-Process -Name $Name -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe })
+      if ($apps.Count -eq 1 -and $apps[0].MainWindowTitle -like 'current.md *') { break }
+    }
+    if ($apps.Count -ne 1 -or $apps[0].MainWindowTitle -notlike 'current.md *') {
+      throw 'Expected one editor with the previously active document'
+    }
+    if (!$apps[0].CloseMainWindow() -or !$apps[0].WaitForExit(15000)) { throw 'Editor did not close' }
+    $s = Get-Content -Raw -LiteralPath "$Data\settings.json" | ConvertFrom-Json
+    if ($s.active -ne $active -or $s.opened.Count -lt 2) { throw 'Session not restored' }
+  }
+  Assert-RestoredEditor
+  if (!$initial.HasExited) { throw 'Seed editor still open' }
+  $legacy = Join-Path $HomeDir "$Name-$Latest-installer.exe"
+  Copy-Item -LiteralPath "$Work\$Latest.exe" -Destination $legacy
+  foreach ($case in @(
+    @{setup=$legacy; args='/S /UPDATE'},
+    @{setup="$Work\$Latest.exe"; args=('/S /UPDATE /R /ARGS "'+$Keep+'"')},
+    @{setup="$Work\$Latest.exe"; args='/P /UPDATE /R /ARGS'}
+  )) {
+    # Wait for the installer only. Its new editor should stay open.
+    $job = Start-Process -FilePath $case.setup -ArgumentList $case.args -WindowStyle Hidden -PassThru
+    if (!$job.WaitForExit(45000) -or $job.ExitCode) { throw 'Updater installation failed' }
+    Assert-RestoredEditor
+    Assert-Install $Latest
+  }
+  Write-Output 'Verified pre-1.1.7 and current updater relaunch and restored tabs'
+}
 function Remove-TestInstall([bool]$Reset) {
   Assert-Install $Latest
   $Options = if ($Reset) { '/S /DELETEAPPDATA' } else { '/S' }
@@ -160,6 +194,7 @@ try {
   Invoke-Package "$Work\$Latest.exe" "/S /NS /D=$Dir"
   Assert-Install $Latest
   Test-Editor reopen $Latest
+  if ([version]($Latest.Split('-')[0]) -ge [version]'1.1.7') { Test-UpdateRelaunch }
   Remove-TestInstall $true
   foreach ($Type in $Types) {
     Remove-ItemProperty -LiteralPath $Type -Name "Other$RunId.Markdown"

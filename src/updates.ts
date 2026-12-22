@@ -117,8 +117,15 @@ export class UpdateController {
     try {
       // Never carry an installation request across a cancelled save or a later close.
       if (!(await prepare()) || this.status !== ready) return false
+      const enabled = this.enabled
       this.stop()
-      await this.host.install(version)
+      try {
+        await this.host.install(version)
+      } catch (error) {
+        this.configure(enabled)
+        this.set({ state: 'failed' })
+        throw error
+      }
       return true
     } finally {
       this.running = false

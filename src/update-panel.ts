@@ -14,10 +14,7 @@ const controller = new UpdateController({
     try {
       await call('install_pending_update', { version })
     } catch {
-      // Saving and draft disposal are already complete. Report the failure on next launch.
-      try {
-        localStorage.setItem('folby.update.failed', '1')
-      } catch {}
+      throw Error(tr('更新未完成，将保留当前版本。'))
     }
   },
   lastCheck: () => {

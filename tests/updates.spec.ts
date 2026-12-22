@@ -74,6 +74,41 @@ test('offline errors can be retried, downloads stay pending without replacing ed
   await expect(page.locator('.app-menu')).not.toHaveClass(/update-ready/)
 })
 
+test('a failed installer leaves the active tab editable and the update retryable', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      testImageHandlers: new Map<string, () => unknown>([
+        ['check_update', () => ({ state: 'ready', version: '2.0.0' })],
+        [
+          'install_pending_update',
+          () => {
+            throw Error('launch failed')
+          },
+        ],
+      ]),
+    })
+  })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true')
+  await page.keyboard.press('Control+n')
+  await page.keyboard.insertText('还在编辑')
+  await page.locator('.app-menu').click()
+  await page.getByRole('menuitem', { name: '关于 Folby' }).click()
+  await page.getByRole('button', { name: '检查更新' }).click()
+  await page.getByRole('button', { name: '安装更新' }).click()
+  await page.getByRole('button', { name: '不保存', exact: true }).click()
+  await expect(page.locator('.toast')).toContainText('更新未完成')
+  await page.locator('.cm-content').focus()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.insertText('，接着写')
+  await expect(page.locator('.cm-content')).toContainText('还在编辑，接着写')
+  await expect(page.locator('.tab')).toHaveCount(2)
+  await page.keyboard.press('Control+,')
+  await page.getByRole('tab', { name: '存储' }).click()
+  await page.getByRole('button', { name: '重试' }).click()
+  await expect(page.getByRole('button', { name: '安装更新' })).toBeEnabled()
+})
+
 test('a portable copy only offers the public release link', async ({ page }) => {
   await page.addInitScript(() => {
     Object.assign(window, {

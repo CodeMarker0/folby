@@ -108,7 +108,7 @@ fn release<R: tauri::Runtime>(
     let update = app
         .updater_builder()
         .target(platform)
-        .restart_after_install(false)
+        .restart_after_install(true)
         .build()
         .map_err(|_| "config")?
         .restore_update(raw)
@@ -389,13 +389,19 @@ pub async fn install_pending_update(
     } = pending
         .take_if(|p| p.update.version == version)
         .ok_or("missing")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), &'static str> {
         let bytes = payload(&mut package, offset).ok_or("storage")?;
         drop(package);
         // On Windows the installer can exit the process directly.
         crate::storage::window::save(&app);
         // Tauri rechecks the signature and signed version before installation.
-        update.install(bytes).map_err(|_| "install")
+        update.install(bytes).map_err(|_| "install")?;
+        // On Windows the updater exits this process and NSIS handles relaunch.
+        if cfg!(windows) {
+            Ok(())
+        } else {
+            app.restart()
+        }
     })
     .await
     .map_err(|_| "install")?
