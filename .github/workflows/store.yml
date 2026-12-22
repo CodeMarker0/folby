@@ -1,0 +1,173 @@
+name: Microsoft Store
+on:
+  workflow_run:
+    workflows: ['Release Folby']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable release tag, e.g. v1.1.6
+        required: true
+        type: string
+      mode:
+        type: choice
+        description: Build only, verify Partner Center access, or submit this release
+        default: package
+        options: [package, verify, submit]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: folby-microsoft-store
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: >-
+      github.repository == 'CodeMarker0/folby' && github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success' &&
+      !contains(github.event.workflow_run.head_branch, '-')))
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      mode: ${{ steps.source.outputs.mode }}
+      digest: ${{ steps.msix.outputs.digest }}
+      tag: ${{ steps.source.outputs.tag }}
+    env:
+      FOLBY_STORE_IDENTITY: ${{ vars.FOLBY_STORE_IDENTITY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release and check out the exact tagged source
+        id: source
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          MODE: ${{ inputs.mode || 'submit' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version=$(python scripts/tag_release.py version "$TAG" | tr -d '\r')
+          sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          git merge-base --is-ancestor "$sha" origin/master
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            test "$EXPECTED_SHA" = "$sha"
+          fi
+          test "$(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+          python scripts/test_submit_store.py
+          git worktree add --detach .dev/ref "$sha"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .dev/ref/package-lock.json
+      - name: Package and test the Microsoft Store edition
+        id: msix
+        working-directory: .dev/ref
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:FOLBY_STORE_IDENTITY) { throw 'Missing FOLBY_STORE_IDENTITY repository variable' }
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Where-Object { Test-Path (Join-Path $_.DirectoryName 'makepri.exe') } |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (!$sdk) { throw 'Missing Windows SDK' }
+          New-Item -ItemType Directory -Path .dev -Force | Out-Null
+          $env:FOLBY_STORE_IDENTITY | Set-Content .dev/identity.json -Encoding utf8
+          $tag = '${{ steps.source.outputs.tag }}'
+          $version = '${{ steps.source.outputs.version }}'
+          python scripts/tag_release.py prepare $tag
+          if ($LASTEXITCODE) { throw 'Version mismatch' }
+          npm ci
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }
+          python scripts/test_store.py
+          if ($LASTEXITCODE) { throw 'Manifest checks failed' }
+          python scripts/store.py --identity .dev/identity.json --sdk $sdk.DirectoryName
+          if ($LASTEXITCODE) { throw 'MSIX build failed' }
+          $file = "release/Folby-$version-Store/Folby_${version}_x64.msix"
+          python ../../scripts/submit_store.py $file $version --offline
+          if ($LASTEXITCODE) { throw 'Package verification failed' }
+          & $sdk.FullName unpack /p $file /d .dev/unpacked /o
+          if ($LASTEXITCODE) { throw 'MSIX extraction failed' }
+          node scripts/windows-store.mjs .dev/unpacked
+          if ($LASTEXITCODE) { throw 'Desktop smoke test failed' }
+          "digest=$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Folby-Store-${{ steps.source.outputs.version }}
+          path: .dev/ref/release/Folby-*-Store/*.msix
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - name: Record delivery mode
+        shell: bash
+        env:
+          READY: ${{ vars.FOLBY_STORE_TENANT_ID != '' && vars.FOLBY_STORE_CLIENT_ID != '' }}
+          MODE: ${{ steps.source.outputs.mode }}
+        run: |
+          if [[ "$MODE" == package ]]; then
+            echo "Package only. No submission requested." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$READY" != true ]]; then
+            echo "::warning::MSIX built. Microsoft Entra is not configured. No Store submission was made."
+            echo "Package only. Configure Microsoft Entra and rerun with submit." >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+          fi
+
+  submit:
+    needs: package
+    if: >-
+      needs.package.outputs.mode != 'package' &&
+      vars.FOLBY_STORE_TENANT_ID != '' && vars.FOLBY_STORE_CLIENT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: microsoft-store
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Folby-Store-${{ needs.package.outputs.version }}
+          path: incoming
+      - name: Require an intact package and the latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.package.outputs.tag }}
+          VERSION: ${{ needs.package.outputs.version }}
+          DIGEST: ${{ needs.package.outputs.digest }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view --json tagName --jq .tagName)" = "$TAG"
+          echo "$DIGEST  incoming/Folby_${VERSION}_x64.msix" | sha256sum -c -
+          python scripts/test_submit_store.py
+      - uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
+        with:
+          client-id: ${{ vars.FOLBY_STORE_CLIENT_ID }}
+          tenant-id: ${{ vars.FOLBY_STORE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Check or submit the update
+        env:
+          FOLBY_STORE_IDENTITY: ${{ vars.FOLBY_STORE_IDENTITY }}
+          VERSION: ${{ needs.package.outputs.version }}
+          MODE: ${{ needs.package.outputs.mode }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$MODE" == submit ]]; then args+=(--submit); fi
+          python scripts/submit_store.py "incoming/Folby_${VERSION}_x64.msix" "$VERSION" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
