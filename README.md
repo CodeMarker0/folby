@@ -44,6 +44,7 @@ npm run desktop
 | 平台 | 构建方式 |
 | --- | --- |
 | Windows x64 | 安装 Visual Studio C++ 桌面工具、Windows SDK 和 WebView2 后运行 `npm run package`。安装程序输出到 `src-tauri/target/release/bundle/nsis/`。 |
+| Microsoft Store x64 | 在 Windows 上使用 [MSIX 构建说明](docs/STORE.md)。商店版单独保存应用数据，由商店管理更新。 |
 | Linux x86-64 | 安装 GTK 3、WebKitGTK 4.1 等依赖，使用 `python3 scripts/linux/build.py` 生成 deb 包，详见 [Linux 说明](docs/LINUX.md)。 |
 | macOS 13.3+ | 安装 Xcode 命令行工具，在 Mac 上执行 `npx tauri build --bundles app,dmg`。签名、公证和实机验证需要单独完成。 |
 

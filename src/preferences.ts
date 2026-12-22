@@ -21,7 +21,7 @@ import { call } from './host'
 import type { Session } from './session'
 import { defaults, type Settings } from './document'
 
-import { updatePanel } from './update-panel'
+import { storeBuild, updatePanel } from './update-panel'
 import { imagePreferences } from './image-preferences'
 export function preferences(
   session: Session,
@@ -281,7 +281,7 @@ export function preferences(
   toggle('autosave', tr('自动保存'), tr('停笔 2 秒后保存已有文件'))
   content.append(el('div', 'privacy-note', tr('草稿和每篇最多 40 个历史版本保存在本机，未经加密。')))
   content.append(el('h3', '', tr('软件更新')))
-  toggle('autoUpdate', tr('自动更新')).classList.add('update-switch')
+  if (!storeBuild) toggle('autoUpdate', tr('自动更新')).classList.add('update-switch')
   content.append(updatePanel(root))
   content.append(el('h3', '', tr('本地数据')))
   add(

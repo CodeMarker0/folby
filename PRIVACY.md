@@ -1,6 +1,6 @@
 # Folby 隐私政策 · Privacy policy
 
-适用于 Folby 1.1.3 正式版及后续沿用本政策的版本。2026-12-20 更新。
+适用于 Folby 1.1.6 和后续沿用本政策的版本。2026-12-22 更新。
 
 ## 本地文件
 
@@ -10,7 +10,9 @@ Folby 不要求账号，没有内置广告、行为分析或自动崩溃上传�
 
 ## 网络请求
 
-**更新。** 安装版和便携版默认定期向 GitHub Releases 检查正式版本。最近一次成功检查的时间戳保存在本机。可在“偏好设置 → 存储 → 自动更新”关闭，或在“关于”手动检查。安装版可在本机暂存一份通过签名校验的更新包。只有点击“安装更新”才会安装。GitHub 及其分发服务会收到 IP 地址、请求时间、用户代理和请求的资源路径。更新请求不发送文稿、路径、图床令牌或设备标识。参阅 [GitHub 隐私声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)。
+**Microsoft Store 版。** 此版本使用独立的本地数据目录，由 Microsoft Store 管理安装和更新。Folby 不会向 GitHub 查询或下载更新。卸载商店应用或重置其数据前，请把个人文稿另存到应用目录以外。Microsoft Store 的分发服务适用 [Microsoft 隐私声明](https://privacy.microsoft.com/privacystatement)。
+
+**GitHub 发行版。** 安装版和便携版默认定期向 GitHub Releases 检查正式版本。最近一次成功检查的时间戳保存在本机。可在“偏好设置 → 存储 → 自动更新”关闭，或在“关于”手动检查。安装版可在本机暂存一份通过签名校验的更新包。只有点击“安装更新”才会安装。GitHub 及其分发服务会收到 IP 地址、请求时间、用户代理和请求的资源路径。更新请求不发送文稿、路径、图床令牌或设备标识。参阅 [GitHub 隐私声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)。
 
 **图片预览**　实时排版时，正文和表格中的公网 HTTPS 图片接近可见区域就会自动加载。图片服务器可以看到你的 IP 地址、请求时间和图片路径（含查询参数）。带唯一标识的链接可能被用来跟踪阅读行为。请求不带浏览器 Cookie、文稿路径或图床令牌，不跟随重定向。连接失败时最多自动重试一次，恢复联网后会重新加载失败的可见图片。切换文稿时清空临时预览。打开来源不明的文件前，可在“偏好设置 → 图片”关闭“自动加载网络图片”。
 
@@ -24,7 +26,11 @@ Folby 不要求账号，没有内置广告、行为分析或自动崩溃上传�
 
 ## English summary
 
-Folby stores documents, settings, recent paths, drafts and history locally without extra app-level encryption. There is no Folby account, analytics, advertising or automatic crash upload. GitHub receives ordinary network request metadata for stable release checks and downloads. Automatic checks are enabled by default and can be disabled in **Settings → Storage → Automatic updates**. Checks do not send manuscript text, local paths, credentials or device identifiers.
+Folby stores documents, settings, recent paths, drafts and history locally without extra app-level encryption. There is no Folby account, analytics, advertising or automatic crash upload.
+
+The Microsoft Store edition has its own local profile. Microsoft Store manages installation and updates under the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement). Folby does not contact GitHub for updates in this edition. Back up documents outside the app folder before you reset or uninstall it.
+
+For builds distributed on GitHub, GitHub receives ordinary network request metadata for stable release checks and downloads. Automatic checks are enabled by default and can be disabled in **Settings → Storage → Automatic updates**. Checks do not send manuscript text, local paths, credentials or device identifiers.
 
 Public HTTPS images load automatically near the viewport. Hosts receive your IP, request time and the image path including query parameters. Unique URLs can track when a document is viewed. Requests omit browser cookies and upload tokens and do not follow redirects. A failed connection can be retried once. Failed previews can reload when connectivity returns. Disable **Settings → Image → Load remote images automatically** before opening untrusted documents.
 

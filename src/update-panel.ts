@@ -6,6 +6,7 @@ import { UpdateController, type UpdateStatus } from './updates'
 import './update-panel.css'
 
 const stamp = 'folby.update.last'
+export const storeBuild = import.meta.env.MODE === 'store'
 const controller = new UpdateController({
   check: (download) => call<UpdateStatus>('check_update', { download }),
   restore: () => call<UpdateStatus | null>('restore_pending_update'),
@@ -36,12 +37,13 @@ const controller = new UpdateController({
 })
 
 export function configureUpdates(enabled: boolean) {
-  controller.configure(desktop && enabled)
+  controller.configure(desktop && !storeBuild && enabled)
 }
 
 let requestInstall: (version: string) => Promise<void>
 
 export function watchUpdates(button: HTMLElement, install: typeof requestInstall) {
+  if (storeBuild) return
   requestInstall = install
   controller.observe(() => button.classList.toggle('update-ready', controller.status.state === 'ready'))
   if (!desktop) return
@@ -68,6 +70,7 @@ export const installUpdate = (version: string, prepare: () => Promise<boolean>) 
   controller.install(version, prepare)
 
 export function updatePanel(root: HTMLDialogElement) {
+  if (storeBuild) return el('small', '', 'Microsoft Store')
   const panel = el('div', 'update-panel')
   const label = el('span')
   label.setAttribute('role', 'status')

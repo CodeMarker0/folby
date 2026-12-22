@@ -91,8 +91,12 @@ fn announced(raw: &serde_json::Value, current: &Version) -> Result<Option<Versio
     )
 }
 
+fn direct_distribution(identifier: &str) -> bool {
+    identifier == "studio.folby.writer"
+}
+
 fn production(app: &AppHandle) -> bool {
-    app.config().identifier == "studio.folby.writer" && !cfg!(debug_assertions)
+    direct_distribution(&app.config().identifier) && !cfg!(debug_assertions)
 }
 
 fn release<R: tauri::Runtime>(
@@ -374,6 +378,9 @@ pub async fn install_pending_update(
     updates: State<'_, Updates>,
     version: String,
 ) -> Result<(), &'static str> {
+    if !production(&app) {
+        return Err("unavailable");
+    }
     let mut pending = updates.pending.try_lock().map_err(|_| "busy")?;
     let Pending {
         update,
@@ -397,6 +404,17 @@ pub async fn install_pending_update(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_direct_builds_can_update_outside_the_store() {
+        let direct: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let store: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.store.conf.json")).unwrap();
+        assert!(direct_distribution(direct["identifier"].as_str().unwrap()));
+        assert!(!direct_distribution(store["identifier"].as_str().unwrap()));
+        assert!(!direct_distribution("studio.folby.writer.qa"));
+    }
 
     // Inert test data signed with a disposable key using Tauri's CLI.
     // Exercise the same public verifier used on download and install.

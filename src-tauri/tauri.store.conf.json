@@ -1,0 +1,7 @@
+{
+  "identifier": "studio.folby.writer.store",
+  "build": {
+    "beforeBuildCommand": "npm run build -- --mode store --outDir .dev/store/web",
+    "frontendDist": "../.dev/store/web"
+  }
+}
