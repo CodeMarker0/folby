@@ -31,7 +31,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.conclusion == 'success' &&
       !contains(github.event.workflow_run.head_branch, '-')))
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 45
     outputs:
       version: ${{ steps.source.outputs.version }}
@@ -101,8 +101,18 @@ jobs:
           if ($LASTEXITCODE) { throw 'Package verification failed' }
           & $sdk.FullName unpack /p $file /d .dev/unpacked /o
           if ($LASTEXITCODE) { throw 'MSIX extraction failed' }
-          node scripts/windows-store.mjs .dev/unpacked
-          if ($LASTEXITCODE) { throw 'Desktop smoke test failed' }
+          $wv = "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe"
+          if (!(Test-Path -Path $wv)) {
+            $bootstrap = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrap
+            $sig = Get-AuthenticodeSignature -LiteralPath $bootstrap
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation,') {
+              throw 'WebView2 installer signature check failed'
+            }
+            $setup = Start-Process $bootstrap -ArgumentList '/silent /install' -WindowStyle Hidden -Wait -PassThru
+            if ($setup.ExitCode) { throw 'WebView2 setup failed' }
+          }
+          & ../../scripts/test-store-launch.ps1 -Unpacked .dev/unpacked
           "digest=$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
