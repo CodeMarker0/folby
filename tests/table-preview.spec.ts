@@ -392,7 +392,7 @@ test('aborts obsolete cell images on typing, reference changes, mode switches an
       changes: { from: e.text.indexOf('first.png'), to: e.text.length, insert: 'next.png' },
     })
   })
-  expect(await activeImages(page)).toEqual(['now.png', 'next.png'])
+  await expect.poll(() => activeImages(page)).toEqual(['now.png', 'next.png'])
   await page.evaluate(() => window.tableEditor.configure({ source: true }))
   expect(await activeImages(page)).toEqual([])
   await page.evaluate(() => window.tableEditor.configure({ source: false }))

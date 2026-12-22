@@ -128,7 +128,8 @@ test('only actual Markdown headings are enlarged', async ({ page }) => {
 test('wrapped titles and their following paragraphs align with line numbers at any zoom', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 530, height: 800 })
+  // Keep the content at its minimum height even as the heading wraps.
+  await page.setViewportSize({ width: 530, height: 1000 })
   await start(
     page,
     '# 标题 ' +

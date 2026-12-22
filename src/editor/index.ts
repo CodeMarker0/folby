@@ -178,6 +178,11 @@ function editorPhrases() {
   })
 }
 
+// Short documents keep the same minimum height when typography changes.
+// Switch a reusable theme to invalidate CodeMirror's cached line heights.
+const layout = new Compartment()
+const layoutTheme = EditorView.theme({})
+
 function configureEditor(options: EditorOptions, phrases: Extension): Extension {
   return [
     editorOptions.of(options),
@@ -356,6 +361,7 @@ export class MarkdownEditor {
       selection: { anchor: safeCaret(document, Math.min(doc.length, Math.max(cursor, 0))) },
       extensions: [
         this.settings.of(configureEditor(this.options, this.phrases)),
+        layout.of([]),
         EditorView.lineWrapping,
         history(),
         fenceHistory,
@@ -508,7 +514,10 @@ export class MarkdownEditor {
       languageChanged && searchPanelOpen(this.view.state) ? getSearchQuery(this.view.state) : null
     const panel = previousQuery ? searchPanelState(this.view) : undefined
     if (previousQuery) closeSearchPanel(this.view)
-    const effects = [this.settings.reconfigure(configureEditor(this.options, this.phrases))]
+    const effects = [
+      this.settings.reconfigure(configureEditor(this.options, this.phrases)),
+      layout.reconfigure(layout.get(this.view.state) === layoutTheme ? [] : layoutTheme),
+    ]
     const reading =
       languageChanged || !!current.source !== !!this.options.source
         ? this.reading.capture(this.view, cell)
@@ -524,8 +533,6 @@ export class MarkdownEditor {
     }
     this.view.dispatch({ effects, selection: cell, userEvent: cell ? 'select.layout' : undefined })
     if (languageChanged && reading) this.view.dispatch({ effects: reading })
-    // CSS font and line-height changes can reflow text without resizing the editor.
-    this.view.requestMeasure()
     if (cell) this.view.focus()
     if (previousQuery) {
       showSearch(this.view, false)

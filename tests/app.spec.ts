@@ -35,6 +35,7 @@ test('新文件、格式、切换标签保留撤销记录、保存、关闭', as
   await expect(page.locator('.tab')).toHaveCount(1)
 })
 test('关闭未保存文稿时可取消或主动丢弃', async ({ page }) => {
+  await ensureFirstPaint(page)
   await button(page, '新建文稿').first().click()
   await page.keyboard.insertText('保留这个想法。')
   await page.keyboard.press('Control+w')
