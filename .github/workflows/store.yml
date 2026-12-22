@@ -122,16 +122,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: Folby-Store-${{ steps.source.outputs.version }}
-          path: incoming
-      - name: Verify the artifact layout used by Partner Center submission
-        shell: bash
-        env:
-          VERSION: ${{ steps.source.outputs.version }}
-          DIGEST: ${{ steps.msix.outputs.digest }}
-        run: echo "$DIGEST  incoming/Folby_${VERSION}_x64.msix" | sha256sum -c -
       - name: Record delivery mode
         shell: bash
         env:
@@ -146,8 +136,31 @@ jobs:
             if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
           fi
 
-  submit:
+  verify:
     needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Verify the uploaded package after it becomes available
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+          DIGEST: ${{ needs.package.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for delay in 0 5 15 30; do
+            sleep "$delay"
+            if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "Folby-Store-$VERSION" -D "check-$delay"; then
+              echo "$DIGEST  check-$delay/Folby_${VERSION}_x64.msix" | sha256sum -c -
+              exit 0
+            fi
+          done
+          exit 1
+
+  submit:
+    needs: [package, verify]
     if: >-
       needs.package.outputs.mode != 'package' &&
       vars.FOLBY_STORE_TENANT_ID != '' && vars.FOLBY_STORE_CLIENT_ID != ''
