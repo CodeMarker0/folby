@@ -43,6 +43,7 @@ pub fn run() {
             let base = native::data_root(app.handle())?;
             app.manage(storage::Storage::new(base.clone()).map_err(std::io::Error::other)?);
             app.manage(NativeData(base));
+            storage::window::restore(app);
             native::enqueue(
                 app.handle(),
                 std::env::args_os().skip(1).map(std::path::PathBuf::from),
@@ -50,6 +51,13 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
+            WindowEvent::Moved(_)
+            | WindowEvent::Resized(_)
+            | WindowEvent::ScaleFactorChanged { .. }
+            | WindowEvent::CloseRequested { .. } => storage::window::remember(window, event),
+            WindowEvent::Destroyed if window.label() == "main" => {
+                storage::window::save(window.app_handle());
+            }
             WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => {
                 native::enqueue(window.app_handle(), paths.iter().cloned());
                 let _ = window.emit("drop-hover", false);

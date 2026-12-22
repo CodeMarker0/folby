@@ -4,11 +4,11 @@ Folby edits local Markdown files. Your text, recovery drafts and version history
 
 ## Start writing
 
-On Windows x64, run `Folby_1.1.5_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep `Folby.portable` and all bundled files in place. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
+On Windows x64, run `Folby_1.1.6-rc.1_x64-setup.exe` or extract the portable ZIP into a writable folder and run `Folby.exe`. Keep `Folby.portable` and all bundled files in place. The package is unsigned. It uses Microsoft WebView2. Installing the runtime requires a connection if the machine lacks it.
 
 **Windows upgrades and removal** Save your work and close all copies of Folby, including portable ones. Run the new installer in the same location. The installer and uninstaller stop if the editor is still open in your session. A normal uninstall keeps local data. If you select **Delete the application data** and confirm, the entire starter notebook, including your own files there, recovery drafts, history and settings will be permanently deleted. Save important files to your Documents folder first. Choose **No** to keep your data and continue uninstalling.
 
-On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.5_amd64.deb` and run `folby`. The universal macOS DMG targets macOS 13.3 and later. The macOS build has no Developer ID signature or notarization.
+On Ubuntu 22.04 x64, use `sudo apt install ./Folby_1.1.6-rc.1_amd64.deb` and run `folby`. The universal macOS DMG targets macOS 13.3 and later. The macOS build has no Developer ID signature or notarization.
 
 **Updates** Installed copies check for new releases and verify the download. Select **Install update** in the menu, Settings or About when ready. Quitting alone leaves the update pending. Portable copies offer a download link. Turn automatic checks off in Settings → Storage.
 
@@ -20,15 +20,16 @@ Folby follows your system language by default. Choose **Settings → Appearance 
 | --- | --- |
 | New document, open, save | Ctrl + N, Ctrl + O, Ctrl + S |
 | Open folder, save as | Ctrl + Shift + O, Ctrl + Shift + S |
-| Quick open, command palette | Ctrl + P, Ctrl + Shift + P |
+| Quick open, command palette | Ctrl + Q, Ctrl + Shift + P |
 | Find, replace, search saved files | Ctrl + F, Ctrl + H, Ctrl + Shift + F |
 | Source mode, focus, typewriter | Ctrl + /, F8, F9 |
 | Go to heading, go to line | Ctrl + Shift + G, Ctrl + G |
 | Close or reopen a tab | Ctrl + W, Ctrl + Shift + T |
 | Check before publishing | Ctrl + Shift + J |
-| Print or save a PDF | Ctrl + Alt + P |
+| Print | Ctrl + P |
+| Export PDF (Windows) | Ctrl + Alt + P |
 
-On macOS, most commands use Command instead of Ctrl. Use ⌥⌘P for quick open, ⌥⌘F for replace and ⌘P for print. Control + Tab cycles tabs.
+On macOS, most commands use Command instead of Ctrl. Use ⌃Q for quick open, ⌥⌘F for replace and ⌘P for print. Control + Tab cycles tabs.
 
 ## Structure a draft
 

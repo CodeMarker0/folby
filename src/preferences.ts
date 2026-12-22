@@ -1,6 +1,6 @@
 import { t as tr, locales, localeNames, setLocale } from './i18n'
 import { productName, version } from '../src-tauri/tauri.conf.json'
-import { hint } from './keyboard'
+import { hint, windows } from './keyboard'
 import {
   Check,
   Trash2,
@@ -335,14 +335,15 @@ export function preferences(
       [
         [tr('新建'), 'Ctrl N'],
         [tr('打开文件夹'), 'Ctrl Shift O'],
-        [tr('快速打开'), 'Ctrl P'],
+        [tr('快速打开'), 'Ctrl Q'],
         [tr('保存'), 'Ctrl S'],
         [tr('另存为'), 'Ctrl Shift S'],
         [tr('重新打开关闭的文稿'), 'Ctrl Shift T'],
         [tr('切换标签页'), 'Ctrl Tab'],
         [tr('文件夹全文搜索'), 'Ctrl Shift F'],
         [tr('发稿检查'), 'Ctrl Shift J'],
-        [tr('打印或导出 PDF'), 'Ctrl Alt P'],
+        [tr('系统打印'), 'Ctrl P'],
+        ...(windows ? [[tr('导出 PDF'), 'Ctrl Alt P'] as const] : []),
       ],
     ],
     [

@@ -42,6 +42,7 @@ import {
   CircleAlert,
   Circle,
   FileCode2,
+  FileText,
   Settings,
   Maximize2,
   Minimize2,
@@ -755,7 +756,7 @@ async function insertImage(t: Tab, dataUrl?: string, { valid, cell } = captureIn
 }
 
 let publishing = false
-async function publish(print = false, systemPrinter = false) {
+async function publish(mode: 'html' | 'print' | 'pdf' = 'html') {
   if (publishing) {
     notify(tr('已有导出任务进行中'))
     return
@@ -766,8 +767,12 @@ async function publish(print = false, systemPrinter = false) {
   const { font, theme, toc } = session.settings
   const path = t.path,
     text = t.text
-  const nativePdf = print && !systemPrinter && desktop && windows
-  const task = progress(print && !nativePdf ? tr('正在准备打印…') : tr('正在导出…'), t.name, true)
+  const nativePdf = mode === 'pdf' && desktop && windows
+  const task = progress(
+    mode !== 'html' && !nativePdf ? tr('正在准备打印…') : tr('正在导出…'),
+    t.name,
+    true,
+  )
   const options = {
     signal: task.signal,
     onProgress: task.onProgress,
@@ -782,7 +787,7 @@ async function publish(print = false, systemPrinter = false) {
   }
   try {
     const module = await import('./publish')
-    if (print) {
+    if (mode !== 'html') {
       const result = await module.printMarkdown(text, {
         ...options,
         sourceName: t.name,
@@ -845,15 +850,15 @@ function exportItems(): Items {
     { name: tr('导出 Markdown 和图片'), glyph: FolderArchive, fn: () => preflight(true) },
     null,
     { name: tr('导出 HTML'), glyph: FileCode2, fn: () => publish() },
-    {
-      name: desktop && windows ? tr('导出 PDF') : tr('打印 / 导出 PDF'),
-      glyph: Printer,
-      keys: 'Ctrl Alt P',
-      fn: () => publish(true),
-    },
     ...(desktop && windows
-      ? [{ name: tr('系统打印'), glyph: Printer, fn: () => publish(true, true) }]
+      ? [{ name: tr('导出 PDF'), glyph: FileText, keys: 'Ctrl Alt P', fn: () => publish('pdf') }]
       : []),
+    {
+      name: desktop && windows ? tr('系统打印') : tr('打印 / 导出 PDF'),
+      glyph: Printer,
+      keys: 'Ctrl P',
+      fn: () => publish('print'),
+    },
     null,
     {
       name: tr('另存为 Markdown'),
@@ -905,7 +910,7 @@ function fileItems(): Items {
 function workspaceSearch() {
   searchFolder(
     session,
-    (from, to) => editor.goTo(from, to),
+    (from, to) => editor.goTo(from, to, 'search'),
     editor.selection.text.slice(0, 256).split('\n')[0],
   )
 }
@@ -921,7 +926,7 @@ function commandPalette() {
       fn: () => session.reopen(),
       disabled: !session.canReopen,
     },
-    { name: tr('快速打开'), glyph: Search, keys: 'Ctrl P', fn: () => side.quick() },
+    { name: tr('快速打开'), glyph: Search, keys: 'Ctrl Q', fn: () => side.quick() },
     { name: tr('显示或隐藏侧边栏'), glyph: PanelLeft, keys: 'Ctrl \\', fn: () => side.toggle() },
     { name: tr('跳转到标题'), glyph: ListTree, keys: 'Ctrl Shift G', fn: () => side.jumpMenu() },
     { name: tr('切换源码模式'), glyph: CodeXml, keys: 'Ctrl /', fn: toggleSource, checked: source },
@@ -1042,7 +1047,7 @@ function keys(e: KeyboardEvent) {
       return
     }
   }
-  if (nativeMenu && Object.hasOwn(nativeKey, combo)) return
+  if (nativeMenu && e.metaKey && Object.hasOwn(nativeKey, combo)) return
   if (mac && e.metaKey && !e.altKey && e.code === 'KeyH') {
     e.stopPropagation()
     return
@@ -1069,9 +1074,10 @@ function keys(e: KeyboardEvent) {
     'c-w': () => session.close(),
     'c-tab': () => cycle(1),
     'c-s-tab': () => cycle(-1),
-    'c-p': () => side.quick(),
+    'c-q': () => side.quick(),
+    'c-p': () => publish('print'),
     'c-s-p': commandPalette,
-    'c-a-p': () => publish(true),
+    'c-a-p': () => publish('pdf'),
     'c-/': toggleSource,
     'c-e': toggleSource,
     'c-,': userSettings,
@@ -1121,7 +1127,8 @@ function keys(e: KeyboardEvent) {
   if (!fn) return
   e.preventDefault()
   e.stopImmediatePropagation()
-  if (fn === toggleSource && e.repeat) return
+  if (e.repeat && (fn === toggleSource || combo === 'c-p' || combo === 'c-a-p' || combo === 'c-q'))
+    return
   dismiss()
   run(fn)
 }
@@ -1202,6 +1209,13 @@ async function quitEditor(installVersion?: string) {
     report(err)
   }
 }
+async function updateMaximizeButton() {
+  if (!win || !windows) return
+  const max = await win.isMaximized()
+  zoom.replaceChildren(icon(max ? Copy : Square, 12))
+  label(zoom, max ? tr('还原') : tr('最大化'))
+}
+
 async function start() {
   if (win) {
     await win.onCloseRequested(async (e) => {
@@ -1213,13 +1227,7 @@ async function start() {
         $('#dropzone').hidden = !ev.payload
       })
       .catch(report)
-    win
-      .onResized(async () => {
-        const max = await win!.isMaximized()
-        zoom.replaceChildren(icon(max ? Copy : Square, 12))
-        label(zoom, max ? tr('还原') : tr('最大化'))
-      })
-      .catch(report)
+    win.onResized(updateMaximizeButton).catch(report)
     if (mac) {
       await win.listen<NativeCommand>('native-command', ({ payload }) => {
         if (!ready || session.closing || document.querySelector('dialog[open]')) return
@@ -1234,6 +1242,7 @@ async function start() {
           save: () => session.save(),
           'save-as': () => session.save(session.active, true),
           'close-tab': () => session.close(),
+          print: () => publish('print'),
           preferences: userSettings,
           about,
         }
@@ -1329,5 +1338,6 @@ start()
         await win!.show()
         await win!.setFocus()
         primeEditor()
+        await updateMaximizeButton()
       })
   })

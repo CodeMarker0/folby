@@ -1,6 +1,6 @@
 # Welcome to Folby
 
-This notebook is yours. Write in any of the sample pages, or open a new one with `Ctrl + N`. On a Mac, use Command in place of Ctrl for most shortcuts. Quick open uses ⌥⌘P, and Find and replace uses ⌥⌘F.
+This notebook is yours. Write in any of the sample pages, or open a new one with `Ctrl + N`. On a Mac, use Command in place of Ctrl for most shortcuts. Quick open uses ⌃Q, and Find and replace uses ⌥⌘F.
 
 ## A small experiment
 
@@ -18,7 +18,7 @@ Use the outline to jump between headings. Right-click a heading to copy or move 
 
 ## Find your way back
 
-Press `Ctrl + P` to open a file or `Ctrl + Shift + F` to search the saved files in your folder. To look up a command, press `Ctrl + Shift + P`.
+Press `Ctrl + P` (⌘P on Mac) to print. Press `Ctrl + Q` to open a file or `Ctrl + Shift + F` to search the saved files in your folder. To look up a command, press `Ctrl + Shift + P`.
 
 ## From first idea to print
 

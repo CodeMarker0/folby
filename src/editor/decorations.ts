@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import { syntaxTree } from '@codemirror/language'
+import { searchPanelOpen } from '@codemirror/search'
 import {
   RangeSet,
   StateField,
@@ -20,7 +21,8 @@ import {
 } from '@codemirror/view'
 import { IterMode, type SyntaxNode, type Tree } from '@lezer/common'
 import { hint } from '../keyboard'
-import { TableWidget } from './table'
+import { highlightTableMatch, TableWidget } from './table'
+import { searchPreview } from './search'
 import { isDiagramLanguage, limits } from '../diagrams'
 import { DiagramWidget, showRenderedDiagram } from './diagram'
 import { imeActive } from './composition'
@@ -56,6 +58,7 @@ const inlineTypes: Record<string, string> = {
 }
 
 function touches(state: EditorState, from: number, to: number) {
+  if (state.field(searchPreview, false) && searchPanelOpen(state)) return false
   const selection = state.selection.main
   return (
     (selection.head > from && selection.head < to) || (selection.anchor > from && selection.anchor < to)
@@ -68,13 +71,24 @@ function touches(state: EditorState, from: number, to: number) {
 export const explicitCursor = StateField.define<boolean>({
   create: () => false,
   update(value, tr) {
+    if (tr.isUserEvent('select.table')) return false
     if (tr.effects.some((effect) => effect.is(showRenderedDiagram))) return false
     if (tr.selection && !tr.docChanged) return tr.selection.main.empty
     return value
   },
 })
 
-function editingBlock(state: EditorState, from: number, to: number) {
+function editingBlock(state: EditorState, from: number, to: number, table = false) {
+  const result = state.field(searchPreview, false)
+  if (result && searchPanelOpen(state)) return false
+  // Cells have a native editor for the matched text. An opaque widget
+  // or a match crossing a column boundary needs the actual Markdown once
+  // keyboard focus returns, before a native IME can start composing.
+  const selection = state.selection.main
+  if (table && result === 'match' && selection.from >= from && selection.to <= to) {
+    for (let n: SyntaxNode | null = syntaxTree(state).resolve(selection.from, 1); n; n = n.parent)
+      if (n.name === 'TableCell') return n.to < selection.to
+  }
   if (touches(state, from, to)) return true
   const { head, anchor, empty } = state.selection.main
   if (!empty) return head === from || head === to || anchor === from || anchor === to
@@ -251,7 +265,7 @@ function buildBlocks(state: EditorState, tr?: Transaction) {
       if (name !== 'Table' && name !== 'DisplayMath') return false
       candidates++
       const start = state.doc.lineAt(from).from
-      if (from < end || editingBlock(state, start, to)) return false
+      if (from < end || editingBlock(state, start, to, name === 'Table')) return false
       if (
         to - from > 100000 ||
         (name === 'Table' && state.doc.lineAt(to).number - state.doc.lineAt(from).number >= 400)
@@ -315,6 +329,8 @@ export const blockDecorations = StateField.define<DecorationSet>({
     if (
       tr.docChanged ||
       tr.reconfigured ||
+      (tr.state.field(searchPreview, false) &&
+        searchPanelOpen(tr.state) !== searchPanelOpen(tr.startState)) ||
       tr.state.field(imeActive, false) !== tr.startState.field(imeActive, false) ||
       syntaxTree(tr.state) !== syntaxTree(tr.startState) ||
       (tr.selection && (inBlock(tr.state) || inBlock(tr.startState)))
@@ -328,6 +344,8 @@ export const blockDecorations = StateField.define<DecorationSet>({
 function formatInline(view: EditorView) {
   const { state } = view
   const { doc } = state
+  const result = state.field(searchPreview, false) && state.selection.main
+  const matchedText = (from: number, to: number) => result && result.from >= from && result.to <= to
   const options = state.facet(editorOptions)
   if (options.source && !options.focusMode) return Decoration.none
   const tree = syntaxTree(state)
@@ -435,8 +453,9 @@ function formatInline(view: EditorView) {
           const left = node.firstChild,
             right = node.lastChild
           if (!left || !right || left.to > right.from) return
-          hide(left.from, left.to, active)
-          hide(right.from, right.to, active)
+          const editing = active && !matchedText(left.to, right.from)
+          hide(left.from, left.to, editing)
+          hide(right.from, right.to, editing)
           mark(left.to, right.from, inlineTypes[name])
           if (name === 'InlineCode') return false
         } else if (name === 'Blockquote') {
@@ -507,8 +526,9 @@ function formatInline(view: EditorView) {
             return false
           }
           linked(open.to, close.from, target)
-          hide(open.from, open.to, active)
-          if (doc.lineAt(close.from).to >= to) hide(close.from, to, active)
+          const editing = active && !matchedText(open.to, close.from)
+          hide(open.from, open.to, editing)
+          if (doc.lineAt(close.from).to >= to) hide(close.from, to, editing)
           return name === 'Link'
         } else if (name === 'LinkReference' && doc.sliceString(from, from + 2) === '[^') {
           line(from, 'qy-note-line')
@@ -581,6 +601,7 @@ const inlineDecorations = ViewPlugin.fromClass(
         update.docChanged ||
         update.viewportChanged ||
         update.selectionSet ||
+        (state.field(searchPreview, false) && searchPanelOpen(state) !== searchPanelOpen(startState)) ||
         state.facet(editorOptions) !== startState.facet(editorOptions) ||
         syntaxTree(state) !== syntaxTree(startState)
       ) {
@@ -605,4 +626,136 @@ export function renderedImage(view: EditorView, pos: number, direction: -1 | 1) 
   return image
 }
 
-export const liveMarkdown = [blockDecorations, sourceHeadings, inlineDecorations]
+function selectedWidget(view: EditorView) {
+  const { state } = view
+  const { from, to } = state.selection.main
+  const blocks = state.field(blockDecorations)
+  const inline = view.plugin(inlineDecorations)?.decorations
+  let pos: number | undefined
+  let table: number | undefined
+  const widget = (a: number, b: number, value: Decoration) => {
+    if (a <= from && b >= to && value.spec.widget) {
+      pos = a
+      if (value.spec.widget instanceof TableWidget) table = value.spec.widget.from
+      return false
+    }
+  }
+  blocks.between(from, to, widget)
+  if (pos === undefined) inline?.between(from, to, widget)
+  if (pos === undefined) return
+  if (table !== undefined) {
+    const root = view.contentDOM.querySelector<HTMLElement>('[data-qy-table="' + table + '"]')
+    return root ? highlightTableMatch(root, from, to) : undefined
+  }
+  const candidates = view.contentDOM.querySelectorAll<HTMLElement>(
+    '.qy-diagram,.qy-math,.qy-image,.qy-metadata,.qy-code-header,.qy-task,.qy-rule',
+  )
+  for (const target of candidates) {
+    if (view.posAtDOM(target) !== pos) continue
+    target.classList.add('qy-search-widget')
+    return { target, edit: undefined, clear: () => target.classList.remove('qy-search-widget') }
+  }
+}
+
+// A replaced block has just one CodeMirror position on screen. Once the
+// viewport has been drawn, navigate inside it without moving keyboard focus.
+const searchWidgets = ViewPlugin.fromClass(
+  class {
+    active?: ReturnType<typeof selectedWidget>
+    private events = new AbortController()
+    private version = 0
+    private reveal = false
+    constructor(view: EditorView) {
+      // The body has no editable DOM position inside a table. Move a
+      // native preedit into the cell before the body IME takes ownership.
+      view.dom.addEventListener(
+        'compositionstart',
+        (event) => {
+          if (event.isTrusted && event.target === view.contentDOM && this.active?.edit?.())
+            event.stopPropagation()
+        },
+        { capture: true, signal: this.events.signal },
+      )
+      this.schedule(view)
+    }
+    update(update: ViewUpdate) {
+      if (!update.state.field(searchPreview) && !update.startState.field(searchPreview)) return
+      if (
+        update.transactions.some(
+          (tr) => tr.isUserEvent('select.search') || tr.isUserEvent('input.replace'),
+        )
+      )
+        this.reveal = true
+      if (
+        update.docChanged ||
+        update.selectionSet ||
+        update.viewportChanged ||
+        searchPanelOpen(update.state) !== searchPanelOpen(update.startState) ||
+        update.state.field(searchPreview) !== update.startState.field(searchPreview) ||
+        update.state.facet(editorOptions) !== update.startState.facet(editorOptions) ||
+        syntaxTree(update.state) !== syntaxTree(update.startState)
+      )
+        this.schedule(update.view)
+    }
+    private schedule(view: EditorView) {
+      const token = ++this.version
+      this.active?.clear()
+      this.active = undefined
+      if (view.state.field(searchPreview) !== 'match' || view.state.facet(editorOptions).source) {
+        this.reveal = false
+        return
+      }
+      queueMicrotask(() => {
+        if (token !== this.version) return
+        const match = (this.active = selectedWidget(view))
+        if (!match || !this.reveal) return
+        view.requestMeasure({
+          key: this,
+          read: () => match.target,
+          write: (target) =>
+            queueMicrotask(() => {
+              if (this.active !== match || !target.isConnected) return
+              this.reveal = false
+              target.scrollIntoView({ block: 'center', inline: 'nearest' })
+            }),
+        })
+      })
+    }
+    destroy() {
+      this.version++
+      this.events.abort()
+      this.active?.clear()
+    }
+  },
+  {
+    eventHandlers: {
+      beforeinput(event, view) {
+        const { state } = view
+        if (
+          event.target !== view.contentDOM ||
+          event.inputType !== 'insertText' ||
+          !event.data ||
+          !event.cancelable ||
+          event.isComposing ||
+          view.composing ||
+          state.field(imeActive) ||
+          state.readOnly ||
+          state.facet(editorOptions).source ||
+          !state.field(searchPreview)
+        )
+          return false
+        // The browser sees the whole widget as a single uneditable element.
+        // Redirect text to the matching cell or exact Markdown range.
+        if (this.active?.edit?.(event.data)) return true
+        view.dispatch({
+          ...state.replaceSelection(event.data),
+          userEvent: 'input.type',
+          scrollIntoView: true,
+        })
+        return true
+      },
+    },
+  },
+)
+
+export const liveMarkdown = [blockDecorations, sourceHeadings, inlineDecorations, searchWidgets]

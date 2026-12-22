@@ -10,6 +10,13 @@
 - `npm run e2e -- tests/languages.spec.ts tests/regions.spec.ts` 检查地区匹配、首次启动、指南、窄窗口、光标、撤销与重启。
 - 在 Windows 上先运行 `scripts/windows-qa.ps1`，再以输出的隔离目录运行 `node scripts/windows-languages.mjs <bin>`，检查打包后的词典和 Rust 写入的示例。
 
+## 窗口、查找与打印
+
+- `npm run e2e -- tests/reading-modes.spec.ts tests/search-rendering.spec.ts tests/print-shortcut.spec.ts` 验证长段落、跨屏表格定位、查找替换、输入法和快捷键。
+- Windows 先运行 `scripts/windows-qa.ps1`，后续以其输出的隔离目录替换 `<bin>`。
+- `node scripts/windows-window.mjs <bin>` 测试普通窗口、最大化、最小化和全屏后的恢复，以及显示器不可用时的回退。
+- `node scripts/windows-print.mjs <bin>` 需要 PowerShell 7 及中文或英文打印界面。验证打印机控件后取消，避免向默认打印机提交任务。另用 `node scripts/windows-pdf.mjs <bin>` 检查原生 PDF 导出。
+
 ## 基础检查
 
 ```sh

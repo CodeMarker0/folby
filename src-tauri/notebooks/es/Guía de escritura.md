@@ -1,6 +1,6 @@
 # Guía de escritura
 
-Este cuaderno es tuyo. Puedes escribir en los ejemplos o empezar un documento con `Ctrl + N`. En Mac, usa ⌘ en lugar de Ctrl en la mayoría de los atajos. Para la apertura rápida, usa `⌥⌘P`. Para buscar y reemplazar, usa `⌥⌘F`.
+Este cuaderno es tuyo. Puedes escribir en los ejemplos o empezar un documento con `Ctrl + N`. En Mac, usa ⌘ en lugar de Ctrl en la mayoría de los atajos. Para la apertura rápida, usa `⌃Q`. Para buscar y reemplazar, usa `⌥⌘F`.
 
 ## Prueba con una frase
 
@@ -20,7 +20,7 @@ En **Esquema**, haz clic en un título para ir a esa sección. Haz clic derecho 
 
 ## Encuentra un texto
 
-Pulsa `Ctrl + P` para abrir un archivo o `Ctrl + Shift + F` para buscar en los documentos guardados de la carpeta. Si recuerdas el nombre de una acción, búscala en la **Paleta de comandos** con `Ctrl + Shift + P`.
+Pulsa `Ctrl + P` (⌘P en Mac) para imprimir. Pulsa `Ctrl + Q` para abrir un archivo o `Ctrl + Shift + F` para buscar en los documentos guardados de la carpeta. Si recuerdas el nombre de una acción, búscala en la **Paleta de comandos** con `Ctrl + Shift + P`.
 
 ## De la idea a la publicación
 

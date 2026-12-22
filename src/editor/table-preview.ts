@@ -12,6 +12,7 @@ import { FormulaWidget, ImageWidget } from './widgets'
 // CodeMirror owns only the outer TableWidget. Its embedded image widgets
 // need the same cancellation and URL cleanup on cell edits and unmount.
 const images = new WeakMap<HTMLElement, ImageWidget>()
+const offsets = new WeakMap<Text, number>()
 export function clearTablePreviews(root: HTMLElement) {
   if (!root.firstElementChild) return
   for (const box of root.querySelectorAll<HTMLElement>('[data-qy-image-offset]')) {
@@ -99,6 +100,11 @@ export function showCell(
   const dependencies: Dependency[] = []
   const slice = (start: number, end: number) =>
     text.slice(start - from, end - from).replace(/\\\|/g, '|')
+  const fragment = (start: number, end: number, nested = false) => {
+    const node = document.createTextNode(slice(start, end))
+    if (start !== from || nested) offsets.set(node, start - from)
+    return node
+  }
   const to = from + text.length
   let cell: SyntaxNode | null = text ? syntaxTree(state).resolve(from, 1) : null
   while (cell && cell.name !== 'TableCell') cell = cell.parent
@@ -141,7 +147,7 @@ export function showCell(
     }
     const link = linkPreview(target)
     if (!link) return
-    if (node.name === 'Autolink') link.textContent = slice(open.to, close.from)
+    if (node.name === 'Autolink') link.append(fragment(open.to, close.from))
     else render(link, node, open.to, close.from, depth + 1)
     return link
   }
@@ -155,17 +161,17 @@ export function showCell(
       const url = slice(node.from, node.to)
       if (!/^(?:https?:\/\/|www\.)/i.test(url)) return
       const link = linkPreview(url)
-      if (link) link.textContent = url
+      if (link) link.append(fragment(node.from, node.to, true))
       return link
     }
-    if (node.name === 'Escape') return slice(node.from + 1, node.to)
+    if (node.name === 'Escape') return fragment(node.from + 1, node.to)
     const tag = marks.get(node.name)
     if (!tag) return
     const left = node.firstChild,
       right = node.lastChild
     if (!left || !right || left.to > right.from) return
     const child = document.createElement(tag)
-    if (tag === 'code') child.textContent = slice(left.to, right.from)
+    if (tag === 'code') child.append(fragment(left.to, right.from))
     else render(child, node, left.to, right.from, depth + 1)
     return child
   }
@@ -177,12 +183,12 @@ export function showCell(
         if (child.from < pos || child.to > end) continue
         const span = preview(child, depth)
         if (!span) continue
-        if (child.from > pos) parent.append(slice(pos, child.from))
+        if (child.from > pos) parent.append(fragment(pos, child.from))
         parent.append(span)
         pos = child.to
       }
     }
-    if (pos < end) parent.append(slice(pos, end))
+    if (pos < end) parent.append(fragment(pos, end))
   }
 
   el.replaceChildren()
@@ -197,4 +203,36 @@ export function showCell(
   if (display) parent.append(new FormulaWidget(display, null, true).toDOM(view))
   else render(parent, cell, start, to, 0)
   return dependencies
+}
+
+// Text can start after hidden formatting, link syntax or an escaped pipe.
+// Wrap only the affected text nodes so a search never reloads media.
+export function markCell(el: HTMLElement, source: string, from: number, to: number) {
+  const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  const marked: [HTMLElement, Text][] = []
+  const content: Text[] = []
+  while (nodes.nextNode()) content.push(nodes.currentNode as Text)
+  for (const node of content) {
+    const offset = offsets.get(node) ?? (node === el.firstChild ? 0 : undefined)
+    if (offset == null || offset >= to || offset + node.length * 2 <= from) continue
+    const index = (n: number) =>
+      n <= offset
+        ? 0
+        : node.data.includes('|')
+          ? source.slice(offset, n).replace(/\\\|/g, '|').length
+          : n - offset
+    const start = index(from)
+    const end = Math.min(node.length, index(to))
+    if (end <= start) continue
+    const wrap = document.createElement('span')
+    const mark = document.createElement('span')
+    mark.className = 'cm-searchMatch cm-searchMatch-selected'
+    mark.textContent = node.data.slice(start, end)
+    wrap.append(node.data.slice(0, start), mark, node.data.slice(end))
+    node.replaceWith(wrap)
+    marked.push([wrap, node])
+  }
+  return () => {
+    for (const [wrap, node] of marked) wrap.replaceWith(node)
+  }
 }

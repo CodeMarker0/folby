@@ -45,6 +45,8 @@ pub(super) fn localized_menu(app: &AppHandle, lang: native::Locale) -> tauri::Re
             &item("save", lang.text("保存"), Some("Cmd+S"))?,
             &item("save-as", lang.text("另存为…"), Some("Cmd+Shift+S"))?,
             &System::separator(app)?,
+            &item("print", lang.text("系统打印"), Some("Cmd+P"))?,
+            &System::separator(app)?,
             &item("close-tab", lang.text("关闭标签页"), Some("Cmd+W"))?,
         ],
     )?;
@@ -94,7 +96,7 @@ pub(super) fn menu_event(app: &AppHandle, event: MenuEvent) {
             let _ = window.close();
         }
         "new" | "open" | "open-folder" | "save" | "save-as" | "close-tab" | "preferences"
-        | "about" => {
+        | "print" | "about" => {
             let _ = window.emit("native-command", id);
         }
         _ => (),

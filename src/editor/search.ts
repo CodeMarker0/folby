@@ -12,6 +12,7 @@ import {
   setSearchQuery,
 } from '@codemirror/search'
 import type { EditorView, Panel } from '@codemirror/view'
+import { StateField } from '@codemirror/state'
 import { ArrowDown, ArrowUp, CaseSensitive, ChevronRight, Regex, WholeWord, X } from 'lucide'
 import { iconButton } from './dom'
 import { hint, isPreedit, shortcut } from '../keyboard'
@@ -179,7 +180,23 @@ function createPanel(view: EditorView): Panel {
   }
 }
 
-export const findPanel = search({ createPanel, top: true, literal: true })
+// Preserve the real Markdown offsets for F3, replacement and copy. A
+// search selection is for reading, not a request to reveal the syntax.
+export const searchPreview = StateField.define<'match' | 'keep' | null>({
+  create: () => null,
+  update(value, tr) {
+    if (tr.isUserEvent('select.search') || tr.isUserEvent('input.replace'))
+      return tr.selection && !tr.selection.main.empty ? 'match' : 'keep'
+    if (!value) return null
+    if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) return 'keep'
+    if (tr.docChanged || tr.selection) return null
+    const query = tr.effects.find((effect) => effect.is(setSearchQuery))?.value
+    if (query && query.search !== getSearchQuery(tr.startState).search) return 'keep'
+    return value
+  },
+})
+
+export const findPanel = [search({ createPanel, top: true, literal: true }), searchPreview]
 
 // CodeMirror keeps the query and flags in EditorState. The expansion and
 // input selection belong to the panel DOM and need an explicit snapshot.

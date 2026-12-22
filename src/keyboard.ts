@@ -11,6 +11,7 @@ export const nativeKey = {
   'c-s': 'save',
   'c-s-s': 'save-as',
   'c-w': 'close-tab',
+  'c-p': 'print',
   'c-,': 'preferences',
 } as const
 export type NativeCommand = (typeof nativeKey)[keyof typeof nativeKey] | 'about'
@@ -21,8 +22,7 @@ export function hint(keys: string, apple = mac) {
     .replace(/\s*\+\s*/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  if (compact === 'Ctrl P') return '⌥⌘P'
-  if (compact === 'Ctrl Alt P') return '⌘P'
+  if (compact === 'Ctrl Q') return '⌃Q'
   if (compact === 'Ctrl H') return '⌥⌘F'
   if (compact === 'Ctrl Tab') return '⌃⇥'
   if (compact === 'Ctrl Shift Tab') return '⌃⇧⇥'
@@ -38,9 +38,15 @@ export function hint(keys: string, apple = mac) {
 export function shortcut(e: KeyboardEvent, apple = mac) {
   if (isPreedit(e)) return ''
   // Use physical letter codes with Option (e.key is often an accented symbol).
+  const letter = e.key.toLowerCase()
+  const nonLatinShortcut =
+    (e.ctrlKey || e.metaKey) && !/^[a-z]$/.test(letter) && /^Key[PQ]$/.test(e.code)
   const key =
-    apple && e.metaKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
-  if (apple && e.ctrlKey && !e.metaKey && key !== 'tab') return ''
+    (apple && e.metaKey && /^Key[A-Z]$/.test(e.code)) || nonLatinShortcut
+      ? e.code.slice(3).toLowerCase()
+      : letter
+  if (apple && e.ctrlKey && !e.metaKey && !['tab', 'q', 'p'].includes(key)) return ''
+  if (apple && e.metaKey && key === 'q') return ''
   if (e.getModifierState('AltGraph')) return ''
   const ctrl = e.ctrlKey || e.metaKey
   // Some CJK layouts send full-width punctuation or a missing key value.
@@ -55,8 +61,6 @@ export function shortcut(e: KeyboardEvent, apple = mac) {
   const prefix = (ctrl ? 'c-' : '') + (e.altKey ? 'a-' : '') + (e.shiftKey ? 's-' : '')
   const combination = prefix + key
   if (apple) {
-    if (combination === 'c-p') return 'c-a-p'
-    if (combination === 'c-a-p') return 'c-p'
     if (combination === 'c-a-f') return 'c-h'
     if (combination === 'c-h') return ''
     if (e.metaKey && e.shiftKey && e.code === 'BracketLeft') return 'c-s-tab'

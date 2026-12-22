@@ -370,6 +370,7 @@ pub async fn check_update(
 
 #[tauri::command]
 pub async fn install_pending_update(
+    app: AppHandle,
     updates: State<'_, Updates>,
     version: String,
 ) -> Result<(), &'static str> {
@@ -384,6 +385,8 @@ pub async fn install_pending_update(
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = payload(&mut package, offset).ok_or("storage")?;
         drop(package);
+        // On Windows the installer can exit the process directly.
+        crate::storage::window::save(&app);
         // Tauri rechecks the signature and signed version before installation.
         update.install(bytes).map_err(|_| "install")
     })

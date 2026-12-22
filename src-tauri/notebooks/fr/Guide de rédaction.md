@@ -18,13 +18,14 @@ Le **Plan du document** permet de passer d’un titre à l’autre. Un clic droi
 | --- | --- |
 | Ouvrir un dossier | Ctrl + Maj + O |
 | Enregistrer le document | Ctrl + S |
-| Ouverture rapide | Ctrl + P |
+| Ouverture rapide | Ctrl + Q |
+| Imprimer | Ctrl + P |
 | Palette de commandes | Ctrl + Maj + P |
 | Rechercher dans le dossier | Ctrl + Maj + F |
 | Basculer en mode source | Ctrl + / ou Ctrl + E |
 | Mode concentration | F8 |
 
-Sur Mac, utilisez généralement Commande à la place de Ctrl. L’ouverture rapide utilise `⌥⌘P`, la recherche avec remplacement `⌥⌘F` et l’impression `⌘P`.
+Sur Mac, utilisez généralement Commande à la place de Ctrl. L’ouverture rapide utilise `⌃Q`, la recherche avec remplacement `⌥⌘F` et l’impression `⌘P`.
 
 ## Passer des notes au texte
 

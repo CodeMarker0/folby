@@ -18,13 +18,14 @@ Klicken Sie in der **Gliederung** auf eine Überschrift, um zu ihr zu springen. 
 | --- | --- |
 | Ordner öffnen | Strg + Umschalt + O |
 | Dokument speichern | Strg + S |
-| Schnell öffnen | Strg + P |
+| Schnell öffnen | Strg + Q |
+| Drucken | Strg + P |
 | Befehlspalette | Strg + Umschalt + P |
 | Ordner durchsuchen | Strg + Umschalt + F |
 | Quelltextmodus umschalten | Strg + / oder Strg + E |
 | Fokusmodus | F8 |
 
-Auf dem Mac verwenden Sie für die meisten Tastenkürzel die Befehlstaste statt Strg. Mit `⌥⌘P` öffnen Sie die Schnellsuche, mit `⌥⌘F` die Funktion zum Suchen und Ersetzen und mit `⌘P` den Druckdialog.
+Auf dem Mac verwenden Sie für die meisten Tastenkürzel die Befehlstaste statt Strg. Mit `⌃Q` öffnen Sie die Schnellsuche, mit `⌥⌘F` die Funktion zum Suchen und Ersetzen und mit `⌘P` den Druckdialog.
 
 ## Von der Notiz zum fertigen Text
 

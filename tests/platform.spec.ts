@@ -5,14 +5,14 @@ test('macOS chrome, menu hints and alternative replacement shortcut', async ({ p
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true')
   await expect(page.locator('#window')).toBeHidden()
-  await expect(page.locator('.quick kbd')).toHaveText('⌥⌘P')
+  await expect(page.locator('.quick kbd')).toHaveText('⌃Q')
   await page.getByRole('button', { name: '更多操作' }).click()
   await expect(page.locator('.option').filter({ hasText: '查找与替换' })).toContainText('⌥⌘F')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Meta+Alt+f')
   await expect(page.locator('.qy-find [name=replace]')).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Meta+Alt+p')
+  await page.keyboard.press('Control+q')
   await expect(page.locator('dialog.palette')).toBeVisible()
 })
 test('composition confirmation cannot accept a palette item or rename a document prematurely', async ({
@@ -21,7 +21,7 @@ test('composition confirmation cannot accept a palette item or rename a document
 }) => {
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true')
-  await page.keyboard.press('Control+p')
+  await page.keyboard.press('Control+q')
   const field = page.locator('.palette input')
   await expect(field).toBeFocused()
   const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null

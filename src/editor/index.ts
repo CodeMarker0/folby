@@ -1,3 +1,4 @@
+import { ReadingPosition, alignTableRow } from './position'
 import { getLocale, t } from '../i18n'
 import {
   history,
@@ -166,16 +167,22 @@ export function releaseRendering(snapshot: EditorSnapshot) {
   snapshot.state = snapshot.state.update({ effects: preview.reconfigure([]) }).state
 }
 
-function configureEditor(options: EditorOptions): Extension {
+// A different phrases facet makes CodeMirror replace the entire view and discard
+// scroll effects. Keep it stable for layout and theme changes.
+function editorPhrases() {
+  return EditorState.phrases.of({
+    'current match': t('当前匹配'),
+    'on line': t('所在行'),
+    'replaced match on line $': t('已替换第 $ 行的匹配内容'),
+    'replaced $ matches': t('已替换 $ 处'),
+  })
+}
+
+function configureEditor(options: EditorOptions, phrases: Extension): Extension {
   return [
     editorOptions.of(options),
     EditorState.readOnly.of(!!options.readOnly),
-    EditorState.phrases.of({
-      'current match': t('当前匹配'),
-      'on line': t('所在行'),
-      'replaced match on line $': t('已替换第 $ 行的匹配内容'),
-      'replaced $ matches': t('已替换 $ 处'),
-    }),
+    phrases,
     EditorView.contentAttributes.of({
       'aria-label': t('Markdown 编辑器'),
       'aria-multiline': 'true',
@@ -202,7 +209,7 @@ const centerTyping = EditorState.transactionExtender.of((tr) => {
   if (!tr.startState.facet(editorOptions).typewriter) return null
   if (tr.isUserEvent('select.pointer') || !tr.newSelection.main.empty) return null
   if (!tr.docChanged && !tr.selection) return null
-  if (tr.isUserEvent('select.outline')) return null
+  if (tr.isUserEvent('select.outline') || tr.isUserEvent('select.layout')) return null
   return { effects: EditorView.scrollIntoView(tr.newSelection.main.head, { y: 'center' }) }
 })
 
@@ -321,7 +328,9 @@ export class MarkdownEditor {
   private readonly composition: BodyComposition
   private options: EditorOptions
   private locale = getLocale()
+  private phrases = editorPhrases()
   private markdown = ''
+  private readonly reading = new ReadingPosition()
 
   constructor(parent: HTMLElement, { text = '', ...options }: EditorOptions = {}) {
     this.options = options
@@ -346,7 +355,7 @@ export class MarkdownEditor {
       doc: document,
       selection: { anchor: safeCaret(document, Math.min(doc.length, Math.max(cursor, 0))) },
       extensions: [
-        this.settings.of(configureEditor(this.options)),
+        this.settings.of(configureEditor(this.options, this.phrases)),
         EditorView.lineWrapping,
         history(),
         fenceHistory,
@@ -360,6 +369,7 @@ export class MarkdownEditor {
         interactions,
         createTableOnEnter,
         centerTyping,
+        alignTableRow,
         EditorView.domEventHandlers({
           keydown: (event) => {
             const action = editorShortcut(event)
@@ -399,6 +409,7 @@ export class MarkdownEditor {
         ]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
+            this.reading.reset()
             if (this.composition.active) this.composition.record(update.changes)
             else {
               this.markdown = applyChanges(this.markdown, update.changes)
@@ -438,6 +449,7 @@ export class MarkdownEditor {
 
   setText(text: string, cursor = 0) {
     this.finishComposition()
+    this.reading.reset()
     this.view.setState(this.makeState(text, cursor))
     this.view.scrollDOM.scrollTop = 0
     if (cursor > 0) {
@@ -462,12 +474,13 @@ export class MarkdownEditor {
 
   restore(snapshot: EditorSnapshot) {
     this.finishComposition()
+    this.reading.reset()
     const { state, scroll, scrollTop, scrollLeft } = snapshot
     this.markdown = snapshot.markdown
     const effects = []
     if (preview.get(state) !== rendering) effects.push(preview.reconfigure(rendering))
     if (state.facet(editorOptions) !== this.options)
-      effects.push(this.settings.reconfigure(configureEditor(this.options)))
+      effects.push(this.settings.reconfigure(configureEditor(this.options, this.phrases)))
     this.view.setState(effects.length ? state.update({ effects }).state : state)
     // A second tab or mode switch can occur before the next measure pass.
     // Seed the immediate position too, then let the anchor refine it.
@@ -484,6 +497,7 @@ export class MarkdownEditor {
     const current = this.options
     const languageChanged = this.locale !== getLocale()
     this.locale = getLocale()
+    if (languageChanged) this.phrases = editorPhrases()
     this.options = { ...current, ...options }
     if (text !== undefined) return this.setText(text)
     // Switching to source removes the active cell's native input. Transfer
@@ -494,19 +508,22 @@ export class MarkdownEditor {
       languageChanged && searchPanelOpen(this.view.state) ? getSearchQuery(this.view.state) : null
     const panel = previousQuery ? searchPanelState(this.view) : undefined
     if (previousQuery) closeSearchPanel(this.view)
-    const effects = [this.settings.reconfigure(configureEditor(this.options))]
+    const effects = [this.settings.reconfigure(configureEditor(this.options, this.phrases))]
+    const reading =
+      languageChanged || !!current.source !== !!this.options.source
+        ? this.reading.capture(this.view, cell)
+        : null
     if (!!current.typewriter !== !!this.options.typewriter) {
       effects.push(
         EditorView.scrollIntoView(this.view.state.selection.main.head, {
           y: this.options.typewriter ? 'center' : 'nearest',
         }),
       )
-    } else if (!!current.source !== !!this.options.source) {
-      // An author may be reading far from the insertion point. Anchor the
-      // visible paragraph while the two modes change line heights.
-      effects.push(this.view.scrollSnapshot())
+    } else if (reading && !languageChanged) {
+      effects.push(reading)
     }
-    this.view.dispatch({ effects, selection: cell, scrollIntoView: !!cell })
+    this.view.dispatch({ effects, selection: cell, userEvent: cell ? 'select.layout' : undefined })
+    if (languageChanged && reading) this.view.dispatch({ effects: reading })
     if (cell) this.view.focus()
     if (previousQuery) {
       showSearch(this.view, false)
@@ -603,13 +620,15 @@ export class MarkdownEditor {
     this.focus()
   }
 
-  goTo(pos: number, to = pos, align: 'center' | 'start' = 'center') {
+  goTo(pos: number, to = pos, target: 'center' | 'start' | 'search' = 'center') {
     this.finishComposition()
+    const align = target === 'search' ? 'center' : target
     const clamp = (n: number) => Math.min(this.view.state.doc.length, Math.max(n, 0))
     const anchor = pos === to ? safeCaret(this.view.state.doc, clamp(pos)) : clamp(pos)
     this.view.dispatch({
       selection: { anchor, head: pos === to ? anchor : clamp(to) },
-      userEvent: align === 'start' ? 'select.outline' : undefined,
+      userEvent:
+        target === 'search' ? 'select.search.folder' : align === 'start' ? 'select.outline' : undefined,
       effects: EditorView.scrollIntoView(anchor, { y: align, yMargin: align === 'start' ? 28 : 0 }),
     })
     this.focus()

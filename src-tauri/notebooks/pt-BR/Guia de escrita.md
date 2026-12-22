@@ -1,6 +1,6 @@
 # Guia de escrita
 
-Este caderno é seu. Escreva nos exemplos ou abra um documento com `Ctrl + N`. No Mac, use ⌘ no lugar de Ctrl na maioria dos atalhos. Para a abertura rápida, use `⌥⌘P`. Para localizar e substituir, use `⌥⌘F`.
+Este caderno é seu. Escreva nos exemplos ou abra um documento com `Ctrl + N`. No Mac, use ⌘ no lugar de Ctrl na maioria dos atalhos. Para a abertura rápida, use `⌃Q`. Para localizar e substituir, use `⌥⌘F`.
 
 ## Comece com uma frase
 
@@ -20,7 +20,7 @@ Na **Estrutura**, clique em um título para ir à seção. Clique com o botão d
 
 ## Encontre um trecho
 
-Use `Ctrl + P` para abrir um arquivo ou `Ctrl + Shift + F` para buscar nos documentos salvos na pasta. Para procurar uma ação pelo nome, abra a **Paleta de comandos** com `Ctrl + Shift + P`.
+Use `Ctrl + P` (⌘P no Mac) para imprimir. Use `Ctrl + Q` para abrir um arquivo ou `Ctrl + Shift + F` para buscar nos documentos salvos na pasta. Para procurar uma ação pelo nome, abra a **Paleta de comandos** com `Ctrl + Shift + P`.
 
 ## Da primeira ideia à publicação
 

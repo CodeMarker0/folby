@@ -16,6 +16,7 @@ mod sizes;
 #[cfg(test)]
 mod tests;
 pub(crate) mod transport;
+pub(crate) mod window;
 
 use std::{
     collections::HashMap,

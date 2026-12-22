@@ -97,12 +97,12 @@ export class Sidebar {
       '快速打开',
       Search,
       () => this.quick(),
-      'Ctrl + P',
+      'Ctrl + Q',
       '快速打开',
       'quick',
       15,
     )
-    quick.append(spacer(), el('kbd', '', hint('Ctrl P')))
+    quick.append(spacer(), el('kbd', '', hint('Ctrl Q')))
     $('#navigation').append(quick)
     $('#sidebody').append(this.files, this.outline)
     const recent = fixedButton('最近打开', Clock3, () => this.recent(), 'Ctrl + R', '', '', 16)

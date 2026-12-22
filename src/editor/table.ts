@@ -11,8 +11,14 @@ import { isPreedit } from '../keyboard'
 import { editorShortcut } from './shortcuts'
 import { markdownSupport } from './language'
 import { references } from './references'
-import { showSearch } from './search'
-import { changedReferences, clearTablePreviews, followCellReference, showCell } from './table-preview'
+import { searchPreview, showSearch } from './search'
+import {
+  changedReferences,
+  clearTablePreviews,
+  followCellReference,
+  markCell,
+  showCell,
+} from './table-preview'
 import type { EditorCommand } from './types'
 import './table-preview.css'
 
@@ -186,6 +192,50 @@ class TableView {
     )
     if (dependencies.length) this.dependencies.set(el, dependencies)
     else this.dependencies.delete(el)
+  }
+
+  highlight(from: number, to: number) {
+    const { doc } = this.view.state
+    const line = doc.lineAt(from).number - doc.lineAt(this.from).number
+    const row = line > 0 ? line - 1 : 0
+    const cells = line === 1 ? this.model.separator : this.model.rows[row]
+    if (!cells?.length) return
+    const column = cells.findIndex((c) => this.from + c.to > from)
+    const index = column < 0 ? cells.length - 1 : column
+    const cell = cells[index]
+    const el = this.table.rows[row].cells[index]
+    const base = this.from + cell.from
+    const restore = line === 1 ? undefined : markCell(el, cell.text, from - base, to - base)
+    el.classList.add('qy-search-cell')
+    const root = this.root
+    root.classList.add('qy-search-table')
+    return {
+      target: el.querySelector<HTMLElement>('.cm-searchMatch-selected') ?? el,
+      edit: (text?: string) => {
+        if (
+          !this.root.isConnected ||
+          this.view.state.readOnly ||
+          line === 1 ||
+          from < base ||
+          to > this.from + cell.to
+        )
+          return false
+        this.focus(row, index)
+        const field = this.active!
+        if (text === undefined) {
+          this.preedit = new Preedit(field.value, field.selectionStart!, field.selectionEnd!)
+          return true
+        }
+        field.setRangeText(text, field.selectionStart!, field.selectionEnd!, 'end')
+        field.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }))
+        return true
+      },
+      clear() {
+        root.classList.remove('qy-search-table')
+        el.classList.remove('qy-search-cell')
+        restore?.()
+      },
+    }
   }
 
   imagePosition(el: HTMLTableCellElement, offset: number) {
@@ -458,6 +508,25 @@ class TableView {
 
   focus(r: number, c: number, selection?: [number, number]) {
     this.active?.blur()
+    const { state } = this.view
+    if (state.field(searchPreview, false)) {
+      const { from, to } = state.selection.main
+      const cell = this.model.rows[r]?.[c]
+      if (
+        state.field(searchPreview) === 'match' &&
+        cell &&
+        from >= this.from + cell.from &&
+        to <= this.from + cell.to
+      ) {
+        const index = (n: number) =>
+          cell.text.slice(0, n - this.from - cell.from).replace(/\\\|/g, '|').length
+        selection ??= [index(from), index(to)]
+      }
+      this.view.dispatch({
+        selection: { anchor: state.doc.lineAt(this.from).from },
+        userEvent: 'select.table',
+      })
+    }
     this.row = r
     this.column = c
     const el = this.table.rows[r].cells[c]
@@ -553,6 +622,10 @@ class TableView {
 }
 
 const tables = new WeakMap<HTMLElement, TableView>()
+
+export function highlightTableMatch(root: HTMLElement, from: number, to: number) {
+  return tables.get(root)?.highlight(from, to)
+}
 
 export function focusTableCell(
   view: EditorView,
