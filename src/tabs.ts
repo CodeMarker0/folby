@@ -14,6 +14,7 @@ import {
 import { $, btn, el, icon, label, menu, palette, run, type Items } from './ui'
 import { dirty, type Session, type Tab } from './session'
 import type { Entry } from './document'
+import { browser } from './host'
 
 interface Handlers {
   focus: () => void
@@ -22,6 +23,7 @@ interface Handlers {
 }
 interface Parts {
   row: HTMLDivElement
+  trigger: HTMLElement
   name: HTMLSpanElement
   close: HTMLButtonElement
   loading: boolean
@@ -51,6 +53,7 @@ export class TabStrip {
     private readonly session: Session,
     private actions: Handlers,
   ) {
+    if (browser) this.root.setAttribute('role', 'group')
     this.overview.hidden = true
     $('#new').append(this.overview)
     new ResizeObserver(() => this.reveal()).observe(this.root)
@@ -124,9 +127,10 @@ export class TabStrip {
   }
   private make(tab: Tab): Parts {
     const row = el('div', 'tab')
-    row.setAttribute('role', 'tab')
     const name = el('span')
-    const close = btn(tr('关闭'), X, undefined, 'Ctrl + W', '', 'close-tab', 14)
+    const trigger = browser ? name : row
+    trigger.setAttribute('role', browser ? 'button' : 'tab')
+    const close = btn(tr('关闭'), X, undefined, browser ? 'Delete' : 'Ctrl + W', '', 'close-tab', 14)
     close.tabIndex = -1
     close.onclick = (e) => {
       e.stopPropagation()
@@ -160,7 +164,7 @@ export class TabStrip {
       if (e.button === 1) run(() => this.session.close(tab))
     }
     row.onkeydown = (e) => {
-      if (e.target !== row || e.isComposing) return
+      if (e.target !== trigger || e.isComposing) return
       const all = this.session.tabs,
         i = all.indexOf(tab)
       if (e.key === 'Enter' || e.key === ' ') this.select(tab)
@@ -174,7 +178,7 @@ export class TabStrip {
               ? all.length - 1
               : (i + offset + all.length) % all.length
         if (e.shiftKey) this.session.reorder(tab, index)
-        else this.elements.get(all[index])?.row.focus()
+        else this.elements.get(all[index])?.trigger.focus()
       } else return
       e.preventDefault()
     }
@@ -222,7 +226,12 @@ export class TabStrip {
         )
       items.push(
         null,
-        { name: tr('关闭标签页'), glyph: X, keys: 'Ctrl W', fn: () => this.session.close(tab) },
+        {
+          name: tr('关闭标签页'),
+          glyph: X,
+          keys: browser ? 'Delete' : 'Ctrl W',
+          fn: () => this.session.close(tab),
+        },
         tabs.length > 1 && {
           name: tr('关闭其他标签页'),
           fn: async () => {
@@ -236,13 +245,13 @@ export class TabStrip {
         this.session.canReopen && {
           name: tr('重新打开关闭的文稿'),
           glyph: Undo2,
-          keys: 'Ctrl Shift T',
+          keys: browser ? '' : 'Ctrl Shift T',
           fn: () => this.session.reopen(),
         },
       )
       menu({ x: e.clientX, y: e.clientY }, items)
     }
-    return { row, name, close, loading: false }
+    return { row, trigger, name, close, loading: false }
   }
   list() {
     palette(
@@ -278,12 +287,12 @@ export class TabStrip {
         item = this.make(tab)
         this.elements.set(tab, item)
       }
-      const { row, name, close } = item
+      const { row, name, close, trigger } = item
       if (row !== this.root.children[i]) this.root.insertBefore(row, this.root.children[i] ?? null)
       const caption = tabLabel(tab.name)
       if (translated || name.textContent !== caption || row.title !== (tab.path || tab.name)) {
         name.textContent = caption
-        label(close, tr('关闭 {name}', { name: tab.name }), 'Ctrl + W')
+        label(close, tr('关闭 {name}', { name: tab.name }), browser ? 'Delete' : 'Ctrl + W')
       }
       const saving = dirty(tab)
       if (item.loading !== !!tab.loading) {
@@ -292,9 +301,10 @@ export class TabStrip {
         row.setAttribute('aria-busy', String(item.loading))
       }
       row.title = tab.path || tab.name
-      row.setAttribute('aria-label', tab.name + (saving ? tr('，未保存') : ''))
-      row.tabIndex = current ? 0 : -1
-      row.setAttribute('aria-selected', String(current))
+      trigger.setAttribute('aria-label', tab.name + (saving ? tr('，未保存') : ''))
+      trigger.tabIndex = current ? 0 : -1
+      trigger.setAttribute(browser ? 'aria-pressed' : 'aria-selected', String(current))
+      if (browser) close.tabIndex = current ? 0 : -1
       row.classList.toggle('current', current)
       row.classList.toggle('deferred', !!tab.deferred)
       close.classList.toggle('dirty', saving)

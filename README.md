@@ -6,6 +6,8 @@
 
 ![Folby 在 Windows 上编辑含插图的 Markdown 文章](docs/screenshots/windows-light.png)
 
+本地运行官网与浏览器编辑器请使用 `npm run dev:web`。独立构建、数据存储和 Cloudflare Pages 配置见[网站开发与部署](docs/WEB.md)。
+
 ## 免费下载
 
 [GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows x64 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。

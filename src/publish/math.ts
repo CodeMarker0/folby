@@ -2,20 +2,20 @@ import katex from 'katex'
 import { t } from '../i18n'
 // Keep raw assets in Vite's transform graph even when the handbook loads
 // this module via SSR and externalizes the KaTeX runtime.
-import css from '/node_modules/katex/dist/katex.min.css?raw'
-import license from '/node_modules/katex/LICENSE?raw'
+import css from '../../node_modules/katex/dist/katex.min.css?raw'
+import license from '../../node_modules/katex/LICENSE?raw'
 import fontLicense from './FONT-LICENSE.txt?raw'
 
 // This chunk is loaded only for documents containing math. Replace KaTeX's
 // multi-format font sources with embedded WOFF2, never the app's asset paths.
-const fonts = import.meta.glob<string>('/node_modules/katex/dist/fonts/*.woff2', {
+const fonts = import.meta.glob<string>('../../node_modules/katex/dist/fonts/*.woff2', {
   eager: true,
   import: 'default',
   query: '?inline',
 })
 
 const embedded = css.replace(/src:url\(fonts\/([-\w]+\.woff2)\)[^;}]+/g, (_, file: string) => {
-  const font = fonts['/node_modules/katex/dist/fonts/' + file]
+  const font = fonts['../../node_modules/katex/dist/fonts/' + file]
   if (!font?.startsWith('data:')) throw new Error(t('公式字体加载失败'))
   return `src:url(${font}) format("woff2")`
 })

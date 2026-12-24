@@ -30,7 +30,7 @@ import { hint, mac } from './keyboard'
 import { Outline } from './outline'
 import { sibling } from './sections'
 import { ChevronUp, TextSelect } from 'lucide'
-import { call } from './host'
+import { browser, call } from './host'
 import {
   $,
   btn,
@@ -247,7 +247,19 @@ export class Sidebar {
       toggle,
       spacer(),
       btn(tr('新建文稿'), FilePlus2, this.actions.create, 'Ctrl + N', '', '', 16),
-      btn(tr('打开文件夹'), FolderOpen, () => this.actions.folder(), 'Ctrl + Shift + O', '', '', 16),
+      ...(!browser
+        ? [
+            btn(
+              tr('打开文件夹'),
+              FolderOpen,
+              () => this.actions.folder(),
+              'Ctrl + Shift + O',
+              '',
+              '',
+              16,
+            ),
+          ]
+        : []),
       others,
     )
     const frag = document.createDocumentFragment()
@@ -285,21 +297,23 @@ export class Sidebar {
         fn: this.actions.search,
       },
       { glyph: RefreshCw, name: tr('刷新文件'), fn: () => this.refresh() },
-      !!root && {
-        glyph: FolderOpen,
-        name: mac ? tr('在访达中显示') : tr('打开所在文件夹'),
-        fn: () => call('reveal', { path: root }),
-      },
-      { glyph: FileClock, name: tr('最近打开'), fn: () => this.recent(), keys: 'Ctrl R' },
-      !!root && {
-        glyph: PanelTopClose,
-        name: tr('关闭文件夹'),
-        fn: () => {
-          this.session.settings.root = ''
-          this.session.remember()
-          return this.refresh()
+      !browser &&
+        !!root && {
+          glyph: FolderOpen,
+          name: mac ? tr('在访达中显示') : tr('打开所在文件夹'),
+          fn: () => call('reveal', { path: root }),
         },
-      },
+      { glyph: FileClock, name: tr('最近打开'), fn: () => this.recent(), keys: 'Ctrl R' },
+      !browser &&
+        !!root && {
+          glyph: PanelTopClose,
+          name: tr('关闭文件夹'),
+          fn: () => {
+            this.session.settings.root = ''
+            this.session.remember()
+            return this.refresh()
+          },
+        },
       null,
       { glyph: PanelTopOpen, name: tr('打开示例文件夹'), fn: this.actions.goExamples },
     ]
@@ -372,11 +386,12 @@ export class Sidebar {
           notify(tr('已复制文件路径'))
         },
       },
-      {
+      !browser && {
         name: mac ? tr('在访达中显示') : tr('打开所在文件夹'),
         glyph: FolderOpen,
         fn: () => call('reveal', { path }),
       },
+      !isDir && browser?.remove(this.session, { path, name, isDir }),
     ]
   }
   async rename(path: string, name: string) {

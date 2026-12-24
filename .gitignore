@@ -1,6 +1,9 @@
 .dev/
 node_modules/
 dist/
+dist-web/
+web/.public/
+.wrangler/
 src-tauri/target/
 src-tauri/gen/
 test-results/

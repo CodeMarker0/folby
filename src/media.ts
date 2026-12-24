@@ -1,5 +1,5 @@
 import { t as tr } from './i18n'
-import { call, desktop } from './host'
+import { browser, call, desktop } from './host'
 
 const formats = new Set([
   'image/png',
@@ -24,9 +24,14 @@ export function local(src: string) {
 }
 async function read(path: string, src: string) {
   if (desktop) return imageBlob(await call<ArrayBuffer>('read_image_bytes', { path, src }))
-  const test = await call<string>('read_image', { path, src })
-  if (!test?.startsWith('data:image/')) throw Error(tr('图片无法读取'))
-  return (await fetch(test)).blob()
+  if (browser) {
+    const image = await browser.image(src)
+    if (!image) throw Error(tr('图片无法读取'))
+    return image
+  }
+  const data = await call<string>('read_image', { path, src })
+  if (!data?.startsWith('data:image/')) throw Error(tr('图片无法读取'))
+  return (await fetch(data)).blob()
 }
 
 // Export always re-reads the file from disk, independently of the preview
@@ -114,7 +119,7 @@ export class ImagePool {
     if (signal.aborted) return ''
     if (src.startsWith('data:')) {
       if (
-        !desktop ||
+        (!desktop && !browser) ||
         src.length > 22369688 ||
         !/^data:image\/(?:png|jpeg|webp|gif|avif|bmp);base64,/.test(src)
       )

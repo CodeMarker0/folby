@@ -1,0 +1,24 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' data: https://api.github.com/repos/CodeMarker0/folby/releases/latest; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-DNS-Prefetch-Control: off
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/release.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/play
+  X-Robots-Tag: noindex
+  Cache-Control: no-store
+
+/changelog
+  Cache-Control: public, max-age=0, must-revalidate
+
+/download
+  Cache-Control: public, max-age=0, must-revalidate

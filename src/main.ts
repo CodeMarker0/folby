@@ -65,7 +65,7 @@ import { IdleController } from './idle'
 import { rememberPoint, resumePoint, releasePreviews } from './reading'
 import { Session, dirty, type Tab } from './session'
 import { Format } from './format'
-import { call, desktop, win } from './host'
+import { browser, call, desktop, win } from './host'
 import { progress } from './progress'
 import { ImageTools } from './image-tools'
 import './image-tools.css'
@@ -525,11 +525,12 @@ let appliedLocale = ''
 function apply() {
   const s = session.settings
   configureUpdates(s.autoUpdate)
-  imageTools.configure(s.autoLoadImages)
+  imageTools.configure(!browser && s.autoLoadImages)
   if (appliedLocale !== getLocale()) {
     appliedLocale = getLocale()
     session.translateUntitled()
     translateShell()
+    browser?.translate()
     $('#dropzone strong').textContent = tr('松开以打开文稿、文件夹或插入图片')
     side.translate()
     format.update()
@@ -549,7 +550,7 @@ function apply() {
   doc.classList.toggle('no-side', !s.sidebar || focused)
   doc.classList.toggle('no-tools', !s.toolbar || focused)
   doc.classList.toggle('focused', focused)
-  doc.classList.toggle('native-frame', !windows)
+  doc.classList.toggle('native-frame', !!browser || !windows)
   doc.style.setProperty('--side', s.sideWidth + 'px')
   doc.style.setProperty('--font-size', s.fontSize + 'px')
   doc.style.setProperty('--line-height', String(s.lineHeight))
@@ -628,6 +629,7 @@ async function openFolder(path?: string, startup = false) {
 async function openFile() {
   const paths = await call<string[]>('pick', { folder: false })
   await openGroup(paths)
+  if (browser && paths.length) await side.refresh()
 }
 async function openGroup(paths: string[], startup = false) {
   if (!paths.length) return
@@ -651,7 +653,8 @@ async function examples(openGuide: boolean, startup = false) {
   const root = await (startup ? session.startupRead(request) : request)
   if (!openGuide) await side.setRoot(root, startup)
   if (startup && session.skipped) return
-  await session.open(joinPath(root, openGuide ? tr('写作指南.md') : tr('湖上清晨.md')), true, startup)
+  const name = browser?.example(openGuide) ?? (openGuide ? tr('写作指南.md') : tr('湖上清晨.md'))
+  await session.open(joinPath(root, name), true, startup)
 }
 async function follow(href: string) {
   const [path, hash] = href.split('#')
@@ -781,9 +784,10 @@ async function publish(mode: 'html' | 'print' | 'pdf' = 'html') {
     font,
     theme,
     toc,
-    validateDataImage: desktop
-      ? (dataUrl: string) => call<boolean>('validate_image_data', { dataUrl })
-      : undefined,
+    validateDataImage:
+      desktop || browser
+        ? (dataUrl: string) => call<boolean>('validate_image_data', { dataUrl })
+        : undefined,
     resolveImage: (src: string) => exportImage(path, src),
   }
   try {
@@ -847,6 +851,7 @@ async function preflight(files = false) {
 }
 function exportItems(): Items {
   return [
+    browser?.markdown(session.active),
     { name: tr('发稿检查'), glyph: ClipboardCheck, keys: 'Ctrl Shift J', fn: () => preflight() },
     { name: tr('导出 Markdown 和图片'), glyph: FolderArchive, fn: () => preflight(true) },
     null,
@@ -874,7 +879,12 @@ function fileItems(): Items {
   return [
     { name: tr('新建文稿'), glyph: FilePlus2, keys: 'Ctrl N', fn: create },
     { name: tr('打开文稿'), glyph: FolderOpen, keys: 'Ctrl O', fn: openFile },
-    { name: tr('打开文件夹'), glyph: PanelLeft, keys: 'Ctrl Shift O', fn: () => openFolder() },
+    !browser && {
+      name: tr('打开文件夹'),
+      glyph: PanelLeft,
+      keys: 'Ctrl Shift O',
+      fn: () => openFolder(),
+    },
     { name: tr('最近打开'), glyph: Clock3, keys: 'Ctrl R', fn: () => side.recent() },
     null,
     { name: tr('保存'), glyph: Save, keys: 'Ctrl S', fn: () => session.save() },
@@ -890,7 +900,7 @@ function fileItems(): Items {
       glyph: PanelTop,
       fn: toggleToolbar,
     },
-    {
+    !browser && {
       name: fullScreen ? tr('退出全屏') : tr('进入全屏'),
       glyph: fullScreen ? Minimize2 : Maximize2,
       keys: 'F11',
@@ -918,7 +928,7 @@ function workspaceSearch() {
 function commandPalette() {
   const extras: Action[] = [
     { name: tr('图片操作'), glyph: ScanLine, fn: () => imageTools.list() },
-    { name: tr('图片与图床设置'), glyph: Settings, fn: openImageSettings },
+    ...(!browser ? [{ name: tr('图片与图床设置'), glyph: Settings, fn: openImageSettings }] : []),
     { name: tr('切换标签页'), glyph: ListFilter, fn: () => tabStrip.list() },
     {
       name: tr('重新打开关闭的文稿'),
@@ -984,7 +994,7 @@ function about() {
     el('p', '', version + tr('   ·   本地 Markdown 编辑器')),
     el('small', '', tr('文稿和历史保存在本机。')),
     repository,
-    updatePanel(root),
+    ...(!browser ? [updatePanel(root)] : []),
   )
   show()
 }
@@ -1141,6 +1151,10 @@ function keys(e: KeyboardEvent) {
     return
   dismiss()
   run(fn)
+}
+if (browser) {
+  for (const key of ['c-s-o', 'c-a-p', 'f11', 'f5', 'c-r', 'c-w', 'c-s-t']) shortcuts.delete(key)
+  browser.attach(session, openFile, () => side.refresh())
 }
 window.addEventListener('keydown', keys, true)
 document.addEventListener('contextmenu', (e) => {

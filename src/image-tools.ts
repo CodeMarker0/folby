@@ -2,7 +2,7 @@ import { CloudUpload, Copy, RefreshCw, Ellipsis, Image as ImageIcon, Settings2, 
 import type { MarkdownEditor } from './editor'
 import { destination, publicHttps, type ImageHost } from './image-policy'
 import { imageBlob, ImagePool, local } from './media'
-import { call } from './host'
+import { browser, call } from './host'
 import { progress } from './progress'
 import type { Session } from './session'
 import { t } from './i18n'
@@ -203,18 +203,19 @@ export class ImageTools {
             this.editor.refreshImage(src)
           },
         },
-      local(src) && {
-        name: t('上传至图床'),
-        glyph: CloudUpload,
-        disabled: this.uploading,
-        fn: async () => {
-          if (!range || range.source !== src) {
-            notify(t('引用式图片请先改成行内链接'))
-            return
-          }
-          await this.upload(box, range)
+      !browser &&
+        local(src) && {
+          name: t('上传至图床'),
+          glyph: CloudUpload,
+          disabled: this.uploading,
+          fn: async () => {
+            if (!range || range.source !== src) {
+              notify(t('引用式图片请先改成行内链接'))
+              return
+            }
+            await this.upload(box, range)
+          },
         },
-      },
       {
         name: t('复制图片地址'),
         glyph: Copy,
@@ -224,7 +225,7 @@ export class ImageTools {
         },
       },
       null,
-      { name: t('图片与图床设置'), glyph: Settings2, fn: this.settings },
+      !browser && { name: t('图片与图床设置'), glyph: Settings2, fn: this.settings },
     ]
     menu(
       { x: x ?? Math.max(rect.left, rect.right - 30), y: y ?? Math.max(20, rect.top + 32) },

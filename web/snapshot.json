@@ -1,0 +1,27 @@
+{
+  "tag": "v1.1.8",
+  "published": "2026-12-24T15:30:46Z",
+  "checksums": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/SHA256SUMS.txt",
+  "assets": {
+    "windows": {
+      "size": 5913855,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/Folby_1.1.8_x64-setup.exe",
+      "sha256": "afe2dee24d8a8e3f6c1cbda4a69e8af554e2677e61d0636b97aca37432e8aee5"
+    },
+    "portable": {
+      "size": 9192817,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/Folby_1.1.8_x64-portable.zip",
+      "sha256": "bec8fbc27d08e42f125ac3e3f449aa955be536030c3ff0a1513d529fe3dfe59d"
+    },
+    "mac": {
+      "size": 14815079,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/Folby_1.1.8_universal.dmg",
+      "sha256": "769d9964748c4ce35605751b534605de556ac668107468ef7e439f082a8ad5b0"
+    },
+    "linux": {
+      "size": 6345668,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/Folby_1.1.8_amd64.deb",
+      "sha256": "af2816f15499262aa28e405a8498ec1f3a497cf4ba223a503efc7f325df3bc7b"
+    }
+  }
+}

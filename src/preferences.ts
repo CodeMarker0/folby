@@ -17,7 +17,7 @@ import {
   type IconNode,
 } from 'lucide'
 import { btn, confirmChoice, dialog, el, icon, notify, report, spacer } from './ui'
-import { call } from './host'
+import { browser, call } from './host'
 import type { Session } from './session'
 import { defaults, type Settings } from './document'
 
@@ -280,9 +280,11 @@ export function preferences(
   content = page(tr('存储'), HardDrive)
   toggle('autosave', tr('自动保存'), tr('停笔 2 秒后保存已有文件'))
   content.append(el('div', 'privacy-note', tr('草稿和每篇最多 40 个历史版本保存在本机，未经加密。')))
-  content.append(el('h3', '', tr('软件更新')))
-  if (!storeBuild) toggle('autoUpdate', tr('自动更新')).classList.add('update-switch')
-  content.append(updatePanel(root))
+  if (!browser) {
+    content.append(el('h3', '', tr('软件更新')))
+    if (!storeBuild) toggle('autoUpdate', tr('自动更新')).classList.add('update-switch')
+    content.append(updatePanel(root))
+  }
   content.append(el('h3', '', tr('本地数据')))
   add(
     tr('清除最近打开记录'),
@@ -323,18 +325,20 @@ export function preferences(
     ),
   )
   const imageIndex = pages.length
-  content = page(tr('图片'), Images)
-  toggle('autoLoadImages', tr('自动加载网络图片'), tr('仅限公网 HTTPS。图片来源可看到你的 IP 地址。'))
-  const imagePanel = el('div', 'image-preferences')
-  imagePreferences(imagePanel, s, apply)
-  content.append(imagePanel)
+  if (!browser) {
+    content = page(tr('图片'), Images)
+    toggle('autoLoadImages', tr('自动加载网络图片'), tr('仅限公网 HTTPS。图片来源可看到你的 IP 地址。'))
+    const imagePanel = el('div', 'image-preferences')
+    imagePreferences(imagePanel, s, apply)
+    content.append(imagePanel)
+  }
   content = page(tr('快捷键'), Keyboard)
   for (const [group, keys] of [
     [
       tr('文稿'),
       [
         [tr('新建'), 'Ctrl N'],
-        [tr('打开文件夹'), 'Ctrl Shift O'],
+        ...(!browser ? [[tr('打开文件夹'), 'Ctrl Shift O'] as const] : []),
         [tr('快速打开'), 'Ctrl Q'],
         [tr('保存'), 'Ctrl S'],
         [tr('另存为'), 'Ctrl Shift S'],
@@ -343,7 +347,7 @@ export function preferences(
         [tr('文件夹全文搜索'), 'Ctrl Shift F'],
         [tr('发稿检查'), 'Ctrl Shift J'],
         [tr('系统打印'), 'Ctrl P'],
-        ...(windows ? [[tr('导出 PDF'), 'Ctrl Alt P'] as const] : []),
+        ...(windows && !browser ? [[tr('导出 PDF'), 'Ctrl Alt P'] as const] : []),
       ],
     ],
     [
