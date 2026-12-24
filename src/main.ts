@@ -1020,6 +1020,79 @@ editor.view.scrollDOM.addEventListener(
   },
   { passive: false },
 )
+
+const nativeActions: Record<NativeCommand, () => unknown> = {
+  new: create,
+  open: openFile,
+  'open-folder': () => openFolder(),
+  save: () => session.save(),
+  'save-as': () => session.save(session.active, true),
+  'close-tab': () => session.close(),
+  print: () => publish('print'),
+  preferences: userSettings,
+  about,
+}
+const shortcuts = new Map<string, () => unknown>([
+  ...Object.entries(nativeKey).map(([key, id]) => [key, nativeActions[id]] as const),
+  ['c-r', () => side.recent()],
+  ['c-s-t', () => session.reopen()],
+  ['c-pageup', () => cycle(-1)],
+  ['c-pagedown', () => cycle(1)],
+  ['c-s-pageup', () => session.reorder(session.active, session.tabs.indexOf(session.active) - 1)],
+  ['c-s-pagedown', () => session.reorder(session.active, session.tabs.indexOf(session.active) + 1)],
+  ['c-tab', () => cycle(1)],
+  ['c-s-tab', () => cycle(-1)],
+  ['c-q', () => side.quick()],
+  ['c-s-p', commandPalette],
+  ['c-a-p', () => publish('pdf')],
+  ['c-/', toggleSource],
+  ['c-e', toggleSource],
+  ['c-\\', () => side.toggle()],
+  ['c-s-l', () => review(editor)],
+  ['c-s-j', () => preflight()],
+  ['c-s-f', workspaceSearch],
+  ['c-g', goLine],
+  ['c-s-g', () => side.jumpMenu()],
+  ['c-=', () => zoomFont(1)],
+  ['c-s-+', () => zoomFont(1)],
+  ['c-+', () => zoomFont(1)],
+  ['c--', () => zoomFont(-1)],
+  ['f1', () => examples(true)],
+  ['f8', toggleFocus],
+  ['f9', toggleTypewriter],
+  ['f11', toggleFull],
+  ['f5', () => side.refresh()],
+])
+
+const editorFallback = new Map<string, 'undo' | 'redo' | 'find' | 'replace'>([
+  ['c-z', 'undo'],
+  ['c-s-z', 'redo'],
+  ['c-y', 'redo'],
+  ['c-f', 'find'],
+  ['c-h', 'replace'],
+])
+
+function shortcutAction(combo: string, target: EventTarget | null) {
+  if (combo === 'escape' && !$('.qy-find, .qy-language-inline')) {
+    if (focused) return toggleFocus
+    if (fullScreen) return toggleFull
+  }
+  // A closed menu can leave focus outside the editor. Keep undo local to text fields.
+  const command = editorFallback.get(combo)
+  if (!command) return shortcuts.get(combo)
+  const element = target instanceof Element ? target : null
+  if (editor.view.hasFocus || editor.view.dom.contains(element)) return
+  if (
+    (command === 'undo' || command === 'redo') &&
+    element?.closest('input,textarea,select,[contenteditable=true]')
+  )
+    return
+  return () => {
+    editor.focus()
+    editor.command(command)
+  }
+}
+
 function keys(e: KeyboardEvent) {
   if (!ready && e.key === 'Escape' && !document.querySelector('dialog[open]')) {
     session.skipStartup()
@@ -1060,71 +1133,7 @@ function keys(e: KeyboardEvent) {
     editor.command('replace')
     return
   }
-  const map: Record<string, () => unknown> = {
-    'c-n': create,
-    'c-o': openFile,
-    'c-s-o': () => openFolder(),
-    'c-s': () => session.save(),
-    'c-s-s': () => session.save(session.active, true),
-    'c-r': () => side.recent(),
-    'c-s-t': () => session.reopen(),
-    'c-pageup': () => cycle(-1),
-    'c-pagedown': () => cycle(1),
-    'c-s-pageup': () => session.reorder(session.active, session.tabs.indexOf(session.active) - 1),
-    'c-s-pagedown': () => session.reorder(session.active, session.tabs.indexOf(session.active) + 1),
-    'c-w': () => session.close(),
-    'c-tab': () => cycle(1),
-    'c-s-tab': () => cycle(-1),
-    'c-q': () => side.quick(),
-    'c-p': () => publish('print'),
-    'c-s-p': commandPalette,
-    'c-a-p': () => publish('pdf'),
-    'c-/': toggleSource,
-    'c-e': toggleSource,
-    'c-,': userSettings,
-    'c-\\': () => side.toggle(),
-    'c-s-l': () => review(editor),
-    'c-s-j': () => preflight(),
-    'c-s-f': workspaceSearch,
-    'c-g': goLine,
-    'c-s-g': () => side.jumpMenu(),
-    'c-=': () => zoomFont(1),
-    'c-s-+': () => zoomFont(1),
-    'c-+': () => zoomFont(1),
-    'c--': () => zoomFont(-1),
-    f1: () => examples(true),
-    f8: toggleFocus,
-    f9: toggleTypewriter,
-    f11: toggleFull,
-    f5: () => side.refresh(),
-  }
-  if (!editor.view.hasFocus && !editor.view.dom.contains(e.target as Node)) {
-    // Dialogs and tool menus may return focus to the window. Let the user
-    // undo the edit immediately, without clicking back into the article.
-    if (!(e.target as Element)?.closest?.('input,textarea,select,[contenteditable=true]')) {
-      map['c-z'] = () => {
-        editor.focus()
-        editor.command('undo')
-      }
-      map['c-s-z'] = map['c-y'] = () => {
-        editor.focus()
-        editor.command('redo')
-      }
-    }
-    map['c-f'] = () => {
-      editor.focus()
-      editor.command('find')
-    }
-    map['c-h'] = () => {
-      editor.focus()
-      editor.command('replace')
-    }
-  }
-  if (combo === 'escape' && !$('.qy-find, .qy-language-inline')) {
-    if (focused) map.escape = toggleFocus
-    else if (fullScreen) map.escape = toggleFull
-  }
-  const fn = map[combo]
+  const fn = shortcutAction(combo, e.target)
   if (!fn) return
   e.preventDefault()
   e.stopImmediatePropagation()
@@ -1236,21 +1245,10 @@ async function start() {
           if (payload === 'close-tab') session.cancelNavigation()
           return
         }
-        const actions: Record<NativeCommand, () => unknown> = {
-          new: create,
-          open: openFile,
-          'open-folder': () => openFolder(),
-          save: () => session.save(),
-          'save-as': () => session.save(session.active, true),
-          'close-tab': () => session.close(),
-          print: () => publish('print'),
-          preferences: userSettings,
-          about,
-        }
-        if (!Object.hasOwn(actions, payload)) return
+        if (!Object.hasOwn(nativeActions, payload)) return
         editor.finishComposition()
         dismiss()
-        run(actions[payload])
+        run(nativeActions[payload])
       })
       nativeMenu = true
     }

@@ -67,7 +67,7 @@ const specs = {
   hr: ['分隔线', Minus],
 } satisfies Partial<Record<EditorCommand | 'mermaid', Spec>>
 type Id = keyof typeof specs
-type Control = Id | 'headings' | 'more' | 'add' | 'source'
+type Control = Id | 'headings' | 'more'
 const headings: Exclude<Id, 'mermaid'>[] = ['paragraph', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']
 const slashIds: Id[] = [
   'h1',
@@ -109,18 +109,18 @@ const toolbar: Array<Control | null> = [
 ]
 
 export class Format {
-  readonly buttons = new Map<Control, HTMLButtonElement>()
-  readonly bar = $('#toolbar')
+  private readonly buttons = new Map<Control, HTMLButtonElement>()
   private slash = false
   private request = 0
   private headline = tr('正文')
   constructor(
-    readonly editor: MarkdownEditor,
+    private readonly editor: MarkdownEditor,
     private image: () => Promise<void>,
   ) {
-    this.bar.onmousedown = (e) => e.preventDefault()
+    const bar = $('#toolbar')
+    bar.onmousedown = (e) => e.preventDefault()
     const inner = el('div', 'tool-inner')
-    this.bar.append(inner)
+    bar.append(inner)
     for (const key of toolbar) {
       if (!key) {
         inner.append(sep())
@@ -143,8 +143,6 @@ export class Format {
         b.append(icon(ChevronDown, 13))
       } else if (key === 'more') {
         b = fixedButton('更多格式', Ellipsis, () => menu(b, this.more()))
-      } else if (key === 'source' || key === 'add') {
-        continue
       } else {
         const [name, glyph, keys] = specs[key]
         b = fixedButton(name, glyph, () => this.trigger(key), keys, '', 'fmt-' + key, 17)
@@ -161,7 +159,7 @@ export class Format {
       { passive: true },
     )
   }
-  more(): Items {
+  private more(): Items {
     const extra: Items = []
     for (const [id, b] of this.buttons)
       if (!b.offsetWidth && id in specs) extra.push(this.action(id as Id))
@@ -176,7 +174,7 @@ export class Format {
       this.action('hr'),
     ]
   }
-  action(id: Id): Action {
+  private action(id: Id): Action {
     const [name, glyph, keys] = specs[id]
     return {
       name: tr(name),
@@ -190,15 +188,14 @@ export class Format {
   all(): Action[] {
     return (Object.keys(specs) as Id[]).map((id) => this.action(id))
   }
-  trigger(key: Id) {
-    if (key === 'mermaid') return this.diagram()
+  private trigger(key: Id, pickSize = true) {
+    if (key === 'mermaid') return this.editor.command('codeBlock', 'mermaid')
     if (key === 'image') return this.image()
-    if (key === 'table' && this.buttons.get(key)?.offsetWidth)
-      return this.tablePicker(this.buttons.get(key)!)
-    this.editor.command(key)
-  }
-  private diagram() {
-    this.editor.command('codeBlock', 'mermaid')
+    if (key === 'table' && pickSize) {
+      const button = this.buttons.get(key)
+      if (button?.offsetWidth) return this.tablePicker(button)
+    }
+    return this.editor.command(key)
   }
   private tablePicker(anchor: HTMLElement) {
     const panel = el('div', 'table-picker')
@@ -273,9 +270,7 @@ export class Format {
             changes: { from: pos - 1, to: pos, insert: '' },
             selection: { anchor: pos - 1 },
           })
-          if (id === 'image') return this.image()
-          if (id === 'mermaid') return this.diagram()
-          this.editor.command(id)
+          return this.trigger(id, false)
         },
       }
     })
