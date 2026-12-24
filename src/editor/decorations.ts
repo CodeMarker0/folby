@@ -28,7 +28,8 @@ import { DiagramWidget, showRenderedDiagram } from './diagram'
 import { imeActive } from './composition'
 import { longLines } from './long-lines'
 import { metadataEnd } from './metadata'
-import { labelKey, references } from './references'
+import { structure } from './manuscript'
+import { labelKey, referenceContext, references } from './references'
 import { editorOptions } from './types'
 import './code-lines.css'
 import {
@@ -46,6 +47,7 @@ const hidden = Decoration.replace({})
 const marker = Decoration.mark({ class: 'qy-marker' })
 const noBlockWidgets = new WeakSet<Tree>()
 const blockHints = new WeakMap<Text, boolean>()
+const blockHeights = new WeakMap<Text, Map<number, number>>()
 const blockStart =
   /^[ \t]*(?:\$\$|(?:\|[ \t]*)?:?-+:?[ \t]*\||(?:\x60{3,}|~{3,})[ \t]*(?:mermaid|mmd)(?:\s|$))/im
 const inlineTypes: Record<string, string> = {
@@ -223,6 +225,7 @@ function buildBlocks(state: EditorState, tr?: Transaction) {
   }
   if (end && !editingBlock(state, 0, end)) block(0, end, new MetadataWidget())
   if (!needsBlockScan(state.doc, tr)) return Decoration.set(ranges)
+  const heights = blockHeights.get(state.doc)
   let candidates = 0
   const stack: number[] = []
   syntaxTree(state).iterate({
@@ -258,7 +261,11 @@ function buildBlocks(state: EditorState, tr?: Transaction) {
         block(
           header.from,
           to,
-          new DiagramWidget(state.sliceDoc(bodyStart, bodyEnd), bodyStart - header.from),
+          new DiagramWidget(
+            state.sliceDoc(bodyStart, bodyEnd),
+            bodyStart - header.from,
+            heights?.get(header.from),
+          ),
         )
         return false
       }
@@ -276,8 +283,12 @@ function buildBlocks(state: EditorState, tr?: Transaction) {
         // Keep huge grids in virtualized Markdown instead of allocating
         // thousands of cells as a single DOM node.
         if (smallTable(text)) {
-          const context = text.includes('[') ? syntaxTree(state) : undefined
-          block(start, to, new TableWidget(text, from, state.readOnly, end, context))
+          const context = text.includes('[') ? referenceContext(state) : undefined
+          block(
+            start,
+            to,
+            new TableWidget(text, from, state.readOnly, end, context, heights?.get(start)),
+          )
         }
       } else if (text.trimEnd().endsWith('$$')) {
         const formula = text.trimEnd().slice(2, -2).trim()
@@ -578,8 +589,15 @@ function formatInline(view: EditorView) {
       },
     })
   }
-  for (const [from, classes] of lineClasses)
+  for (const [from, classes] of lineClasses) {
     ranges.push(Decoration.line({ class: [...classes].join(' ') }).range(from))
+    // CodeMirror samples short, unmarked ASCII lines for the default text
+    // height. Code and raw Markdown use a smaller font than body text.
+    if (classes.has('qy-code') || classes.has('qy-raw')) {
+      const row = doc.lineAt(from)
+      if (row.length <= 20 && /^[ -~]+$/.test(row.text)) mark(from, row.to, 'qy-verbatim')
+    }
+  }
   return Decoration.set(ranges, true)
 }
 
@@ -592,6 +610,16 @@ const inlineDecorations = ViewPlugin.fromClass(
     }
     update(update: ViewUpdate) {
       const { view, startState, state } = update
+      // Retain only measured heights, never DOM nodes or table contents.
+      // Otherwise scrolling back into a tall table can skip its last rows.
+      if (update.heightChanged && !update.transactions.length && state.field(structure, false)) {
+        for (const block of view.viewportLineBlocks) {
+          if (!(block.widget instanceof TableWidget || block.widget instanceof DiagramWidget)) continue
+          let heights = blockHeights.get(state.doc)
+          if (!heights) blockHeights.set(state.doc, (heights = new Map()))
+          heights.set(block.from, block.height)
+        }
+      }
       // Preserve the composition node while Windows IMEs own the candidate text.
       if (state.field(imeActive, false)) {
         this.pending = true

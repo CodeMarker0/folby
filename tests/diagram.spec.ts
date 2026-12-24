@@ -70,6 +70,37 @@ test('ten Mermaid types render as static images with no external requests', asyn
   for (const item of result) expect(item).toEqual({ dimensions: true, stable: true, static: true })
 })
 
+test('a tall diagram scrolls with the article at full height', async ({ page }) => {
+  const graph = 'flowchart TD\n' + Array.from({ length: 20 }, (_, i) => 'N' + i).join(' --> ')
+  const doc = '# 开始\n\n~~~mermaid\n' + graph + '\n~~~\n\n## 下一节\n\n' + '段落\n\n'.repeat(35)
+  await page.evaluate((doc) => window.pane.setText(doc, 0), doc)
+  const image = page.locator('.qy-diagram-body img')
+  await expect(image).toBeVisible()
+  const size = await image.evaluate((img) => {
+    const body = img.parentElement!
+    return {
+      image: img.clientHeight,
+      body: body.clientHeight,
+      scroll: body.scrollHeight,
+      width: img.clientWidth,
+      viewport: body.clientWidth,
+    }
+  })
+  expect(size.image).toBeGreaterThan(1000)
+  expect(size.body).toBeGreaterThanOrEqual(size.image)
+  expect(size.scroll).toBeLessThanOrEqual(size.body + 1)
+  expect(size.width).toBeLessThanOrEqual(size.viewport)
+  await page.mouse.move(610, 420)
+  await page.mouse.wheel(0, 450)
+  await expect
+    .poll(() => page.locator('.cm-scroller').evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(200)
+  expect(await image.evaluate((img) => img.parentElement!.scrollTop)).toBe(0)
+  await page.evaluate((pos) => window.pane.goTo(pos, pos, 'start'), doc.indexOf('## 下一节'))
+  await expect(page.locator('.qy-h2')).toBeInViewport()
+  expect(await page.evaluate(() => window.pane.text)).toBe(doc)
+})
+
 test('diagram zoom, keyboard reset and Esc preview never insert a trailing newline', async ({
   page,
 }) => {

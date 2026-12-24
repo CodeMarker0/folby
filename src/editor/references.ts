@@ -1,6 +1,5 @@
 import { syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
-import type { Tree } from '@lezer/common'
 import { parser } from '@lezer/markdown'
 import { structure } from './manuscript'
 
@@ -9,7 +8,13 @@ type Definitions = {
   notes: Map<string, { pos: number; text: string }>
 }
 
-const cache = new WeakMap<Tree, Definitions>()
+// Manuscript references come from the document-wide index. Scrolling
+// changes the syntax tree but must not invalidate measured table heights.
+export function referenceContext(state: EditorState) {
+  return state.field(structure, false) ? state.doc : syntaxTree(state)
+}
+
+const cache = new WeakMap<ReturnType<typeof referenceContext>, Definitions>()
 
 export function labelKey(label: string) {
   return label.replace(/\s+/g, ' ').trim().toLowerCase()
@@ -18,8 +23,8 @@ export function labelKey(label: string) {
 // Index only when a visible reference needs resolution. Looking through
 // Markdown nodes avoids treating code examples as real definitions.
 export function references(state: EditorState, metadataEnd: number) {
-  const tree = syntaxTree(state)
-  const existing = cache.get(tree)
+  const context = referenceContext(state)
+  const existing = cache.get(context)
   if (existing) return existing
   const index: Definitions = { links: new Map(), notes: new Map() }
   const manuscript = state.field(structure, false)
@@ -46,10 +51,10 @@ export function references(state: EditorState, metadataEnd: number) {
         if (!index.links.has(key)) index.links.set(key, source.slice(url.from, url.to))
       }
     }
-    cache.set(tree, index)
+    cache.set(context, index)
     return index
   }
-  tree.iterate({
+  syntaxTree(state).iterate({
     enter(ref) {
       if (ref.name === 'Document') return
       if (ref.from < metadataEnd || (ref.name !== 'LinkReference' && ref.name !== 'Paragraph'))
@@ -70,6 +75,6 @@ export function references(state: EditorState, metadataEnd: number) {
       return false
     },
   })
-  cache.set(tree, index)
+  cache.set(context, index)
   return index
 }

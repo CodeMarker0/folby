@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { ensureFirstPaint } from './paint'
 
 async function paste(page: Page, text: string) {
   await page.locator('.cm-content').evaluate((target, raw) => {
@@ -40,6 +41,82 @@ test('outline jumps leave space below the heading in live and source mode', asyn
       .toBe(true)
     await expect(page.locator('.outline-item.current')).toHaveText('导航目标')
     await expect(page.locator('.cm-content')).toBeFocused()
+  }
+})
+
+test('scrolling across dense linked tables keeps distant outline targets rendered', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true')
+  await page.keyboard.press('Control+n')
+  const chapters = Array.from({ length: 320 }, (_, i) => {
+    const rows = Array.from(
+      { length: 12 },
+      (_, j) => '| [资料][ref] | 记录 ' + i + '-' + j + ' | ' + '正文说明。'.repeat(8) + ' |',
+    )
+    return ['## 章节 ' + i, '', '| 链接 | 编号 | 内容 |', '|---|---|---|', ...rows, '', ''].join('\n')
+  })
+  await ensureFirstPaint(page)
+  await paste(page, chapters.join('') + '[ref]: https://example.org/')
+  await expect(page.locator('.position')).toContainText('行 5441')
+  await page.keyboard.press('Control+Home')
+  await expect(page.locator('.qy-h2').first()).toContainText('章节 0')
+  const scroller = page.locator('.cm-scroller')
+  const readPage = () =>
+    scroller.evaluate((el) => {
+      const bounds = el.getBoundingClientRect()
+      const rows = Array.from(el.querySelectorAll('tr, .cm-line')).filter((line) => {
+        const rect = line.getBoundingClientRect()
+        return rect.bottom > bounds.top && rect.top < bounds.bottom
+      })
+      const records = rows.flatMap((row) => {
+        const match = row.textContent?.match(/记录 (\d+)-(\d+)/)
+        return match ? [Number(match[1]) * 12 + Number(match[2])] : []
+      })
+      const raw = rows.some(
+        (row) => row.matches('.cm-line:not(.qy-heading)') && /^(?:## |\|)/.test(row.textContent!),
+      )
+      return { first: records[0], last: records.at(-1)!, raw }
+    })
+  await expect(page.locator('.qy-h2').first()).toBeInViewport()
+  await scroller.evaluate(async (el) => {
+    el.scrollTop = 0
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
+  await expect.poll(async () => (await readPage()).first).toBe(0)
+  let previous = await readPage()
+  for (const direction of [1, -1]) {
+    for (let i = 0; i < 28; i++) {
+      await scroller.evaluate((el, step) => {
+        el.scrollTop += step * el.clientHeight * 0.78
+      }, direction)
+      await expect
+        .poll(async () => {
+          const { first, last } = await readPage()
+          return direction > 0 ? last > previous.last : first < previous.first
+        })
+        .toBe(true)
+      const current = await readPage()
+      expect(current.raw).toBe(false)
+      expect(current.first).toBeLessThanOrEqual(previous.last + 1)
+      expect(current.last).toBeGreaterThanOrEqual(previous.first - 1)
+      previous = current
+    }
+  }
+  for (const index of [313, 3, 157, 0, 314]) {
+    await page
+      .locator('.outline-item')
+      .first()
+      .evaluate((item, i) => {
+        const list = item.parentElement!
+        list.parentElement!.scrollTop = (i * list.offsetHeight) / 320
+      }, index)
+    await page.locator('.outline-item[data-index="' + index + '"] .outline-label').click()
+    const title = page.locator('.qy-h2').filter({ hasText: new RegExp('章节 ' + index + '$') })
+    await expect(title).toBeInViewport()
+    await expect(
+      page.locator('td').filter({ hasText: new RegExp('^记录 ' + index + '-0$') }),
+    ).toBeInViewport()
+    await expect.poll(async () => (await readPage()).raw).toBe(false)
   }
 })
 

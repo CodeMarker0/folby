@@ -547,10 +547,12 @@
 }
 .qy-diagram-body {
   text-align: center;
-  overflow: auto;
-  max-height: 580px;
   padding: 8px;
   cursor: text;
+}
+.qy-diagram[data-status='error'] .qy-diagram-body {
+  overflow: auto;
+  max-height: 580px;
 }
 .qy-diagram[data-status='loading'] .qy-diagram-body {
   padding-block: 46px;

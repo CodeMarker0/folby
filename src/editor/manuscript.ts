@@ -316,9 +316,13 @@ class ManuscriptParser extends Parser {
     } else {
       while (first > 1 && first > low - 130 && doc.line(first - 1).length > 0) first--
       while (last < doc.lines && last < high + 130 && doc.line(last).length > 0) last++
-      if (first > 1) context.skipUntilInView(0, doc.line(first).from)
-      if (last < doc.lines) context.skipUntilInView(doc.line(last + 1).from, doc.length)
     }
+    // A transient viewport can consume a skip and then return to the old
+    // window before the idle parser runs. Re-arm any missing boundary.
+    if (first > 1 && (first !== previous?.first || fragments[0].from > 0))
+      context.skipUntilInView(0, doc.line(first).from)
+    if (last < doc.lines && (last !== previous?.last || fragments[fragments.length - 1].to < doc.length))
+      context.skipUntilInView(doc.line(last + 1).from, doc.length)
     const window = {
       first,
       last,
@@ -380,9 +384,10 @@ export const refreshWindow = ViewPlugin.fromClass(
       this.refresh(view)
     }
     update(update: ViewUpdate) {
-      if (update.viewportChanged || update.docChanged || update.selectionSet) this.refresh(update.view)
+      if (update.viewportChanged || update.docChanged || update.selectionSet)
+        this.refresh(update.view, update.selectionSet)
     }
-    private refresh(view: EditorView) {
+    private refresh(view: EditorView, selection = false) {
       if (this.scheduled || !view.state.field(structure, false)) return
       const current = windows.get(syntaxTree(view.state))
       const doc = view.state.doc
@@ -393,18 +398,48 @@ export const refreshWindow = ViewPlugin.fromClass(
       )
         return
       this.scheduled = true
-      queueMicrotask(() => {
+      const parse = () => {
         this.scheduled = false
-        if (this.closed || !view.dom.isConnected || view.state.doc !== doc || view.compositionStarted)
-          return
+        if (this.closed || !view.dom.isConnected || view.compositionStarted) return
         const { from, to } = view.viewport
+        const doc = view.state.doc
+        const active = windows.get(syntaxTree(view.state))
+        if (!active || (from >= active.from && to <= active.to)) return
+        const scroller = view.scrollDOM
+        const scrollTop = scroller.scrollTop
+        const offset = scrollTop - view.documentPadding.top
+        const anchor =
+          !selection && offset > 0 && from < active.to && to > active.from
+            ? view.viewportLineBlocks.find(
+                (block) => block.bottom > offset && block.from >= active.from && block.from < active.to,
+              )
+            : undefined
         requested.set(doc, { from, to })
         try {
-          forceParsing(view, to, 10)
+          // Consume skips on both sides. The explicit viewport still
+          // bounds the actual parse, including while scrolling backwards.
+          forceParsing(view, doc.length, 10)
         } finally {
           requested.delete(doc)
         }
-      })
+        // The replaced tables above the viewport revert to plain text
+        // estimates. Anchor to a block shared by both rendered windows.
+        if (anchor) {
+          const delta = view.lineBlockAt(anchor.from).top - anchor.top
+          if (Math.abs(delta) > 1) {
+            // The browser may have clamped scrollTop to the new document end.
+            scroller.scrollTop = scrollTop + delta
+            // If the old block fell out of the DOM, measure the corrected
+            // viewport now so the browser never paints an empty spacer.
+            if (anchor.from < view.viewport.from || anchor.from > view.viewport.to) {
+              view.lineBlockAtHeight(offset + delta)
+              scroller.scrollTop = scrollTop + view.lineBlockAt(anchor.from).top - anchor.top
+            }
+          }
+        }
+      }
+      if (selection) queueMicrotask(parse)
+      else view.requestMeasure({ read: () => queueMicrotask(parse) })
     }
     destroy() {
       this.closed = true

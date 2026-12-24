@@ -1092,6 +1092,18 @@ test('long Chinese manuscript keeps headings, links and precise offsets after di
   expect(await source(page)).toBe(doc)
 })
 
+test('short code lines never set the default text height for a manuscript', async ({ page }) => {
+  const prose = '行文中有 **重点**。\n\n'.repeat(1600)
+  const code = '~~~text\n' + 'ok\n'.repeat(200) + '~~~\n\n'
+  await start(page, prose + code + prose)
+  await ensureFirstPaint(page)
+  const height = () => page.evaluate(() => window.testEditor.view.defaultLineHeight)
+  const bodyHeight = await height()
+  await page.evaluate((pos) => window.testEditor.goTo(pos), prose.length + 308)
+  await expect(page.locator('.qy-code').first()).toBeVisible()
+  expect(await height()).toBeCloseTo(bodyHeight, 0)
+})
+
 test('long fences and large tables preserve context, selection and undo in their middle', async ({
   page,
 }) => {

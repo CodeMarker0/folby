@@ -2,7 +2,6 @@ import { getLocale, t } from '../i18n'
 import { isolateHistory, redo, undo } from '@codemirror/commands'
 import { EditorState, StateEffect } from '@codemirror/state'
 import { WidgetType, type EditorView } from '@codemirror/view'
-import type { Tree } from '@lezer/common'
 import { CodeXml, Columns2, Rows2, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2 } from 'lucide'
 import { iconButton } from './dom'
 import { format } from './commands'
@@ -10,7 +9,7 @@ import { Preedit } from './composition'
 import { isPreedit } from '../keyboard'
 import { editorShortcut } from './shortcuts'
 import { markdownSupport } from './language'
-import { references } from './references'
+import { type referenceContext, references } from './references'
 import { searchPreview, showSearch } from './search'
 import {
   changedReferences,
@@ -663,9 +662,15 @@ export class TableWidget extends WidgetType {
     readonly readOnly: boolean,
     readonly metadataEnd = 0,
     // Only potential references depend on syntax outside the table.
-    readonly context?: Tree,
+    readonly context?: ReturnType<typeof referenceContext>,
+    private readonly measuredHeight?: number,
   ) {
     super()
+  }
+  get estimatedHeight() {
+    // Exclude the Markdown separator row. Use the default row height
+    // until the table is close enough to measure its wrapped cells.
+    return this.measuredHeight ?? (this.source.split('\n').length - 1) * 42
   }
   ignoreEvent(event: Event) {
     if (event.type === 'paste' && (event as ClipboardEvent).clipboardData?.files.length) return false

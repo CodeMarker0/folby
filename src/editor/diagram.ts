@@ -150,6 +150,7 @@ export class DiagramWidget extends WidgetType {
   constructor(
     readonly source: string,
     readonly offset: number,
+    private readonly measuredHeight?: number,
   ) {
     super()
   }
@@ -162,7 +163,7 @@ export class DiagramWidget extends WidgetType {
     )
   }
   get estimatedHeight() {
-    return 190
+    return this.measuredHeight ?? 190
   }
   destroy(dom: HTMLElement) {
     lifetime.get(dom)?.abort()
@@ -205,10 +206,12 @@ export class DiagramWidget extends WidgetType {
     const signal = work.signal
     lifetime.set(box, work)
     box.dataset.status = 'loading'
+    if (this.measuredHeight) box.style.minHeight = this.measuredHeight + 'px'
     retry.hidden = true
     body.textContent = t('绘制图表中…')
     const fail = (error: unknown) => {
       if (signal.aborted) return
+      box.style.minHeight = ''
       box.dataset.status = 'error'
       retry.hidden = false
       const note = document.createElement('div')
@@ -234,6 +237,7 @@ export class DiagramWidget extends WidgetType {
           image.onerror = fail
           image.onload = () => {
             if (signal.aborted) return
+            box.style.minHeight = ''
             box.dataset.status = 'ready'
             body.replaceChildren(image)
             view.requestMeasure()
