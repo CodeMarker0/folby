@@ -5,7 +5,7 @@
 以下命令以 Ubuntu 22.04 x86-64 为例。升级前先保存个人文稿并备份数据。1.1.4 及更早版本的包名和数据目录不同，旧包可用系统软件管理器单独卸载。
 
 ```bash
-sudo apt install ./release/Folby_1.1.7_amd64.deb
+sudo apt install ./release/Folby_1.1.8_amd64.deb
 folby
 ```
 
@@ -46,7 +46,7 @@ python3 scripts/linux/build.py
 在非 root 测试账户中运行。生命周期脚本使用临时安装目录及 dpkg 数据库，核对文件清单、桌面入口和卸载后的用户文稿。验证升级时，按从旧到新的顺序传入两个可信的 deb。用 APT 模拟安装检查依赖。
 
 ```bash
-pkg=release/Folby_1.1.7_amd64.deb
+pkg=release/Folby_1.1.8_amd64.deb
 python3 scripts/linux/lifecycle.py "$pkg"
 apt-get --simulate install "./$pkg"
 sudo apt install xvfb xauth xdotool xclip dbus
