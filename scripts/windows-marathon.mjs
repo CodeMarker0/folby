@@ -1,54 +1,103 @@
 // Exercise a disposable release binary only. No OS-level keyboard or clipboard.
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { strict as assert } from 'node:assert'
 import { connectApp } from './raw-session.mjs'
+import { createSampler, summary } from './desktop-metrics.mjs'
 import { home, results, waitUntilExit } from './desktop-test.mjs'
 
-import {
-  duration,
-  continueRun,
-  sampleDue,
-  pauseBetween,
-  switchTimes,
-  report,
-  notes,
-  start,
-  summary,
-  saveTimes,
-  keyTimes,
-  verify,
-  measure,
-  ime,
-} from './endurance-kit.mjs'
-let proc
-const sample = (cdp, label) => measure(cdp, label, proc.child.pid)
-
-// Native endurance run without DevTools network response retention. All
-// keyboard and IME input is sent only to this disposable WebView2 instance.
-const until = async (expression) => {
-  const stop = Date.now() + 20000
-  while (Date.now() < stop) {
-    if (await proc.evaluate(expression)) return
-    await pause(24)
-  }
-  throw Error('Timed out waiting for ' + expression + ' in round ' + results.rounds)
+// Fixed rounds compare the same edits and end on the same tab across builds.
+const rounds = Number(process.env.FOLBY_SOAK_ROUNDS || 0)
+assert(Number.isSafeInteger(rounds) && rounds >= 0)
+const interval = Math.max(1, Math.floor(rounds / 6))
+const continueRun = (round, minimum) =>
+  rounds ? round < rounds : round < minimum || Date.now() - start < duration
+const sampleDue = (next) =>
+  rounds ? results.rounds < rounds && results.rounds % interval === 0 : Date.now() > next
+function pauseBetween() {
+  if (continueRun(results.rounds, 0))
+    return pause(rounds ? delay : Math.min(delay, Math.max(0, duration - (Date.now() - start))))
 }
+
+const duration = Number(process.env.FOLBY_SOAK_MINUTES || 1) * 60000
+const delay = Number(process.env.FOLBY_SOAK_PAUSE || 500)
+assert(Number.isFinite(duration) && duration > 0 && delay >= 0)
+const report = join(home, 'endurance.json')
+const notes = []
+const intro = '在山与海之间，**松涛**从窗前掠过。In the afternoon, the river was calm.\n\n'
+const maximum = Number(process.env.FOLBY_LARGE_SECTIONS || 540)
+assert(Number.isInteger(maximum) && maximum >= 100 && maximum <= 14000)
+for (const [i, n] of [2, 7, 55, 110, maximum, 35].entries()) {
+  const path = join(home, '第' + i + '篇 随笔.md')
+  const text =
+    '# 测试 ' +
+    i +
+    '\n\n' +
+    Array.from({ length: n }, (_, n) => '## 章节 ' + n + '\n\n' + intro.repeat(10)).join('') +
+    '续写'
+  const bom = i % 2 === 0 ? '\ufeff' : '',
+    nl = i % 2 === 0 ? '\r\n' : '\n'
+  notes.push({ path, text, bom, nl })
+  await writeFile(path, bom + text.replaceAll('\n', nl))
+}
+results.fixture = notes.map((n) => Buffer.byteLength(n.text))
+results.pauseBetweenRoundsMs = delay
+if (rounds) results.plannedRounds = rounds
+else results.plannedMinutes = duration / 60000
+results.verified = 0
+results.compositions = 0
+results.undos = 0
+results.rounds = 0
+results.started = new Date().toISOString()
+const start = Date.now()
+const switchTimes = [],
+  saveTimes = [],
+  keyTimes = []
+async function verify(n) {
+  const disk = await readFile(n.path, 'utf8')
+  const wanted = n.bom + n.text.replaceAll('\n', n.nl)
+  if (wanted !== disk) {
+    let i = 0
+    while (i < Math.min(wanted.length, disk.length) && wanted[i] === disk[i]) i++
+    throw Error(
+      'Disk mismatch at ' +
+        i +
+        ' in ' +
+        n.path +
+        '; expected ' +
+        JSON.stringify(wanted.slice(i, i + 50)) +
+        ' got ' +
+        JSON.stringify(disk.slice(i, i + 50)),
+    )
+  }
+  results.verified++
+}
+async function ime(cdp, pinyin, text) {
+  for (let j = 1; j <= pinyin.length; j++) {
+    await cdp.send('Input.imeSetComposition', {
+      text: pinyin.slice(0, j),
+      selectionStart: j,
+      selectionEnd: j,
+    })
+  }
+  await cdp.send('Input.insertText', { text })
+  results.compositions++
+}
+
+let proc
+const sample = createSampler(home, results, report, start)
 const click = async (label) => {
   const expression =
     "Array.from(document.querySelectorAll('button')).find(b=>(b.getAttribute('aria-label')||b.textContent)===" +
     JSON.stringify(label) +
     '&&b.offsetWidth&&!b.disabled)'
-  await until('!!' + expression)
+  await proc.until('!!' + expression)
   await proc.evaluate('(' + expression + ').click()')
 }
 try {
   proc = await connectApp(...notes.map((n) => n.path))
-  const { evaluate, send, key, child } = proc
-  const ctrl = (name, modifiers = 2) =>
-    key(name.toLowerCase(), 'Key' + name.toUpperCase(), name.toUpperCase().charCodeAt(0), modifiers)
-  const insert = (text) => send('Input.insertText', { text })
+  const { evaluate, send, key, child, ctrl, insert, until } = proc
   await until("document.querySelectorAll('.tab').length===" + notes.length)
   await evaluate(
     "window.addEventListener('error',event=>document.body.dataset.runtimeIssue=event.message);window.addEventListener('unhandledrejection',event=>document.body.dataset.runtimeIssue=String(event.reason))",
@@ -146,6 +195,12 @@ try {
   await sample(proc, 'end')
   await send('HeapProfiler.collectGarbage')
   await sample(proc, 'explicit GC after test')
+  if (process.env.FOLBY_PROBE_LOW === '1') {
+    await evaluate("window.__TAURI_INTERNALS__.invoke('webview_idle', {idle:true})")
+    await pause(12000)
+    await sample(proc, 'WebView2 low memory target')
+    await evaluate("window.__TAURI_INTERNALS__.invoke('webview_idle', {idle:false})")
+  }
   await click('关闭窗口')
   await waitUntilExit(child)
   results.passed = true
@@ -159,7 +214,7 @@ try {
   results.saveMs = summary(saveTimes)
   results.switchMs = summary(switchTimes)
   results.inputBatchMs = summary(keyTimes)
-  results.durationSec = Math.round((Date.now() - start) / 1000)
+  results.durationSec = Math.ceil((Date.now() - start) / 1000)
   proc?.dispose()
   await writeFile(report, JSON.stringify(results, null, 2))
   console.log(

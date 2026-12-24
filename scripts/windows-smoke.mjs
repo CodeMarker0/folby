@@ -1,3 +1,4 @@
+import { processTree } from './desktop-metrics.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -64,18 +65,12 @@ try {
     record('Native export picker and offline HTML with image')
   }
 
-  const status = execFileSync(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-Command',
-      '$ids=@(' +
-        child.pid +
-        ");$all=Get-CimInstance Win32_Process -Filter \u0022Name='msedgewebview2.exe'\u0022;1..4 | ForEach-Object { $ids+=@($all | Where-Object {$_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids} | Select-Object -ExpandProperty ProcessId) }; Get-Process -Id $ids -ErrorAction SilentlyContinue | Select-Object Name,Id,WorkingSet64,PrivateMemorySize64 | ConvertTo-Json -Compress",
-    ],
-    { windowsHide: true, encoding: 'utf8' },
-  )
-  results.memory = JSON.parse(status)
+  results.memory = processTree(child.pid).map(({ Name, Id, WorkingSet64, PrivateMemorySize64 }) => ({
+    Name,
+    Id,
+    WorkingSet64,
+    PrivateMemorySize64,
+  }))
   console.log('Processes', JSON.stringify(results.memory))
   await button(page, '切换主题').click()
   await wait(300)

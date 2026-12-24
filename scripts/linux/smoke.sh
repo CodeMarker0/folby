@@ -175,22 +175,17 @@ if [[ ${FOLBY_SMOKE_DOC:-small} == small ]]; then
   sleep .5
   python3 - "$sample" "$png" <<'PY'
 import hashlib
-import os
+import re
 from pathlib import Path
 from sys import argv
-import re
 doc = Path(argv[1])
+original = Path(argv[2]).read_bytes()
+digest = hashlib.sha256(original).hexdigest()[:24]
+expected = f'assets/folby-{digest}.png'
 links = re.findall(r'!\[[^\]]*\]\((assets/[^)]+\.png)\)', doc.read_text(encoding='utf-8'))
 images = list((doc.parent / 'assets').glob('*.png'))
-if len(links) != 1 or images != [doc.parent / links[0]]:
-    raise SystemExit('Expected one relative link and one inserted PNG')
-desktop = Path(os.environ['FOLBY_BIN']).parents[1] / 'share/applications/folby.desktop'
-original = Path(argv[2]).read_bytes()
-if 'Name=Folby' in desktop.read_text(encoding='utf-8').splitlines():
-    digest = hashlib.sha256(original).hexdigest()[:24]
-    if links[0] != f'assets/folby-{digest}.png':
-        raise SystemExit('Expected the Folby asset name in the Markdown link')
-    print('PASS: new PNG uses the Folby prefix')
+if links != [expected] or images != [doc.parent / expected]:
+    raise SystemExit('Expected one relative link and one PNG named from its digest')
 if images[0].read_bytes() != original:
     raise SystemExit('The pasted image differs from the original')
 PY

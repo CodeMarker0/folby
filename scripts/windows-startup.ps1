@@ -24,10 +24,7 @@ try{
       } until ($Proc.MainWindowHandle -ne [IntPtr]::Zero -and $Proc.MainWindowTitle -match '\.md')
       $Clock.Stop()
       Start-Sleep -Milliseconds 2100
-      $Ids=@($Proc.Id)
-      $All=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
-      1..4 | ForEach-Object { $Ids+=@($All | Where-Object {$_.ParentProcessId -in $Ids -and $_.ProcessId -notin $Ids} | Select-Object -ExpandProperty ProcessId) }
-      $Processes=Get-Process -Id $Ids -ErrorAction SilentlyContinue
+      $Processes=@(& "$PSScriptRoot\windows-processes.ps1" -AppId $Proc.Id)
       $Proc.Refresh()
       $Row=[pscustomobject]@{
          launch=$Index+1

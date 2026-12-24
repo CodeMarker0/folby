@@ -1,35 +1,15 @@
 // Private CDP helper for the portable test binary. No Network domain
 // or inspector sessions are enabled unless the test specifically asks.
 import { exe, home } from './desktop-test.mjs'
-import { spawn } from 'node:child_process'
+import { startWebView } from './desktop-launch.mjs'
 import { join } from 'node:path'
-import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
-import net from 'node:net'
+
 export async function connectApp(...files) {
-  const portServer = net.createServer()
-  await new Promise((resolve) => portServer.listen(0, '127.0.0.1', resolve))
-  const port = portServer.address().port
-  await new Promise((resolve) => portServer.close(resolve))
-
-  const data = join(home, 'FolbyData')
-  await mkdir(data, { recursive: true })
-  await writeFile(join(data, 'settings.json'), JSON.stringify({ language: 'zh-CN' }), {
-    flag: 'wx',
-  }).catch((e) => {
-    if (e.code !== 'EEXIST') throw e
-  })
-
-  const child = spawn(exe, files, {
-    cwd: home,
-    windowsHide: true,
-    env: {
-      ...process.env,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-        '--remote-debugging-port=' + port + ' --remote-debugging-address=127.0.0.1',
-      WEBVIEW2_USER_DATA_FOLDER: join(home, 'profile'),
-    },
-  })
+  const { child, target } = await startWebView(
+    { exe, home, data: join(home, 'FolbyData'), language: 'zh-CN' },
+    files,
+  )
   let ws,
     sequence = 0
   const listeners = new Map()
@@ -62,19 +42,7 @@ export async function connectApp(...files) {
     if (ws?.readyState === WebSocket.OPEN) ws.close()
     if (child.exitCode === null) child.kill()
   }
-  process.once('exit', dispose)
-  child.once('exit', () => process.off('exit', dispose))
   try {
-    let target
-    for (let i = 0; i < 300 && !target; i++) {
-      if (child.exitCode !== null) throw Error('Test process already closed')
-      try {
-        const list = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()
-        target = list.find((p) => p.type === 'page' && p.url.startsWith('http://tauri.localhost'))
-      } catch {}
-      if (!target) await wait(80)
-    }
-    if (!target) throw Error('No app target')
     ws = new WebSocket(target.webSocketDebuggerUrl)
     await new Promise((resolve, reject) => {
       ws.onopen = resolve
@@ -88,18 +56,30 @@ export async function connectApp(...files) {
         callback(msg)
       }
     }
-    const end = Date.now() + 30000
-    while (!(await evaluate("document.documentElement?.dataset.ready==='true'"))) {
-      if (Date.now() > end || child.exitCode !== null) throw Error('Application did not become ready')
-      await wait(80)
+    async function until(expression, timeout = 20000) {
+      const end = Date.now() + timeout
+      while (!(await evaluate(expression))) {
+        if (Date.now() >= end || child.exitCode !== null)
+          throw Error('Timeout waiting for ' + expression)
+        await wait(24)
+      }
     }
+    await until("document.documentElement?.dataset.ready==='true'", 30000)
 
     const key = async (key, code, vk, modifiers = 2) => {
       for (const type of ['rawKeyDown', 'keyUp'])
         await send('Input.dispatchKeyEvent', { type, modifiers, key, code, windowsVirtualKeyCode: vk })
     }
 
-    return { send, evaluate, key, child, dispose }
+    const ctrl = (letter, modifiers = 2) =>
+      key(
+        letter.toLowerCase(),
+        'Key' + letter.toUpperCase(),
+        letter.toUpperCase().charCodeAt(0),
+        modifiers,
+      )
+    const insert = (text) => send('Input.insertText', { text })
+    return { send, evaluate, until, key, ctrl, insert, child, dispose }
   } catch (e) {
     dispose()
     throw e

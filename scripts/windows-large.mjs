@@ -31,17 +31,9 @@ results.fixture = {
 await writeFile(path, body)
 let test
 const read = () => readFile(path, 'utf8')
-const until = async (expression, timeout = 30000) => {
-  const end = performance.now() + timeout
-  while (performance.now() < end) {
-    if (await test.evaluate(expression)) return
-    await pause(45)
-  }
-  throw Error('Timeout waiting for ' + expression)
-}
+const until = (expression, timeout = 30000) => test.until(expression, timeout)
 const status = "document.querySelector('#state').textContent"
 const drafts = "window.__TAURI_INTERNALS__.invoke('list_draft_ids').then(ids=>ids.length)"
-const ctrl = (k) => test.key(k, 'Key' + k.toUpperCase(), k.toUpperCase().charCodeAt(0))
 const metrics = async (label) => {
   const memory = await test.send('Runtime.getHeapUsage')
   const counters = await test.send('Memory.getDOMCounters')
@@ -71,7 +63,7 @@ try {
   results.inputMs = { n: times.length, median: times[14], p95: times[28], max: times[29] }
   await until(status + "==='未保存'")
   const save = performance.now()
-  await ctrl('s')
+  await test.ctrl('s')
   await until(status + "==='已保存'")
   results.saveMs = Math.round(performance.now() - save)
   assert((await read()) === body, 'Initial save changed the file outside the final insertion')
@@ -87,7 +79,7 @@ try {
   await pause(650)
   test = await connectApp()
   await until("document.querySelector('#warning').innerText.includes('恢复')")
-  await ctrl('s')
+  await test.ctrl('s')
   await until(status + "==='已保存'")
   body += unsaved
   assert((await read()) === body, 'Recovered file or its line endings changed')
@@ -99,7 +91,7 @@ try {
   await test.send('Input.insertText', { text: '内存修改' })
   const external = body + '另一个程序的内容'
   await writeFile(path, external)
-  await ctrl('s')
+  await test.ctrl('s')
   await until("!!document.querySelector('dialog.confirm[open]')")
   await test.key('Escape', 'Escape', 27, 0)
   await until("!document.querySelector('dialog.confirm[open]')")

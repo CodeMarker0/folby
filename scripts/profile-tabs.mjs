@@ -1,6 +1,6 @@
 // Isolated WebView2 benchmark for sustained work and restored sessions.
 // Use "node scripts/profile-tabs.mjs path/to/portable-directory".
-import { execFileSync } from 'node:child_process'
+import { mib, processTree, summary } from './desktop-metrics.mjs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { writeFile, readFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -10,7 +10,7 @@ import { connectApp } from './raw-session.mjs'
 
 const count = Number(process.env.FOLBY_TABS || 16)
 const cycles = Number(process.env.FOLBY_CYCLES || 3)
-const file = (i) => '长文稿 ' + String(i).padStart(2, '0') + '.md'
+const label = (i) => '长文稿 ' + String(i).padStart(2, '0')
 const files = []
 const base =
   '## 山海\n\n一片云从岸边升起来。在风中写下 **Markdown** 文稿，下一站还是湖边。Testing 2026. '.repeat(
@@ -19,7 +19,7 @@ const base =
 const folder = join(home, '长文切换')
 await mkdir(folder)
 for (let i = 0; i < count; i++) {
-  const path = join(folder, file(i))
+  const path = join(folder, label(i) + '.md')
   files.push(path)
   const content =
     '# 第 ' +
@@ -43,22 +43,8 @@ const inspect = async (label) => {
   await cdp.send('HeapProfiler.collectGarbage')
   const heap = (await cdp.send('Runtime.getHeapUsage')).usedSize
   const counters = await cdp.send('Memory.getDOMCounters')
-  const privateBytes = Number(
-    execFileSync(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        '$ids=@(' +
-          child.pid +
-          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4|ForEach-Object{$ids+=@($wv|Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids }|Select-Object -ExpandProperty ProcessId)};(Get-Process -Id $ids -ErrorAction SilentlyContinue|Measure-Object -Property PrivateMemorySize64 -Sum).Sum',
-      ],
-      { windowsHide: true, encoding: 'utf8' },
-    ).trim(),
-  )
+  const privateBytes = processTree(child.pid).reduce((sum, p) => sum + p.PrivateMemorySize64, 0)
   assert(privateBytes > 0)
-  const mib = (x) => Math.round(x / 104857.6) / 10
   const data = {
     label,
     totalPrivateMiB: mib(privateBytes),
@@ -75,22 +61,7 @@ async function exit() {
   proc.dispose()
   await wait(500)
 }
-const summary = (times) => {
-  const sorted = times.slice().sort((a, b) => a - b)
-  return {
-    n: times.length,
-    median: Math.round(sorted[Math.floor(times.length / 2)]),
-    p95: Math.round(sorted[Math.ceil(times.length * 0.95) - 1]),
-    max: Math.round(sorted.at(-1)),
-  }
-}
-async function until(expression) {
-  const deadline = Date.now() + 30000
-  while (!(await proc.evaluate(expression))) {
-    if (Date.now() >= deadline) throw Error('No match for ' + expression)
-    await wait(15)
-  }
-}
+const until = (expression) => proc.until(expression, 30000)
 const tabCount = (n) => until("document.querySelectorAll('.tab').length===" + n)
 async function launch(...args) {
   const begin = performance.now()
@@ -104,15 +75,13 @@ async function launch(...args) {
   console.log(JSON.stringify(run))
 }
 try {
-  let before
   await launch(...files)
   await inspect('command line')
   await exit()
   await launch()
-  assert(
-    (await proc.evaluate("document.querySelector('.tab.current').textContent")).includes(
-      file(count - 1),
-    ),
+  assert.equal(
+    await proc.evaluate("document.querySelector('.tab.current').textContent"),
+    label(count - 1),
   )
   await inspect('restored')
   for (let c = 0; c < cycles; c++) {
@@ -120,7 +89,7 @@ try {
     for (let i = 0; i < count; i++) {
       // Measure dispatch to the second frame inside the WebView. The
       // debugger process never handles or retains manuscript payloads.
-      before = await proc.evaluate('performance.now()')
+      const before = await proc.evaluate('performance.now()')
       await proc.key('Tab', 'Tab', 9)
       await until("document.querySelector('.cm-content').innerText.includes('第 " + i + " 篇')")
       const now = await proc.evaluate(
@@ -128,7 +97,8 @@ try {
       )
       times.push(now - before)
     }
-    const data = summary(times)
+    const { count: n, ...metrics } = summary(times)
+    const data = { n, ...metrics }
     results.switches.push(data)
     console.log('tab switches', c, JSON.stringify(data))
     await inspect('cycle ' + (c + 1))

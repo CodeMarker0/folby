@@ -10,29 +10,27 @@ const { rounds, samples, verified, undos, compositions, saveMs, inputBatchMs } =
 assert.equal(run.passed, true)
 assert.deepEqual(run.errors, [])
 assert.equal(run.fixture.length, 6)
-assert(Number.isInteger(rounds) && rounds >= 6)
-const legacy = !('plannedMinutes' in run) && !samples[0].processes
-if (legacy) {
-  assert(!output, 'Legacy reports support offline checks only')
-  assert(run.durationSec > 0)
-} else assert(run.durationSec >= run.plannedMinutes * 60)
+assert(Number.isInteger(rounds) && rounds > 0)
+if (run.plannedRounds !== undefined) assert.equal(rounds, run.plannedRounds)
+else assert(run.plannedMinutes > 0 && run.durationSec >= run.plannedMinutes * 60)
 assert.equal(verified, rounds + run.fixture.length)
 assert.equal(undos, Math.floor((rounds + 1) / 3))
 assert.equal(compositions, rounds + Math.floor((rounds + 3) / 8))
-if (run.imeTrace) {
-  assert.equal(run.imeTrace.starts, compositions)
-  assert.equal(run.imeTrace.ends, compositions)
-  console.log('Window blur events during preedit', run.imeTrace.duringPreedit)
-}
+assert.equal(run.imeTrace.starts, compositions)
+assert.equal(run.imeTrace.ends, compositions)
+console.log('Window blur events during preedit', run.imeTrace.duringPreedit)
 for (const timing of [saveMs, inputBatchMs]) {
   assert.equal(timing.count, rounds)
   assert(timing.median >= 0 && timing.median <= timing.p95 && timing.p95 <= timing.max)
 }
 assert.equal(samples[0].label, 'launch')
-assert.equal(samples.at(-2).label, 'end')
-assert.equal(samples.at(-1).label, 'explicit GC after test')
-assert.equal(samples.at(-2).rounds, rounds)
-assert.equal(samples.at(-1).rounds, rounds)
+const end =
+  samples.at(-1).label === 'WebView2 low memory target' ? samples.slice(-3, -1) : samples.slice(-2)
+assert.deepEqual(
+  end.map((s) => s.label),
+  ['end', 'explicit GC after test'],
+)
+for (const row of end) assert.equal(row.rounds, rounds)
 const instances = new Map()
 const renderers = new Set()
 for (const [i, row] of samples.entries()) {
@@ -41,7 +39,6 @@ for (const [i, row] of samples.entries()) {
     assert(row.rounds >= samples[i - 1].rounds)
   }
   assert(row.elapsedSec <= run.durationSec)
-  if (legacy) continue
   assert.equal(row.processes.filter((p) => p.role === 'native').length, 1)
   assert.equal(row.rustPrivateMiB, row.processes.find((p) => p.role === 'native').privateMiB)
   const total = row.processes.reduce((a, p) => a + p.privateMiB, 0)
@@ -63,26 +60,21 @@ const middle = (rows, field) => {
 }
 const measured = active.map((row) => ({
   ...row,
-  handles: row.processes?.reduce((sum, p) => sum + p.handles, 0),
+  handles: row.processes.reduce((sum, p) => sum + p.handles, 0),
 }))
 console.log({ rounds, verified, undos, compositions, saveMs, inputBatchMs })
 if (renderers.size) console.log('Distinct renderer instances sampled', renderers.size)
 const interval = Math.min(3, active.length)
 console.table(
-  [
-    'totalPrivateMiB',
-    'rustPrivateMiB',
-    'jsMiB',
-    'nodes',
-    'jsEventListeners',
-    ...(legacy ? [] : ['handles']),
-  ].map((field) => ({
-    field,
-    earlyMedian: middle(measured.slice(0, interval), field),
-    lateMedian: middle(measured.slice(-interval), field),
-    peakSample: Math.max(...measured.map((r) => r[field])),
-    final: measured.at(-1)[field],
-  })),
+  ['totalPrivateMiB', 'rustPrivateMiB', 'jsMiB', 'nodes', 'jsEventListeners', 'handles'].map(
+    (field) => ({
+      field,
+      earlyMedian: middle(measured.slice(0, interval), field),
+      lateMedian: middle(measured.slice(-interval), field),
+      peakSample: Math.max(...measured.map((r) => r[field])),
+      final: measured.at(-1)[field],
+    }),
+  ),
 )
 if (output) {
   assert.deepEqual(run.runs, [])

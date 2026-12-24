@@ -3,7 +3,7 @@
 // Keep the writes identical between runs. Do not use application data.
 import { home } from './desktop-test.mjs'
 import { connectApp } from './raw-session.mjs'
-import { execFileSync } from 'node:child_process'
+import { mib, processTree } from './desktop-metrics.mjs'
 import { writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -15,7 +15,7 @@ const seed =
   'done'
 await writeFile(name, seed)
 
-const { child, send, key, evaluate, dispose } = await connectApp(name)
+const { child, send, key, evaluate, until, dispose } = await connectApp(name)
 const samples = []
 const size = Buffer.byteLength(seed)
 let count = 0
@@ -23,28 +23,14 @@ async function sample(phase) {
   await wait(400)
   await send('HeapProfiler.collectGarbage')
   const live = await send('Runtime.getHeapUsage')
-  const mib = (v) => Math.round(v / 104857.6) / 10
-  const pids = JSON.parse(
-    execFileSync(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        '$ids=@(' +
-          child.pid +
-          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4 | ForEach-Object { $ids+=@($wv | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | Select-Object -ExpandProperty ProcessId) };Get-Process -Id $ids -ErrorAction SilentlyContinue|ForEach-Object{$p=$_;$cmd=($wv|Where-Object ProcessId -eq $p.Id).CommandLine;[pscustomobject]@{renderer=[bool]($cmd -match "--type=renderer");private=$p.PrivateMemorySize64}}|ConvertTo-Json -Compress',
-      ],
-      { windowsHide: true, encoding: 'utf8' },
-    ),
-  )
+  const pids = processTree(child.pid)
   const result = {
     phase,
     count,
     size,
     jsMiB: mib(live.usedSize),
-    rendererMiB: mib(pids.find((p) => p.renderer).private),
-    totalMiB: mib(pids.reduce((sum, p) => sum + p.private, 0)),
+    rendererMiB: mib(pids.find((p) => p.Role === 'renderer').PrivateMemorySize64),
+    totalMiB: mib(pids.reduce((sum, p) => sum + p.PrivateMemorySize64, 0)),
   }
   console.log(JSON.stringify(result))
   samples.push(result)
@@ -65,10 +51,7 @@ try {
       for (let i = 0; i < chunk; i++) {
         await send('Input.insertText', { text: '松' })
         await key('s', 'KeyS', 83)
-        for (let j = 0; j < 400; j++) {
-          if (await evaluate("document.querySelector('#state').textContent==='已保存'")) break
-          await wait(20)
-        }
+        await until("document.querySelector('#state').textContent==='已保存'", 8000)
         count++
         assert(
           (await readFile(name, 'utf8')) === seed + '松'.repeat(count),

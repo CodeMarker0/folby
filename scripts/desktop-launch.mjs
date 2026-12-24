@@ -5,9 +5,11 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
 import net from 'node:net'
 
-async function launchDesktop({ exe, home, data, results }, ...args) {
+export async function startWebView(
+  { exe, home, data, language = process.env.FOLBY_TEST_LANGUAGE || 'zh-CN' },
+  args,
+) {
   await mkdir(data, { recursive: true })
-  const language = process.env.FOLBY_TEST_LANGUAGE || 'zh-CN'
   if (language !== 'system')
     await writeFile(join(data, 'settings.json'), JSON.stringify({ language }), { flag: 'wx' }).catch(
       (error) => {
@@ -36,18 +38,31 @@ async function launchDesktop({ exe, home, data, results }, ...args) {
   }
   process.once('exit', finish)
   child.once('exit', () => process.off('exit', finish))
-  let browser, page, discoverMs, attachMs
   try {
-    for (let n = 0; n < 220; n++) {
+    for (let n = 0; n < 300; n++) {
       if (child.exitCode !== null) throw Error('App exited ' + child.exitCode)
-      try {
-        if ((await (await fetch(origin + '/json/list')).json()).length) break
-      } catch {}
+      const list = await fetch(origin + '/json/list')
+        .then((r) => r.json())
+        .catch(() => [])
+      const target = list.find((p) => p.type === 'page' && /^https?:\/\/tauri\.localhost\//.test(p.url))
+      if (target) return { child, origin, start, target }
       await wait(80)
     }
-    discoverMs = Date.now() - start
+    throw Error('No Folby WebView2 page')
+  } catch (error) {
+    finish()
+    throw error
+  }
+}
+
+async function launchDesktop(options, ...args) {
+  const { results } = options
+  const { child, origin, start } = await startWebView(options, args)
+  const discoverMs = Date.now() - start
+  let browser, page
+  try {
     browser = await chromium.connectOverCDP(origin, { timeout: 8000 })
-    attachMs = Date.now() - start
+    const attachMs = Date.now() - start
     for (let n = 0; n < 70; n++) {
       page = browser
         .contexts()

@@ -62,7 +62,6 @@
       },
       "nsis": {
         "installMode": "currentUser",
-        "displayLanguageSelector": true,
         "installerHooks": "./hooks.nsh",
         "languages": [
           "English",

@@ -1,5 +1,5 @@
 // Capture only the app's bundled sample documents at repeatable viewport sizes.
-// Run next to npm run dev. Real release screenshots use scripts/windows-smoke.mjs.
+// Run alongside npm run dev. Capture desktop screenshots with scripts/product-shots.mjs.
 import { chromium } from '@playwright/test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'

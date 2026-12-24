@@ -5,7 +5,6 @@ import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
 
 const pinyin = 'zhongwenxiezuo'
 const committed = '中文写作'
@@ -46,17 +45,8 @@ const report = {
 }
 const app = await connectApp(...paths)
 try {
-  const { evaluate, key, send } = app
-  const until = async (condition) => {
-    for (let i = 0; i < 300; i++) {
-      if (await evaluate(condition)) return
-      await wait(30)
-    }
-    throw Error('Timed out: ' + condition)
-  }
-  const ctrl = (letter) =>
-    key(letter, 'Key' + letter.toUpperCase(), letter.toUpperCase().charCodeAt(0), 2)
-  const insert = (text) => send('Input.insertText', { text })
+  const { evaluate, key, send, ctrl, insert } = app
+  const until = (expression) => app.until(expression, 9000)
   const tail = () =>
     evaluate('document.querySelector(".cm-content").lastElementChild.textContent.slice(-38)')
   await until('document.querySelectorAll(".tab").length===2')

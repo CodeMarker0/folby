@@ -2,10 +2,9 @@
 import { writeFile, readFile } from 'node:fs/promises'
 import { strict as assert } from 'node:assert'
 import { join } from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
 import { connectApp } from './raw-session.mjs'
 import { home, results, waitUntilExit } from './desktop-test.mjs'
-import { measure } from './endurance-kit.mjs'
+import { createSampler } from './desktop-metrics.mjs'
 
 const total = 24
 const files = Array.from({ length: total }, (_, i) => join(home, 'chapter-' + i + '.md'))
@@ -14,17 +13,13 @@ const original = (i) => '# 文稿 ' + i + '\n\n' + section.repeat(1200) + '文�
 const bytes = (s) => Buffer.from('\ufeff' + s.replaceAll('\n', '\r\n'))
 for (const [i, file] of files.entries()) await writeFile(file, bytes(original(i)))
 
+const report = join(home, 'tabs-memory.json')
+results.rounds = results.verified = 0
+results.fixture = files.map((_, i) => Buffer.byteLength(original(i)))
+const measure = createSampler(home, results, report)
 const app = await connectApp(...files)
-const { key, evaluate, send, child } = app
-const until = async (expression) => {
-  const end = Date.now() + 20000
-  while (Date.now() < end) {
-    if (await evaluate(expression)) return
-    await wait(25)
-  }
-  throw Error('Waiting for ' + expression)
-}
-const sample = async (label) => measure(app, label, child.pid)
+const { key, evaluate, send, child, until } = app
+const sample = async (label) => measure(app, label)
 const visit = async (i) => {
   await evaluate("document.querySelectorAll('.tab')[" + i + '].click()')
   await until("document.querySelector('.tab.current')?.textContent === 'chapter-" + i + "'")
@@ -62,5 +57,5 @@ try {
   console.log('Verified', results.verified, 'restored documents')
 } finally {
   app.dispose()
-  await writeFile(join(home, 'tabs-memory.json'), JSON.stringify(results, null, 2))
+  await writeFile(report, JSON.stringify(results, null, 2))
 }

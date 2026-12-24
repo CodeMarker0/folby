@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { strict as assert } from 'node:assert'
 import { setTimeout as pause } from 'node:timers/promises'
 import { home, waitUntilExit } from './desktop-test.mjs'
+import { mib, processTree } from './desktop-metrics.mjs'
 import { connectApp } from './raw-session.mjs'
 
 const plain = process.env.FOLBY_CONTROL === '1'
@@ -12,7 +13,6 @@ const length = Number(process.env.FOLBY_ROUNDS || 600)
 const settle = Number(process.env.FOLBY_SETTLE || 60)
 assert(Number.isInteger(length) && length % 2 === 0 && length >= 10 && length <= 5000)
 assert(Number.isInteger(settle) && settle >= 1 && settle <= 600)
-const { execFileSync } = await import('node:child_process')
 const section =
   '## 云与光\n\n在水上的清晨，**松树**下有一条小路。 A quiet morning on the lake, reflected in the pine trees. 🌿\n\n'
 const long =
@@ -35,13 +35,7 @@ for (const [i, file] of files.entries()) await writeFile(file, data[i])
 const start = performance.now()
 let app
 let originalRenderer
-const until = async (test) => {
-  const limit = performance.now() + 20000
-  while (!(await app.evaluate(test))) {
-    if (performance.now() > limit) throw Error('Timed out at ' + report.rounds + ' on ' + test)
-    await pause(20)
-  }
-}
+const until = (expression) => app.until(expression)
 const verify = async (index) => {
   const disk = await readFile(files[index])
   assert(disk.equals(Buffer.from(data[index])), 'Byte mismatch at round ' + report.rounds)
@@ -50,31 +44,18 @@ const verify = async (index) => {
 const sample = async (phase) => {
   const heap = await app.send('Runtime.getHeapUsage')
   const counters = await app.send('Memory.getDOMCounters')
-  const script = [
-    '$ids=@(' + app.child.pid + ')',
-    '$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'"',
-    '1..4 | ForEach-Object { $ids+=@($wv|Where-Object {$_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids}|Select-Object -ExpandProperty ProcessId) }',
-    '$render=($wv|Where-Object {$_.ProcessId -in $ids -and $_.CommandLine -match "--type=renderer"}).ProcessId',
-    'Get-Process -Id $ids -ErrorAction Stop|ForEach-Object{[pscustomobject]@{pid=$_.Id;handles=$_.HandleCount;bytes=$_.PrivateMemorySize64;renderer=$_.Id -in $render}}|ConvertTo-Json -Compress',
-  ].join(';')
-  const group = JSON.parse(
-    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-      encoding: 'utf8',
-      windowsHide: true,
-    }),
-  )
-  const renderers = group.filter((row) => row.renderer)
+  const group = processTree(app.child.pid)
+  const renderers = group.filter((p) => p.Role === 'renderer')
   assert.equal(renderers.length, 1)
-  originalRenderer ??= renderers[0].pid
-  assert.equal(renderers[0].pid, originalRenderer)
-  const mib = (n) => Math.round(n / 104857.6) / 10
+  originalRenderer ??= renderers[0].Id
+  assert.equal(renderers[0].Id, originalRenderer)
   const row = {
     phase,
     rounds: report.rounds,
     elapsedSec: Math.round((performance.now() - start) / 1000),
-    totalPrivateMiB: mib(group.reduce((a, p) => a + p.bytes, 0)),
-    rendererPrivateMiB: mib(renderers[0].bytes),
-    handles: group.reduce((a, p) => a + p.handles, 0),
+    totalPrivateMiB: mib(group.reduce((a, p) => a + p.PrivateMemorySize64, 0)),
+    rendererPrivateMiB: mib(renderers[0].PrivateMemorySize64),
+    handles: group.reduce((a, p) => a + p.HandleCount, 0),
     jsUsedMiB: mib(heap.usedSize),
     ...counters,
   }

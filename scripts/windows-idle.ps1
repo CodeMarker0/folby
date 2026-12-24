@@ -6,12 +6,10 @@ if ($Minutes -lt 1 -or $StepSeconds -lt 2) {throw 'Invalid observation duration'
 $Root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $Build=(Resolve-Path -LiteralPath $Build).Path
 $Exe=Join-Path $Build 'Folby.exe'
-$Special=Join-Path (Split-Path $Build) 'src-tauri\tauri.conf.json'
-$Isolated=(Test-Path -LiteralPath $Special) -and
-    (Get-Content -Raw -LiteralPath $Special | ConvertFrom-Json).identifier -eq 'studio.folby.inactivetest'
-if ($Isolated) {
-    $Exe=Join-Path $Build 'folby.exe'
-} elseif (Get-Process -Name Folby -ErrorAction SilentlyContinue) {
+$config=Join-Path (Split-Path $Build) 'src-tauri\tauri.conf.json'
+$isolated=(Test-Path -LiteralPath $config) -and
+    (Get-Content -Raw -LiteralPath $config | ConvertFrom-Json).identifier -match '^studio\.folby\.writer\.qa[a-f0-9]{32}$'
+if (!$isolated -and (Get-Process -Name Folby -ErrorAction SilentlyContinue)) {
     throw 'Please use a test profile with no active Folby writer'
 }
 if (!(Test-Path -LiteralPath $Exe)) {throw "Missing $Exe"}
@@ -48,7 +46,7 @@ $State=[ordered]@{
     minutes=$Minutes
     stepSeconds=$StepSeconds
     bytes=(Get-Item -LiteralPath $File).Length
-    isolatedIdentifier=$Isolated
+    isolatedIdentifier=$isolated
     samples=@()
     passed=$false
 }
@@ -62,12 +60,8 @@ function Measure-FolbyWindow([string]$Phase,[bool]$Minimized) {
         throw 'Test process or document unavailable'
     }
     if([FolbyIdleWindow]::IsIconic($Handle) -ne $Minimized){throw "Window state changed in $Phase"}
-    $Ids=@($Proc.Id)
-    $All=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
-    for($Level=0;$Level -lt 4;$Level++){
-        $Ids+=@($All | Where-Object {$_.ParentProcessId -in $Ids -and $_.ProcessId -notin $Ids} | Select-Object -ExpandProperty ProcessId)
-    }
-    $Group=@(Get-Process -Id $Ids -ErrorAction SilentlyContinue)
+    $Group=@(& "$PSScriptRoot\windows-processes.ps1" -AppId $Proc.Id)
+    $Ids=$Group.Id
     if ($Group.Count -lt 2) {throw 'WebView2 child processes missing'}
     $Row=[pscustomobject]@{
         phase=$Phase

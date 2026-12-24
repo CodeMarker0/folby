@@ -1,7 +1,7 @@
 // Run in a disposable WebView2 process with no user documents. Compare
 // repeated view changes with real edits. Explicit garbage collections are
 // diagnostic checkpoints and should never be used as idle launch figures.
-import { execFileSync } from 'node:child_process'
+import { mib, processTree } from './desktop-metrics.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { join } from 'node:path'
@@ -22,21 +22,13 @@ async function checkpoint(phase, collect = true) {
   if (collect) await cdp.send('HeapProfiler.collectGarbage')
   const heap = await cdp.send('Runtime.getHeapUsage')
   const dom = await cdp.send('Memory.getDOMCounters')
-  const info = JSON.parse(
-    execFileSync(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        '$ids=@(' +
-          proc.child.pid +
-          ');$wv=Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'";1..4 | ForEach-Object { $ids+=@($wv | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | Select-Object -ExpandProperty ProcessId) };Get-Process -Id $ids -ErrorAction SilentlyContinue|ForEach-Object{$p=$_;$cmd=($wv|Where-Object ProcessId -eq $p.Id).CommandLine;$role=if($cmd -match "--type=([a-z-]+)"){$Matches[1]}elseif($p.Name -in @("Folby")){"native"}else{"browser"};[pscustomobject]@{role=$role;pid=$p.Id;handles=$p.HandleCount;bytes=$p.PrivateMemorySize64;cpu=$p.CPU}}|ConvertTo-Json -Compress',
-      ],
-      { windowsHide: true, encoding: 'utf8' },
-    ),
-  )
-  const mib = (n) => Math.round(n / 104857.6) / 10
+  const info = processTree(proc.child.pid).map((p) => ({
+    role: p.Role,
+    pid: p.Id,
+    handles: p.HandleCount,
+    bytes: p.PrivateMemorySize64,
+    cpu: p.CPU,
+  }))
   const row = {
     phase,
     sec: Math.round((performance.now() - began) / 1000),
