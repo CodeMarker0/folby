@@ -10,11 +10,9 @@
 
 [GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows x64 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。
 
-## 界面语言
+**升级前**请另存重要文稿和草稿。1.1.4 及更早版本的设置、草稿和历史不会自动迁移。安装、升级与卸载详见[使用手册](docs/GUIDE.md)。
 
-Folby 支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Português (Brasil) 和 Русский。
-
-默认跟随系统，也可以在 **偏好设置 → 外观 → 界面语言** 中手动切换。按 F1 打开当前语言的入门指南。所有语言包随应用安装，可离线使用。
+界面默认跟随系统语言，可在 **偏好设置 → 外观 → 界面语言** 切换。内置简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Português (Brasil) 和 Русский。
 
 ## 写作与交稿
 
@@ -49,10 +47,6 @@ npm run desktop
 | macOS 13.3+ | 安装 Xcode 命令行工具，在 Mac 上执行 `npx tauri build --bundles app,dmg`。签名、公证和实机验证需要单独完成。 |
 
 Windows 也可通过 GNU 工具链构建。安装 `stable-x86_64-pc-windows-gnu` 并把 WinLibs 的 x64 UCRT 编译器解压到 `.dev/mingw64/`，使 `.dev/mingw64/bin/gcc.exe` 存在。执行 `.\scripts\with-gnu.ps1 package`。便携运行时需保留配套的 WebView2 加载器。
-
-从 1.1.4 或更早版本升级前，请另存草稿并备份个人文稿。1.1.5 采用新标识 `studio.folby.writer`，便携版数据目录为 `FolbyData`，设置、草稿和历史不会自动迁移。Linux 的包名和命令均为 `folby`。
-
-Windows 1.1.2 起，交互式卸载需要再次确认才会清除应用数据。示例笔记本、恢复草稿和历史版本都在应用数据目录中。升级前请将重要原稿保存在独立的文档目录。安装、覆盖升级、卸载测试及可选代码签名详见[分发验证](docs/TESTING.md#分发验证)。
 
 ## 参与开发
 

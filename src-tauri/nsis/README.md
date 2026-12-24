@@ -22,18 +22,9 @@
 
 ## 验证
 
-在独立 Windows 测试账户中，用 PowerShell 7 从仓库根目录运行。示例使用 1.1.2 的公开提交和当前提交，请先核对源码，确保工作区和 HEAD 的版本一致。暂存脚本会执行指定提交的构建脚本。
+按[升级与回滚测试](../../docs/TESTING.md#升级与回滚)在独立测试账户中验证安装、更新、重启和卸载。脚本会检查旧卸载键的见证值，确保安装器确实卸载了旧版。
 
-    $run = [guid]::NewGuid().ToString('N').Substring(0,16)
-    $current = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
-    .\scripts\windows-stage.ps1 -RunId $run -Revision '74e1056','HEAD'
-    .\scripts\windows-lifecycle.ps1 -RunId $run -Versions '1.1.2',$current
-
-每次使用新的测试产品名、单实例标识、文件扩展名和应用数据目录。测试脚本核对完整的卸载登记版本和 PE 数字版本，检查运行中拦截、错误登记、降级、占用文件、数据恢复和重装。升级前向测试卸载键写入见证值，升级后该值必须消失。直接覆盖旧文件不会通过此检查。
-
-模板验收使用 NSIS 3.13 和真实的隔离 1.1.2 应用载荷，将新版安装器版本设为 1.1.3-beta.1。已验证交互向导、静默升级、被动升级、不同 `/D` 参数、两个快捷方式与用户文件的摘要，以及失败时保留旧程序。此轮验证针对安装器流程，完整候选版本需另跑上述生命周期测试。
-
-另在独立测试副本中模拟发布失败。只在该副本的 `!insertmacro FolbyFiles FolbyPublishFile` 后临时插入 `Goto folby_publish_failed`，重新打包并从隔离 1.1.1 安装执行更新。实测退出码 7，旧主程序和旧卸载器的 SHA-256、注册表版本、原目录、快捷方式、草稿和文稿均按预期恢复。该故障注入不在发布模板中。
+验证发布失败时的回滚，请仅在临时测试副本中，在 `!insertmacro FolbyFiles FolbyPublishFile` 后插入 `Goto folby_publish_failed`。期望退出码为 7。对比升级前后的主程序、卸载器摘要、注册表、快捷方式、草稿与文稿。切勿将故障注入带入发布包。
 
 ## 模板维护
 

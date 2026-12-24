@@ -1,15 +1,5 @@
 #!/usr/bin/env node
-/**
- * Optional randomized editor soak for Chromium. Run after npm ci with a
- * local Chrome installation or npx playwright install chromium. This uses
- * synthetic text, an isolated page and CDP composition events. It cannot
- * validate a system IME candidate window or the desktop file-writing path.
- *
- * node tests/editor.soak.mjs --duration 3600 --seed 1181 --channel chrome
- *
- * The report is written as JSON lines under .dev/ime/. Samples describe
- * the page heap after collection. See editor-soak.md for interpretation.
- */
+// Chromium soak test. See docs/TESTING.md and run with --help for options.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
