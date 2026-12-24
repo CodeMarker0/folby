@@ -74,7 +74,9 @@ test('a tall diagram scrolls with the article at full height', async ({ page }) 
   const graph = 'flowchart TD\n' + Array.from({ length: 20 }, (_, i) => 'N' + i).join(' --> ')
   const doc = '# 开始\n\n~~~mermaid\n' + graph + '\n~~~\n\n## 下一节\n\n' + '段落\n\n'.repeat(35)
   await page.evaluate((doc) => window.pane.setText(doc, 0), doc)
-  const image = page.locator('.qy-diagram-body img')
+  const card = page.locator('.qy-diagram')
+  await expect(card).toHaveAttribute('data-status', 'ready', { timeout: 9000 })
+  const image = card.locator('.qy-diagram-body img')
   await expect(image).toBeVisible()
   const size = await image.evaluate((img) => {
     const body = img.parentElement!
