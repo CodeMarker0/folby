@@ -34,7 +34,8 @@ const drafts = () => invoke(page, 'list_drafts')
 const text = () => readFile(path, 'utf8')
 const save = async (content) => {
   await page.keyboard.press('Control+s')
-  await expect.poll(text).toBe(content)
+  await expect(page.locator('#state')).toHaveText('已保存')
+  assert.equal(await text(), content)
 }
 const count = async (n) =>
   expect.poll(async () => (await invoke(page, 'list_draft_ids')).length, { timeout: 12000 }).toBe(n)
