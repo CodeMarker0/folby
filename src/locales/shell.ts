@@ -1,4 +1,4 @@
-export const shellMessages = {
+export const messages = {
   统计文本位置已失效: ['The document changed while counting words', '集計中に文書が変更されました'],
   文稿信息不完整: ['Incomplete document information', '文書情報が不完全です'],
   未命名: ['Untitled', '名称未設定'],
@@ -27,7 +27,6 @@ export const shellMessages = {
   链接: ['Link', 'リンク'],
   插入图片: ['Insert image', '画像を挿入'],
   表格: ['Table', '表'],
-  'Mermaid 图表': ['Mermaid diagram', 'Mermaid 図'],
   分隔线: ['Divider', '区切り線'],
   段落样式: ['Paragraph style', '段落スタイル'],
   更多格式: ['More formatting', 'その他の書式'],
@@ -129,7 +128,6 @@ export const shellMessages = {
   ],
   保存文稿: ['Save document', '文書を保存'],
   '图片已保存为 {src}': ['Image saved to {src}', '画像を {src} に保存しました'],
-  图片: ['Image', '画像'],
   '网页已导出。': ['HTML exported. ', 'HTML を書き出しました。'],
   '已导出 {name}': ['Exported {name}', '{name} を書き出しました'],
   请等待当前操作完成: ['Wait for the current operation to finish', '処理が終わるまでお待ちください'],
@@ -185,13 +183,8 @@ export const shellMessages = {
     'Drop to open files or folders, or insert an image',
     'ドロップして文書やフォルダを開く、または画像を挿入',
   ],
-  '上次的文件夹不可用，请重新选择': [
-    'The previous folder is unavailable. Choose another folder.',
-    '前回のフォルダが開けません。フォルダを選び直してください',
-  ],
   '正在打开文稿…': ['Opening documents…', '文書を開いています…'],
   跳过恢复: ['Skip restore', '復元をスキップ'],
-  图片数据不完整: ['Incomplete image data', '画像データが不完全です'],
   不支持的图片类型: ['Unsupported image type', '未対応の画像形式です'],
   图片无法读取: ['Unable to read the image', '画像を読み込めません'],
   '添加标题后，在这里快速跳转': [
@@ -282,7 +275,6 @@ export const shellMessages = {
   快捷键: ['Shortcuts', 'キー操作'],
   文稿: ['Documents', '文書'],
   新建: ['New', '新規作成'],
-  '打印或导出 PDF': ['Print or export PDF', '印刷または PDF 書き出し'],
   写作: ['Writing', '執筆'],
   显示命令面板: ['Show command palette', 'コマンドパレットを開く'],
   切换源码: ['Toggle source', 'ソース表示の切り替え'],
@@ -340,7 +332,6 @@ export const shellMessages = {
     '{n} か所を修正しました。一度に取り消せます',
   ],
   请先打开一个文件夹: ['Open a folder first', '先にフォルダを開いてください'],
-  区分大小写: ['Match case', '大文字と小文字を区別'],
   '搜索「{folder}」中的文稿内容': ['Search files in “{folder}”', '「{folder}」内の文書を検索'],
   全文搜索: ['Search file contents', '全文検索'],
   '文稿内容已有变化，在当前版本中找不到此文本': [
@@ -464,4 +455,7 @@ export const shellMessages = {
   已打开的文稿: ['Open documents', '開いている文書'],
   格式工具栏: ['Formatting toolbar', '書式バー'],
   设定: ['Set goal', '目標を設定'],
+  展开子标题: ['Expand subheadings', '下位の見出しを展開'],
+  收起子标题: ['Collapse subheadings', '下位の見出しを折りたたむ'],
+  展开全部标题: ['Expand all headings', '見出しをすべて展開'],
 } as const

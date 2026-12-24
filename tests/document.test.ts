@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { analyze, countWords, asSettings, equalPath, relativeDoc, proposedName } from '../src/document'
+import { analyze, countWords } from '../src/analysis'
+import { asSettings, equalPath, relativeDoc, proposedName } from '../src/document'
 
 describe('文档信息', () => {
   it('中文、数字与英文单词混排，链接仅计算文本', () => {

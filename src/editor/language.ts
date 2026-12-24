@@ -5,7 +5,6 @@ import { tags as t } from '@lezer/highlight'
 import { GFM } from '@lezer/markdown'
 
 import { extras } from '../markdown-syntax'
-export { extras } from '../markdown-syntax'
 export const markdownSupport = markdown({
   extensions: [GFM, extras],
   codeLanguages: codeGrammar,

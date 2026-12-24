@@ -1,4 +1,4 @@
-export const nativeMessages = {
+export const messages = {
   尚未确认原文件状态: ['Original file status unknown', '元のファイルを確認できません'],
   '无法及时确认「{name}」的磁盘副本。关闭前可以先将当前内容另存为新文稿。': [
     'The disk check for “{name}” timed out. You can save a copy before closing.',
@@ -14,10 +14,7 @@ export const nativeMessages = {
     '別の文書をパッケージ化しています。しばらくしてから再試行してください。',
   ],
   导出任务标识无效: ['Invalid export ID.', '書き出し ID が無効です。'],
-  '一次最多打包 512 张图片': [
-    'An archive can contain up to 512 images.',
-    '一度にまとめられる画像は 512 枚までです。',
-  ],
+  '一次最多打包 512 张图片': ['A bundle can contain up to 512 images', '画像は最大 512 枚までです'],
   请先保存文稿再打包本地图片: [
     'Save the document before packaging its local images.',
     'ローカル画像をまとめる前に文書を保存してください。',
@@ -127,7 +124,6 @@ export const nativeMessages = {
     'パスにデバイス名、無効な文字、または長すぎるファイル名が含まれています。',
   ],
   路径或文件名无效: ['Invalid path or filename.', 'パスまたはファイル名が無効です。'],
-  目录不可用: ['The directory is unavailable.', 'ディレクトリを使用できません。'],
   'Folby 启动失败': ['Folby could not start.', 'Folby を起動できませんでした。'],
   '请将搜索内容缩短至 256 个字符以内': [
     'Use 256 characters or fewer for your search.',
@@ -221,7 +217,7 @@ export const nativeMessages = {
     'A file with this name already exists in the image folder.',
     '画像フォルダに同名のファイルがあります。',
   ],
-  图片数据不完整: ['Incomplete image data.', '画像データが不完全です。'],
+  图片数据不完整: ['Incomplete image data', '画像データが不完全です'],
   图片数据无效: ['Invalid image data.', '画像データが無効です。'],
   图片响应类型与文件内容不一致: [
     'The image type does not match the file contents.',
@@ -383,5 +379,5 @@ export function translateNativeError(err: string, translate: (key: string) => st
   const index = message.indexOf(backup)
   if (index >= 0)
     return prefix + message.slice(0, index) + translate(backup) + message.slice(index + backup.length)
-  return prefix + (Object.hasOwn(nativeMessages, message) ? translate(message) : message)
+  return prefix + (Object.hasOwn(messages, message) ? translate(message) : message)
 }

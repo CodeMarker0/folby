@@ -14,7 +14,7 @@ export function icon(data: IconNode, size = 17) {
   return createElement(data, { width: size, height: size, 'stroke-width': 1.7, 'aria-hidden': 'true' })
 }
 
-export type Fn = () => unknown
+type Fn = () => unknown
 export function run(fn: Fn) {
   try {
     Promise.resolve(fn()).catch(report)
@@ -97,7 +97,7 @@ export interface Action {
   keyword?: string
 }
 export type Items = Array<Action | null | false | undefined>
-export type Anchor = HTMLElement | { x: number; y: number }
+type Anchor = HTMLElement | { x: number; y: number }
 let pop: HTMLElement | undefined, cleanup: Fn | undefined, trigger: HTMLElement | undefined
 let captured: ((ev: KeyboardEvent) => void) | undefined
 export function dismiss() {

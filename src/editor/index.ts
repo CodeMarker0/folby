@@ -55,7 +55,7 @@ import {
 } from './types'
 import './editor.css'
 
-export type { EditorCommand, EditorOptions, EditorSelectionInfo, EditorSnapshot } from './types'
+export type { EditorCommand, EditorOptions, EditorSnapshot } from './types'
 
 function selectionInfo(state: EditorState): EditorSelectionInfo {
   const { from, to, head } = state.selection.main

@@ -1,4 +1,4 @@
-export const imagesMessages = {
+export const messages = {
   上传服务: ['Image host', 'アップロード先'],
   '本机 PicGo': ['Local PicGo', 'ローカルの PicGo'],
   自动加载网络图片: ['Load remote images automatically', 'ネット画像を自動で読み込む'],

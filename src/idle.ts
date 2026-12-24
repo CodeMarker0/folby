@@ -1,4 +1,4 @@
-export interface IdleEnv {
+interface IdleEnv {
   active: () => boolean
   hidden: () => boolean
   release: () => void

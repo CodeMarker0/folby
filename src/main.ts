@@ -79,7 +79,8 @@ import {
   updatePanel,
   watchUpdates,
 } from './update-panel'
-import { analyze, countWords, fileName, joinPath, relativeDoc, stem, type Incoming } from './document'
+import { analyze, countWords } from './analysis'
+import { fileName, joinPath, relativeDoc, stem, type Incoming } from './document'
 import {
   $,
   btn,

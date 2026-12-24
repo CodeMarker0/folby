@@ -6,8 +6,8 @@ const extra = Object.keys(extensions) as ExtraLocale[]
 export const locales = ['zh-CN', 'en', 'ja', ...extra] as const
 export type Locale = (typeof locales)[number]
 export type Language = Locale | 'system'
-export type Params = Readonly<Record<string, string | number>>
-export type Messages = Readonly<Record<string, readonly [string, string]>>
+type Params = Readonly<Record<string, string | number>>
+type Messages = Readonly<Record<string, readonly [string, string]>>
 export const localeNames = Object.fromEntries([
   ['zh-CN', '简体中文'],
   ['en', 'English'],
@@ -15,13 +15,8 @@ export const localeNames = Object.fromEntries([
   ...extra.map((tag) => [tag, extensions[tag].name]),
 ]) as Record<Locale, string>
 
-export const messages: Record<string, readonly [string, string]> = Object.create(null)
-for (const bundle of Object.values(
-  import.meta.glob<Record<string, Messages>>('./locales/*.ts', { eager: true }),
-)) {
-  for (const [key, value] of Object.entries(bundle))
-    if (key.endsWith('Messages')) Object.assign(messages, value)
-}
+const bundles = import.meta.glob<Messages>('./locales/*.ts', { eager: true, import: 'messages' })
+export const messages: Messages = Object.assign(Object.create(null), ...Object.values(bundles))
 
 const packs = import.meta.glob<Pack>('../src-tauri/locales/*.json', { import: 'default' })
 let current: Locale = 'zh-CN'

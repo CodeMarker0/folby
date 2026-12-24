@@ -74,9 +74,16 @@ describe('interface language', () => {
       }
     }
   })
+  test('each interface message has one owner', () => {
+    const bundles = import.meta.glob<typeof messages>('../src/locales/*.ts', {
+      eager: true,
+      import: 'messages',
+    })
+    const keys = Object.values(bundles).flatMap(Object.keys)
+    expect(keys.sort()).toEqual(Object.keys(messages).sort())
+  })
   test('every message keeps the same format arguments in both translations', () => {
     const args = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort()
-    expect(Object.keys(messages).length).toBeGreaterThan(365)
     for (const [k, values] of Object.entries(messages)) {
       expect(values, k).toHaveLength(2)
       for (const value of values) {

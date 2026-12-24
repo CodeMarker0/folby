@@ -3,7 +3,7 @@ import { sanitizeDiagram } from './sanitize'
 export { DiagramError, isDiagramLanguage, limits, type DiagramTheme } from './limits'
 export { sanitizeDiagram } from './sanitize'
 
-export interface DiagramOptions {
+interface DiagramOptions {
   theme?: DiagramTheme
   signal?: AbortSignal
 }

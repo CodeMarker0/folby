@@ -1,7 +1,7 @@
 // Conservative typography suggestions, always previewed before editing.
 // Positions are offsets in the exact source string, so users can undo the
 // selected changes together without serializing the Markdown tree.
-export interface Suggestion {
+interface Suggestion {
   line: number
   from: number
   to: number

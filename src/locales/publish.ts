@@ -1,4 +1,4 @@
-export const publishMessages = {
+export const messages = {
   '导出 PDF': ['Export PDF', 'PDF を書き出す'],
   系统打印: ['System print dialog', 'システム印刷'],
   已完成: ['Completed', '完了'],
@@ -6,7 +6,6 @@ export const publishMessages = {
   无标题: ['Untitled heading', '見出しなし'],
   目录: ['Contents', '目次'],
   文章目录: ['Table of contents', '文書の目次'],
-  图片: ['Image', '画像'],
   '{name}（未嵌入）': ['{name} (not embedded)', '{name}（埋め込みなし）'],
   未命名文档: ['Untitled document', '名称未設定の文書'],
   '内嵌图片数据超过 128 MiB，请压缩图片后再试': [
@@ -29,7 +28,6 @@ export const publishMessages = {
     'Unrendered equations ({count}) are shown as source.',
     '数式を {count} 件表示できなかったため、ソースを残しました。',
   ],
-  'Mermaid 图表': ['Mermaid diagram', 'Mermaid 図'],
   '有 {count} 张 Mermaid 图表无法绘制，已保留源码': [
     'Unrendered Mermaid diagrams ({count}) are shown as source.',
     'Mermaid 図を {count} 件描画できなかったため、ソースを残しました。',
@@ -50,4 +48,13 @@ export const publishMessages = {
   打印准备超时: ['Print preparation timed out.', '印刷の準備がタイムアウトしました。'],
   无法载入打印文档: ['Unable to load the document for printing.', '印刷する文書を読み込めません。'],
   无法打开打印视图: ['Unable to open print preview.', '印刷プレビューを開けません。'],
+  嵌入图片: ['Embedding images', '画像を埋め込んでいます'],
+  生成图表: ['Rendering diagrams', '図を描画しています'],
+  排版文稿: ['Formatting document', '文書を組版しています'],
+  取消导出: ['Cancel export', '書き出しをキャンセル'],
+  '正在取消…': ['Canceling…', 'キャンセル中…'],
+  '正在导出…': ['Exporting…', '書き出しています…'],
+  '正在准备打印…': ['Preparing to print…', '印刷を準備しています…'],
+  已取消导出: ['Export canceled', '書き出しをキャンセルしました'],
+  已有导出任务进行中: ['An export is already running', '書き出し中です'],
 } as const

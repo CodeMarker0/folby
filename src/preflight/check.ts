@@ -7,7 +7,7 @@ import {
   type Issue,
 } from './scan'
 
-export type Inspector = {
+type Inspector = {
   verify: (link: Link) => Promise<CheckedAsset>
   render: (chart: Diagram) => Promise<unknown>
   progress?: (done: number, total: number) => void

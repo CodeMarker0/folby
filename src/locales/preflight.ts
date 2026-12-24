@@ -1,4 +1,4 @@
-export const preflightMessages = {
+export const messages = {
   链接地址为空或格式有误: [
     'Empty or malformed link destination',
     'リンク先が空か、形式が正しくありません',
@@ -64,7 +64,6 @@ export const preflightMessages = {
     'External links, other documents and missing files are left as references.',
     '外部リンクや他の文書、見つからないファイルは参照のまま残ります。',
   ],
-  '一次最多打包 512 张图片': ['A bundle can contain up to 512 images', '画像は最大 512 枚までです'],
   '仅检查本地引用、文章结构和图表，不联网验证外部地址。': [
     'Checks local references, structure and diagrams. External URLs are never contacted.',
     'ローカルの参照、文書構造、図を確認します。外部 URL には接続しません。',

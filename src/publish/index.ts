@@ -10,7 +10,7 @@ import darkPalette from './dark.css?raw'
 export type PublishPhase = 'images' | 'diagrams' | 'render'
 type Progress = (phase: PublishPhase, current: number, total: number) => void
 
-export interface PublishOptions {
+interface PublishOptions {
   title?: string
   /** A local Markdown URL goes in, a raster image data URL comes back. */
   resolveImage?: (src: string) => Promise<string | null | undefined>

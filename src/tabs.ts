@@ -27,7 +27,7 @@ interface Parts {
   loading: boolean
 }
 
-export function tabLabel(name: string) {
+function tabLabel(name: string) {
   return name.replace(/^(.*\S)\.(?:md|markdown|mdown|mkdn?|mdx)$/i, '$1')
 }
 

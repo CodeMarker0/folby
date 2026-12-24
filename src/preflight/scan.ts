@@ -21,9 +21,9 @@ export type Problem =
   | 'oversize'
   | 'outside'
   | 'truncated'
-export type Priority = 'error' | 'notice' | 'tip'
-export type Kind = 'image' | 'document'
-export interface Position {
+type Priority = 'error' | 'notice' | 'tip'
+type Kind = 'image' | 'document'
+interface Position {
   from: number
   to: number
   line: number
@@ -270,7 +270,7 @@ export function scan(text: string): Inventory {
 }
 
 export type CheckedAsset = { ok: boolean; extension?: string }
-export interface Asset {
+interface Asset {
   src: string
   name: string
 }

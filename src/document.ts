@@ -1,5 +1,4 @@
-import { t as tr } from './i18n'
-import { locales, type Language } from './i18n'
+import { t as tr, locales, type Language } from './i18n'
 import { imageDefaults, normalizeHost } from './image-policy'
 export type Eol = 'LF' | 'CRLF' | 'CR'
 export interface Entry {
@@ -88,8 +87,6 @@ export function proposedName(text: string, fallback: string) {
   return (name || tr('未命名')) + '.md'
 }
 
-export { analyze, countWords } from './analysis'
-
 export interface ReadingPoint {
   anchor: number
   head: number
@@ -97,7 +94,7 @@ export interface ReadingPoint {
   offset: number
   atStart: boolean
 }
-export interface StoredPoint {
+interface StoredPoint {
   path: string
   version: string
   point: ReadingPoint

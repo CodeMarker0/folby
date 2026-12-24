@@ -253,7 +253,7 @@ export interface Request {
   base?: number
   edits?: Edit[]
 }
-export interface HeadingDelta {
+interface HeadingDelta {
   prefix: number
   remove: number
   chars: number

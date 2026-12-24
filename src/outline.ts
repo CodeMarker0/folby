@@ -6,7 +6,7 @@ import { Branches, hasChildren, parentHeading } from './branches'
 
 const height = 30
 const buffer = 7
-export function activeIndex(list: Heading[], pos: number) {
+function activeIndex(list: Heading[], pos: number) {
   let lo = 0,
     hi = list.length
   while (lo < hi) {
@@ -17,7 +17,7 @@ export function activeIndex(list: Heading[], pos: number) {
   return list.length ? Math.max(0, lo - 1) : -1
 }
 
-export function visibleRange(length: number, scrollTop: number, viewport: number) {
+function visibleRange(length: number, scrollTop: number, viewport: number) {
   const top = Math.max(0, Math.min(scrollTop, Math.max(0, length * height - viewport)))
   return {
     start: Math.max(0, Math.floor(top / height) - buffer),

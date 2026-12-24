@@ -1,6 +1,4 @@
-import type { Messages } from '../i18n'
-
-export const updateMessages: Messages = {
+export const messages = {
   软件更新: ['Software updates', 'ソフトウェア更新'],
   自动更新: ['Automatic updates', '自動更新'],
   重试: ['Retry', '再試行'],
@@ -17,4 +15,4 @@ export const updateMessages: Messages = {
     'Update failed. Your current version is still installed.',
     '更新できませんでした。現在のバージョンを引き続き使用します。',
   ],
-}
+} as const

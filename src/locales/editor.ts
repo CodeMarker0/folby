@@ -1,4 +1,4 @@
-export const editorMessages = {
+export const messages = {
   图片: ['Image', '画像'],
   链接文字: ['Link text', 'リンクテキスト'],
   '列 {index}': ['Column {index}', '列 {index}'],
@@ -49,7 +49,6 @@ export const editorMessages = {
     'コピーできませんでした。選択して {keys} を押してください。',
   ],
   图片未载入: ['Image unavailable', '画像を読み込めません'],
-  公式过长: ['Formula too long', '数式が長すぎます'],
   '无法显示公式，点击编辑': [
     'Unable to display this formula. Click to edit.',
     '数式を表示できません。クリックして編集してください。',
@@ -73,4 +72,14 @@ export const editorMessages = {
   适应窗口: ['Fit to window', 'ウィンドウに合わせる'],
   关闭图表预览: ['Close diagram preview', '図のプレビューを閉じる'],
   预览图表: ['Preview diagram', '図をプレビュー'],
+  代码块语言: ['Code block language', 'コードブロックの言語'],
+  '代码块语言，当前为 {name}': [
+    'Code block language, currently {name}',
+    'コードブロックの言語、現在は {name}',
+  ],
+  搜索或输入语言: ['Find or enter a language', '言語を検索または入力'],
+  编辑代码块标记: ['Edit fence source', 'コードフェンスを編集'],
+  '使用“{name}”': ['Use “{name}”', '「{name}」を使用'],
+  请输入语言名称或缩写: ['Enter a language name or alias', '言語名または略称を入力してください'],
+  'Tab 补全': ['Tab to complete', 'Tab で補完'],
 } as const

@@ -21,7 +21,7 @@ import { metadataEnd } from './metadata'
 import { changeLanguage, languageRange } from './code-language-range'
 import type { SyntaxNode } from '@lezer/common'
 
-export interface FencedBlock {
+interface FencedBlock {
   open: Line
   close: Line | null
   marker: string

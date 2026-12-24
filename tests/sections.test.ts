@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { analyze } from '../src/document'
+import { analyze } from '../src/analysis'
 import { moveSection, sectionEnd } from '../src/sections'
 
 const doc = '前言\n\n# 甲\n\n## 甲一\n\n正文\n### 子标题\n\n## 甲二\n\n# 乙\n\n## 乙一'

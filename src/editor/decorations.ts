@@ -100,8 +100,6 @@ function editingBlock(state: EditorState, from: number, to: number, table = fals
   )
 }
 
-export { metadataEnd }
-
 class HeadingNumber extends GutterMarker {
   constructor(readonly elementClass: string) {
     super()
