@@ -63,6 +63,8 @@ test('offline errors can be retried, downloads stay pending without replacing ed
   await page.locator('.app-menu').click()
   await page.getByRole('menuitem', { name: '安装更新' }).click()
   await page.getByRole('button', { name: '取消', exact: true }).click()
+  // The dialog's close event releases the editor after the button click returns.
+  await expect(page.locator('#workspace')).toHaveJSProperty('inert', false)
   expect(await page.evaluate(() => localStorage.getItem('installed'))).toBeNull()
   await expect(page.locator('.cm-content')).toContainText('未保存的内容')
   await page.keyboard.press('Control+,')

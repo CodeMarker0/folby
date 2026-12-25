@@ -1,27 +1,27 @@
 {
-  "tag": "v1.1.8",
-  "published": "2026-12-24T15:30:46Z",
-  "checksums": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/SHA256SUMS.txt",
+  "tag": "v1.1.9",
+  "published": "2026-12-25T13:15:41Z",
+  "checksums": "https://github.com/CodeMarker0/folby/releases/download/v1.1.9/SHA256SUMS.txt",
   "assets": {
     "windows": {
-      "size": 5913855,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/Folby_1.1.8_x64-setup.exe",
-      "sha256": "afe2dee24d8a8e3f6c1cbda4a69e8af554e2677e61d0636b97aca37432e8aee5"
+      "size": 5933577,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.9/Folby_1.1.9_x64-setup.exe",
+      "sha256": "96302c305339b41a825bdcac9280ce812c9b24fac92c73f84422bf9f3b7410ac"
     },
     "portable": {
-      "size": 9192817,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/Folby_1.1.8_x64-portable.zip",
-      "sha256": "bec8fbc27d08e42f125ac3e3f449aa955be536030c3ff0a1513d529fe3dfe59d"
+      "size": 9215120,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.9/Folby_1.1.9_x64-portable.zip",
+      "sha256": "2e0ef41fe0476d1fae450cac94b4a4aa5902ec93576b85631e2e490d5b41b6da"
     },
     "mac": {
-      "size": 14815079,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/Folby_1.1.8_universal.dmg",
-      "sha256": "769d9964748c4ce35605751b534605de556ac668107468ef7e439f082a8ad5b0"
+      "size": 14860913,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.9/Folby_1.1.9_universal.dmg",
+      "sha256": "4b32fdbd4e5077455d7c828e958be039a8fe62d88ec763954677553d0dd2a468"
     },
     "linux": {
-      "size": 6345668,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.8/Folby_1.1.8_amd64.deb",
-      "sha256": "af2816f15499262aa28e405a8498ec1f3a497cf4ba223a503efc7f325df3bc7b"
+      "size": 6367396,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.1.9/Folby_1.1.9_amd64.deb",
+      "sha256": "3c50d976a9ff8b05616a60e839bc191d848617cc932bdeb3f16e865f6b2c587a"
     }
   }
 }
