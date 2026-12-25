@@ -13,6 +13,21 @@ import { FormulaWidget, ImageWidget } from './widgets'
 // need the same cancellation and URL cleanup on cell edits and unmount.
 const images = new WeakMap<HTMLElement, ImageWidget>()
 const offsets = new WeakMap<Text, number>()
+
+// Map a click on rendered prose back to the editable string. Table cells
+// unescape pipes, while markup such as ** and [] is still in the field.
+export function cellCaret(el: HTMLTableCellElement, event: MouseEvent, source: string) {
+  const doc = el.ownerDocument
+  const { clientX: x, clientY: y } = event
+  const caret = doc.caretPositionFromPoint?.(x, y)
+  const range = !caret && doc.caretRangeFromPoint?.(x, y)
+  const node = caret?.offsetNode ?? (range && range.startContainer)
+  if (!(node instanceof Text) || !el.contains(node)) return
+  const base = offsets.get(node) ?? (node === el.firstChild ? 0 : undefined)
+  if (base === undefined) return
+  const index = caret?.offset ?? (range ? range.startOffset : 0)
+  return source.slice(0, base).replace(/\\\|/g, '|').length + index
+}
 export function clearTablePreviews(root: HTMLElement) {
   if (!root.firstElementChild) return
   for (const box of root.querySelectorAll<HTMLElement>('[data-qy-image-offset]')) {
@@ -106,6 +121,12 @@ export function showCell(
     return node
   }
   const to = from + text.length
+  function formula(value: string, display: boolean, start: number, end: number) {
+    const box = new FormulaWidget(value, null, display).toDOM(view)
+    box.dataset.mathFrom = String(start - from)
+    box.dataset.mathTo = String(end - from)
+    return box
+  }
   let cell: SyntaxNode | null = text ? syntaxTree(state).resolve(from, 1) : null
   while (cell && cell.name !== 'TableCell') cell = cell.parent
   if (!cell || cell.from !== from || cell.to !== to) {
@@ -153,10 +174,11 @@ export function showCell(
   }
 
   function preview(node: SyntaxNode, depth: number) {
+    if (node.name === 'NamedAnchor') return document.createTextNode('')
     if (node.name === 'Link' || node.name === 'Autolink' || node.name === 'Image')
       return reference(node, depth)
     if (node.name === 'InlineMath')
-      return new FormulaWidget(slice(node.from + 1, node.to - 1), null, false).toDOM(view)
+      return formula(slice(node.from + 1, node.to - 1), false, node.from + 1, node.to - 1)
     if (node.name === 'URL') {
       const url = slice(node.from, node.to)
       if (!/^(?:https?:\/\/|www\.)/i.test(url)) return
@@ -200,7 +222,7 @@ export function showCell(
   }
   const start = from + quote.length
   const display = text.startsWith('$$', quote.length) && tableFormula(slice(start, to))
-  if (display) parent.append(new FormulaWidget(display, null, true).toDOM(view))
+  if (display) parent.append(formula(display, true, start + 2, to - 2))
   else render(parent, cell, start, to, 0)
   return dependencies
 }

@@ -3,6 +3,16 @@ import type { MarkdownConfig } from '@lezer/markdown'
 const highlight = { resolve: 'Highlight', mark: 'HighlightMark' }
 const underline = { resolve: 'Underline', mark: 'UnderlineMark' }
 
+// A single, empty HTML anchor is a bookmark. Never accept other attributes or markup.
+const bookmark =
+  /^<a[ \t]+(?:id|name)[ \t]*=[ \t]*(["']?)([\p{L}\p{N}\p{M}_.:-]{1,256})\1[ \t]*>[ \t]*<\/a[ \t]*>/iu
+export function namedAnchor(source: string) {
+  return bookmark.exec(source)
+}
+export function withoutAnchors(text: string) {
+  return text.includes('<') ? text.replace(new RegExp(bookmark.source.slice(1), 'giu'), '') : text
+}
+
 // Parsing these as Markdown nodes keeps them out of escaped text, URLs and
 // code spans, and lets the incremental parser reuse them across keystrokes.
 export const extras: MarkdownConfig = {
@@ -12,9 +22,19 @@ export const extras: MarkdownConfig = {
     'Underline',
     'UnderlineMark',
     'InlineMath',
+    'NamedAnchor',
     { name: 'DisplayMath', block: true },
   ],
   parseInline: [
+    {
+      name: 'NamedAnchor',
+      before: 'HTMLTag',
+      parse(cx, next, pos) {
+        if (next !== 60 || (cx.char(pos + 1) | 32) !== 97) return -1
+        const match = namedAnchor(cx.slice(pos, Math.min(cx.end, pos + 640)))
+        return match ? cx.addElement(cx.elt('NamedAnchor', pos, pos + match[0].length)) : -1
+      },
+    },
     {
       name: 'Highlight',
       parse(cx, next, pos) {

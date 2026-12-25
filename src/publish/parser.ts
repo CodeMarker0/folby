@@ -4,6 +4,7 @@ import { t } from '../i18n'
 import { quotePrefix } from '../table-quote'
 import { tableFormula } from '../table-math'
 import { isDiagramLanguage } from '../diagrams'
+import { namedAnchor } from '../markdown-syntax'
 
 // Use markdown-it's delimiter stack so code spans, escaped markers and nested
 // emphasis inside highlights keep their normal Markdown meaning.
@@ -113,6 +114,18 @@ function markdownParser() {
   md.inline.ruler.before('emphasis', 'mark', mark)
   md.inline.ruler2.before('emphasis', 'mark', applyMarks)
   md.inline.ruler.before('escape', 'math_inline', inlineMath)
+  md.inline.ruler.before('html_inline', 'named_anchor', (state, silent) => {
+    if (state.src[state.pos] !== '<') return false
+    const match = namedAnchor(state.src.slice(state.pos, Math.min(state.posMax, state.pos + 640)))
+    if (!match) return false
+    if (!silent) state.push('named_anchor', 'span', 0).content = match[2]
+    state.pos += match[0].length
+    return true
+  })
+  md.renderer.rules.named_anchor = (tokens, i) => {
+    const id = tokens[i].attrGet('id')
+    return id ? '<span id="' + id + '"></span>' : ''
+  }
   md.block.ruler.before('fence', 'math_block', blockMath, { alt: ['paragraph', 'blockquote', 'list'] })
   md.renderer.rules.task = (tokens, i) => {
     const checked = tokens[i].content === 'x'
@@ -210,6 +223,7 @@ export function parse(markdown: string) {
   const headings: Heading[] = []
   const ids = new Set<string>()
   const captions = new Map<string, string>()
+  const bookmarks = new Map<string, string>()
   const longSlugs = new Map<string, string>()
   const counts = new Map<string, number>()
   let math = false
@@ -230,6 +244,14 @@ export function parse(markdown: string) {
       else taskList(tokens, i)
     }
     for (const span of block.children ?? []) {
+      if (span.type === 'named_anchor') {
+        const key = normalizeLabel(span.content)
+        if (!bookmarks.has(key)) {
+          const id = 'anchor-' + (bookmarks.size + 1)
+          span.attrSet('id', id)
+          bookmarks.set(key, id)
+        }
+      }
       if (span.type === 'math_inline' || span.type === 'math_block') math = true
       if (span.type === 'image') {
         const url = String(span.attrGet('src') || '')
@@ -271,6 +293,11 @@ export function parse(markdown: string) {
       // Prefer an existing generated anchor and then the author's original
       // caption. Slugification alone collapses e.g. "A/B" and "A+B".
       const caption = normalizeLabel(target)
+      const bookmark = bookmarks.get(caption)
+      if (bookmark) {
+        token.attrSet('href', '#' + bookmark)
+        continue
+      }
       const name = slug(caption)
       const id = ids.has(target) ? target : (captions.get(caption) ?? longSlugs.get(name) ?? 'h-' + name)
       if (ids.has(id)) token.attrSet('href', '#' + id)

@@ -94,7 +94,7 @@ test('Backspace immediately after a cell insertion keeps neighboring text, escap
   await openArticle(page, '前文\n\n' + grid + '\n\n后文')
   const cell = page.locator('.qy-table td').first()
   await cell.click()
-  await cell.locator('input').evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 3))
+  await cell.locator('textarea').evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(3, 3))
   await page.locator('#toolbar .fmt-image').click()
   await expect(cell.locator('img')).toBeVisible()
   await page.keyboard.press('Backspace')
@@ -113,7 +113,7 @@ test('clicking a picture in a mixed cell selects just its markup for native edit
   const doc = '前文\n\n' + grid + '\n\n[ref]: ' + picture
   await start(page, doc, 0)
   await image(page).click()
-  const field = page.locator('.qy-table input')
+  const field = page.locator('.qy-table textarea')
   await expect(field).toHaveValue('甲|乙![雪|山][ref]尾')
   await page.keyboard.press('Delete')
   await expect(field).toHaveValue('甲|乙尾')

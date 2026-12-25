@@ -37,6 +37,10 @@ On macOS, most commands use Command instead of Ctrl. Use ⌃Q for quick open, �
 
 Toggle source mode with **Ctrl + /** (⌘ + / on Mac). Ctrl + E still works. Headings keep their hierarchy while Markdown markers and line numbers remain visible.
 
+Place `<a id="concepts"></a>` or `<a name="concepts"></a>` before a passage. Click `[Concepts](#concepts)` in the formatted text to jump there. Empty anchors are hidden until you switch to source mode. Give each anchor a unique name.
+
+Long table cells wrap as you type without splitting the Markdown row. Click a formula to select the expression or an image to select its markup. Press Tab to see the formatted cell again.
+
 In formatted mode, type `| Name | Notes |` on its own line and press Enter at the end. Folby inserts the separator and focuses the first empty cell. In source mode, Enter inserts a line break. Cells preview links, reference links and footnotes. Ctrl-click or ⌘-click to follow them. A cell beginning with `> Quote` displays a single-line quotation in Folby.
 
 Type `/` on an empty line to insert a list, math, a table or a Mermaid diagram. Tall diagrams scroll with the text. Use the zoom button in the upper right to inspect details. Click a rendered item to edit its Markdown. In a table, click a cell to paste an image, use the image toolbar button or type a formula. Use `$x^2$` inline or `$$x^2$$` for a whole cell. Tab and Shift + Tab move between cells and reveal the preview. Escape returns to the document. Select a heading in the outline to jump there. Use the disclosure arrow to fold a branch. Right-click a heading to copy or move the section together with all its subheadings.

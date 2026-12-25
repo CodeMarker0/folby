@@ -706,14 +706,26 @@
   outline: 1.5px solid var(--accent);
   outline-offset: -1.5px;
 }
-.qy-table input {
+.qy-table textarea {
+  display: block;
+  box-sizing: border-box;
   font: inherit;
+  letter-spacing: inherit;
   background: transparent;
   border: none;
+  border-radius: 0;
   color: inherit;
   text-align: inherit;
   width: 100%;
+  min-width: 0;
+  min-height: 1lh;
+  field-sizing: content;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+  overflow: hidden;
   padding: 0;
+  margin: 0;
   line-height: inherit;
   outline: none;
 }

@@ -1,4 +1,5 @@
 import type { Analysis, Heading } from './document'
+import { withoutAnchors } from './markdown-syntax'
 
 // One CJK character per unit, one Latin compound or number per unit. Avoid
 // materializing a Markdown-free copy of the manuscript for each keystroke.
@@ -56,8 +57,7 @@ function pieces(text: string): Piece[] {
 function label(s: string) {
   // Keep pathological input, e.g. millions of unmatched '[', out of a
   // backtracking pattern. The outline only displays the beginning anyway.
-  return s
-    .slice(0, 1024)
+  return withoutAnchors(s.slice(0, 1024))
     .replace(/!?\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\*\*|~~|==|\x60/g, '')
     .trim()

@@ -34,7 +34,11 @@ export async function compositionDriver(page: Page) {
     await page.evaluate(
       ({ previous, text, finish }) => {
         const el = document.activeElement
-        if (!(el instanceof HTMLInputElement || (el instanceof HTMLElement && el.isContentEditable)))
+        if (!(
+          el instanceof HTMLInputElement ||
+          el instanceof HTMLTextAreaElement ||
+          (el instanceof HTMLElement && el.isContentEditable)
+        ))
           throw new Error('IME replay lost the native editable focus')
         const composition = (type: string, data: string) =>
           el.dispatchEvent(new CompositionEvent(type, { data, bubbles: true }))
@@ -47,7 +51,7 @@ export async function compositionDriver(page: Page) {
         let length = previous.length
         const replace = (type: string, value: string) => {
           input('beforeinput', type, value || null)
-          if (el instanceof HTMLInputElement) {
+          if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
             const end = el.selectionEnd!
             const start = length ? end - length : el.selectionStart!
             if (length && el.value.slice(start, end) !== previous) throw new Error('Cell preedit moved')
@@ -105,7 +109,9 @@ export async function compositionDriver(page: Page) {
           // WebKitGTK with IBus removes the input's selection immediately
           // before compositionstart. Exercise that ordering in table fields.
           const selected =
-            el instanceof HTMLInputElement ? el.value.slice(el.selectionStart!, el.selectionEnd!) : ''
+            el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+              ? el.value.slice(el.selectionStart!, el.selectionEnd!)
+              : ''
           if (selected) replace('deleteByComposition', '')
           composition('compositionstart', selected)
         }

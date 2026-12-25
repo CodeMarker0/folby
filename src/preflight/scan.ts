@@ -1,6 +1,6 @@
 import { parser, GFM } from '@lezer/markdown'
 import type { SyntaxNode } from '@lezer/common'
-import { extras } from '../markdown-syntax'
+import { extras, namedAnchor, withoutAnchors } from '../markdown-syntax'
 import { isDiagramLanguage, limits } from '../diagrams/limits'
 
 const syntax = parser.configure([GFM, extras])
@@ -64,8 +64,7 @@ function address(value: string) {
 }
 function title(value: string) {
   return clean(
-    value
-      .slice(0, 1000)
+    withoutAnchors(value.slice(0, 1000))
       .replace(/<\/?u>/g, '')
       .replace(/^ {0,3}#{1,6}\s+/, '')
       .replace(/\n[\s=-]+$/, '')
@@ -152,6 +151,11 @@ export function scan(text: string): Inventory {
       const name = ref.name
       if (name === 'Document') return
       if (out.incomplete || name === 'LinkReference') return false
+      if (name === 'NamedAnchor') {
+        const id = namedAnchor(read(ref.node))?.[2]
+        if (id) headings.add(clean(id))
+        return false
+      }
       if (/^ATXHeading|^SetextHeading/.test(name)) {
         const node = ref.node
         const at = position(node)

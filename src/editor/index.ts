@@ -1,4 +1,4 @@
-import { ReadingPosition, alignTableRow } from './position'
+import { ReadingPosition, alignTableRow, settleJump } from './position'
 import { getLocale, t } from '../i18n'
 import {
   history,
@@ -43,7 +43,7 @@ import { eraseImage, imageInsertion, insertImage } from './images'
 import { longLines } from './long-lines'
 import { documentMarkdown, refreshWindow, structure } from './manuscript'
 import { findPanel, showSearch, searchPanelState, restorePanel } from './search'
-import { focusedTable, tableImagePosition } from './table'
+import { cellEdit, focusedTable, tableImagePosition } from './table'
 import { createTableOnEnter } from './table-create'
 import { refreshVisibleImages } from './widgets'
 import {
@@ -211,7 +211,7 @@ function configureEditor(options: EditorOptions, phrases: Extension): Extension 
 }
 
 const centerTyping = EditorState.transactionExtender.of((tr) => {
-  if (!tr.startState.facet(editorOptions).typewriter) return null
+  if (!tr.startState.facet(editorOptions).typewriter || tr.effects.includes(cellEdit)) return null
   if (tr.isUserEvent('select.pointer') || !tr.newSelection.main.empty) return null
   if (!tr.docChanged && !tr.selection) return null
   if (tr.isUserEvent('select.outline') || tr.isUserEvent('select.layout')) return null
@@ -309,7 +309,10 @@ const interactions = EditorView.domEventHandlers({
     return handleImage(view, data)
   },
   mousedown(event, view) {
-    if (!(event.target instanceof Element) || !(event.ctrlKey || event.metaKey)) return false
+    if (!(event.target instanceof Element) || event.button !== 0) return false
+    const href = event.target.closest<HTMLElement>('[data-qy-link]')?.dataset.qyLink
+    const direct = !event.altKey && !event.shiftKey && event.target.closest('[data-qy-jump]')
+    if (!(event.ctrlKey || event.metaKey || direct)) return false
     const note = event.target.closest<HTMLElement>('[data-qy-note]')?.dataset.qyNote
     if (note) {
       const anchor = Number(note)
@@ -320,7 +323,6 @@ const interactions = EditorView.domEventHandlers({
       view.focus()
       return true
     }
-    const href = event.target.closest<HTMLElement>('[data-qy-link]')?.dataset.qyLink
     if (!href) return false
     view.state.facet(editorOptions).onLink?.(href)
     return true
@@ -640,6 +642,7 @@ export class MarkdownEditor {
         target === 'search' ? 'select.search.folder' : align === 'start' ? 'select.outline' : undefined,
       effects: EditorView.scrollIntoView(anchor, { y: align, yMargin: align === 'start' ? 28 : 0 }),
     })
+    if (align === 'start' && this.view.state.field(structure, false)) settleJump(this.view, anchor, 28)
     this.focus()
   }
 

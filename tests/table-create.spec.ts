@@ -13,7 +13,7 @@ const header = '| a | b |'
 const separator = '\n| --- | --- |\n'
 const emptyRow = '|  |  |'
 const table = header + separator + emptyRow + '\n\n'
-const bodyInput = '.qy-table tr:nth-child(2) td:first-child input'
+const bodyInput = '.qy-table tr:nth-child(2) td:first-child textarea'
 const source = (page: Page) => page.evaluate(() => window.tableEditor.text)
 const changes = (page: Page) => page.evaluate(() => window.tableChanges)
 const jump = (page: Page, text: string, cursor = text.length) =>
@@ -359,10 +359,10 @@ test('a missing cell accepts continuous typing without rewriting the other cells
     await page.keyboard.type('ab|cd')
     const result = prefix + expanded + 'ab\\|cd |' + suffix
     expect(await source(page), original).toBe(result)
-    await expect(page.locator('td input')).toHaveValue('ab|cd')
+    await expect(page.locator('td textarea')).toHaveValue('ab|cd')
     await page.keyboard.press('Control+z')
     expect(await source(page)).toBe(sample)
-    await expect(page.locator('td input')).toBeFocused()
+    await expect(page.locator('td textarea')).toBeFocused()
     await page.keyboard.press('Control+Shift+z')
     await page.keyboard.insertText('！')
     expect(await source(page)).toBe(result.replace('ab\\|cd', 'ab\\|cd！'))
@@ -372,7 +372,7 @@ test('a missing cell accepts continuous typing without rewriting the other cells
 test('row and column history restores the original cell, focus and selection', async ({ page }) => {
   const sample = '前言\n\n' + table.replace(emptyRow, '| 甲 | 乙丙 |') + '\n结尾'
   await jump(page, sample, 0)
-  const field = page.locator('.qy-table input')
+  const field = page.locator('.qy-table textarea')
   const cells = page.locator('.qy-table td')
   await cells.last().click()
   await page.keyboard.press('End')
@@ -380,13 +380,13 @@ test('row and column history restores the original cell, focus and selection', a
   await page.keyboard.press('Tab')
   const grown = sample.replace('乙丙 |', '乙丙 |\n' + emptyRow)
   expect(await source(page)).toBe(grown)
-  await expect(cells.nth(2).locator('input')).toBeFocused()
+  await expect(cells.nth(2).locator('textarea')).toBeFocused()
   await page.keyboard.press('Control+z')
   expect(await source(page)).toBe(sample)
-  await expect(cells.last().locator('input')).toBeFocused()
-  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([
-    1, 1,
-  ])
+  await expect(cells.last().locator('textarea')).toBeFocused()
+  expect(
+    await field.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]),
+  ).toEqual([1, 1])
   await page.keyboard.press('Control+Shift+z')
   await page.keyboard.insertText('丁')
   expect(await source(page)).toBe(grown.replace(emptyRow, '| 丁 |  |'))
@@ -402,13 +402,13 @@ test('row and column history restores the original cell, focus and selection', a
   await page.keyboard.press('Control+y')
   expect(await source(page)).toBe(wide)
   for (const name of ['删除当前行', '删除当前列']) {
-    await expect(cells.nth(4).locator('input')).toBeFocused()
+    await expect(cells.nth(4).locator('textarea')).toBeFocused()
     await page.getByRole('button', { name }).click()
     expect(await source(page)).not.toBe(wide)
     await page.keyboard.press('Control+z')
     expect(await source(page)).toBe(wide)
   }
-  await expect(cells.nth(4).locator('input')).toBeFocused()
+  await expect(cells.nth(4).locator('textarea')).toBeFocused()
   await page.keyboard.press('Escape')
   await page.keyboard.insertText('新段落')
   expect(await source(page)).toBe(wide.replace('\n结尾', '新段落\n结尾'))
@@ -417,7 +417,7 @@ test('row and column history restores the original cell, focus and selection', a
 test('whitespace-only history updates the field and the exact source selection', async ({ page }) => {
   const sample = '前言\n\n' + table.replace(emptyRow, '| 甲 | 乙 |')
   await jump(page, sample, 0)
-  const field = page.locator('td input')
+  const field = page.locator('td textarea')
   await page.locator('.qy-table td').last().click()
   await page.keyboard.press('End')
   await page.keyboard.insertText(' ')
@@ -433,7 +433,7 @@ test('whitespace-only history updates the field and the exact source selection',
   expect(await source(page)).toBe(edited)
   await page.keyboard.press('Home')
   await page.keyboard.insertText('  ')
-  await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(2, 7))
+  await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 7))
   await page.evaluate(() => window.tableEditor.configure({ source: true }))
   expect(await page.evaluate(() => window.tableEditor.selection.text)).toBe('乙 新\\|值')
   expect(await source(page)).toBe(edited.replace('乙', '  乙'))

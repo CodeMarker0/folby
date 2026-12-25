@@ -79,10 +79,12 @@ test('a found cell stays editable and undo restores its markup', async ({ page }
   await field(page).press('Escape')
   await expect(selected(page)).toHaveText('中心词')
   await selected(page).click()
-  const input = page.locator('.qy-table input')
+  const input = page.locator('.qy-table textarea')
   await expect(input).toBeFocused()
   expect(
-    await input.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!)),
+    await input.evaluate((el: HTMLTextAreaElement) =>
+      el.value.slice(el.selectionStart!, el.selectionEnd!),
+    ),
   ).toBe('中心词')
   await page.keyboard.insertText('更改')
   expect(await markdown(page)).toBe(sample.replace('中心词', '更改'))
@@ -163,7 +165,7 @@ test('typing over an active result cannot damage the rest of a table', async ({ 
   await field(page).press('Escape')
   await page.keyboard.insertText('代替')
   await expect.poll(() => markdown(page)).toBe(sample.replace('中心词', '代替'))
-  await expect(page.locator('.qy-table input')).toBeFocused()
+  await expect(page.locator('.qy-table textarea')).toBeFocused()
   await page.keyboard.insertText('|')
   expect(await markdown(page)).toBe(sample.replace('中心词', '代替\\|'))
 })
@@ -199,7 +201,7 @@ test('searching inside non-text widgets preserves the picture, formula and diagr
   ]) {
     await find(page, term)
     await expect(page.locator(selector + '.qy-search-widget')).toHaveCount(1)
-    await expect(page.locator('.qy-table input')).toHaveCount(0)
+    await expect(page.locator('.qy-table textarea')).toHaveCount(0)
   }
   expect(await markdown(page)).toBe(doc)
 })

@@ -4,7 +4,7 @@ const picture = '插图/湖上.webp'
 const table = '| Name | Data |\n| --- | --- |\n| One | Lake |\n| Two | $x^2$ |'
 const doc = (grid = table) => 'Intro\n\n' + grid + '\n\nEnd'
 const cell = (page: Page, index: number) => page.locator('.qy-table td').nth(index)
-const field = (page: Page) => page.locator('.qy-table input')
+const field = (page: Page) => page.locator('.qy-table textarea')
 const imageButton = (page: Page) => page.locator('#toolbar .fmt-image')
 
 async function open(page: Page, text = doc()) {

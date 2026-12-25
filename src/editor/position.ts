@@ -34,6 +34,44 @@ export const alignTableRow = EditorView.scrollHandler.of((view, range, options) 
   return true
 })
 
+// Replacing off-screen source with wrapped tables can change the block
+// heights after the first scroll. Hold the destination only during layout.
+export function settleJump(view: EditorView, pos: number, margin: number) {
+  const { doc } = view.state
+  const cancel = new AbortController()
+  let count = 0,
+    stable = 0
+  for (const event of ['wheel', 'pointerdown', 'touchstart', 'keydown'])
+    view.dom.addEventListener(event, () => cancel.abort(), {
+      signal: cancel.signal,
+      capture: true,
+      passive: true,
+    })
+  const measure = () => {
+    if (
+      cancel.signal.aborted ||
+      !view.dom.isConnected ||
+      view.state.doc !== doc ||
+      view.state.selection.main.head !== pos ||
+      ++count > 10
+    ) {
+      cancel.abort()
+      return
+    }
+    const box = view.scrollDOM.getBoundingClientRect()
+    const target = renderedRow(view, pos)?.getBoundingClientRect() ?? view.coordsAtPos(pos)
+    if (!target || target.top < box.top || target.top > box.top + margin + 36) {
+      stable = 0
+      view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: margin }) })
+    } else if (++stable >= 3) {
+      cancel.abort()
+      return
+    }
+    requestAnimationFrame(measure)
+  }
+  requestAnimationFrame(measure)
+}
+
 function tableAnchor(view: EditorView, box: DOMRect): Anchor | undefined {
   const x = box.left + box.width / 2,
     y = box.top + box.height / 2

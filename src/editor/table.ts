@@ -13,6 +13,7 @@ import { type referenceContext, references } from './references'
 import { searchPreview, showSearch } from './search'
 import {
   changedReferences,
+  cellCaret,
   clearTablePreviews,
   followCellReference,
   markCell,
@@ -91,7 +92,8 @@ class TableView {
   private model: Model
   private row = 0
   private column = 0
-  private active?: HTMLInputElement
+  private active?: HTMLTextAreaElement
+  private observer?: ResizeObserver
   private inputSpan?: Cell
   private applyingInput = false
   private preedit?: Preedit
@@ -169,11 +171,31 @@ class TableView {
               event.target instanceof Element &&
               event.target.closest<HTMLElement>('[data-qy-image-offset]')
             const source = this.model.rows[r][c]?.text
+            const offset = (pos: number) => source.slice(0, pos).replace(/\\\|/g, '|').length
             if (box && source) {
               const start = Number(box.dataset.qyImageOffset)
-              const offset = (pos: number) => source.slice(0, pos).replace(/\\\|/g, '|').length
               this.focus(r, c, [offset(start), offset(start + Number(box.dataset.qyImageLength))])
-            } else this.focus(r, c)
+              return
+            }
+            const math =
+              event.target instanceof Element && event.target.closest<HTMLElement>('[data-math-from]')
+            if (math && source) {
+              this.focus(r, c, [
+                offset(Number(math.dataset.mathFrom)),
+                offset(Number(math.dataset.mathTo)),
+              ])
+              return
+            }
+            if (
+              source &&
+              (el.clientHeight > parseFloat(getComputedStyle(el).lineHeight) * 2 ||
+                el.querySelector('.qy-image,.qy-math'))
+            ) {
+              const pos = cellCaret(el, event, source) ?? offset(source.length)
+              this.focus(r, c, [pos, pos])
+              return
+            }
+            this.focus(r, c)
           }
         }
       }
@@ -296,7 +318,10 @@ class TableView {
     }
     this.inputSpan = cell
     const value = (cell?.text ?? '').replace(/\\\|/g, '|')
-    if (field.value !== value) field.value = value
+    if (field.value !== value) {
+      field.value = value
+      this.fit()
+    }
   }
 
   update(from: number, source: string, metadataEnd: number) {
@@ -505,6 +530,20 @@ class TableView {
     event.preventDefault()
   }
 
+  // WebKit versions without field-sizing still need to reflow after a
+  // width change, an undo, or a native IME candidate update.
+  private fit() {
+    const field = this.active
+    if (!field || !this.observer) return
+    field.style.height = '0px'
+    field.style.height = field.scrollHeight + 'px'
+  }
+
+  disconnect() {
+    this.observer?.disconnect()
+    this.observer = undefined
+  }
+
   focus(r: number, c: number, selection?: [number, number]) {
     this.active?.blur()
     const { state } = this.view
@@ -529,7 +568,9 @@ class TableView {
     this.row = r
     this.column = c
     const el = this.table.rows[r].cells[c]
-    const field = document.createElement('input')
+    const field = document.createElement('textarea')
+    field.rows = 1
+    field.wrap = 'soft'
     field.setAttribute('aria-label', t('表格第 {row} 行，第 {column} 列', { row: r + 1, column: c + 1 }))
     field.autocomplete = 'off'
     field.value = (this.model.rows[r][c]?.text ?? '').replace(/\\\|/g, '|')
@@ -578,6 +619,7 @@ class TableView {
         field.value = edit.original
         field.setSelectionRange(edit.from, edit.to)
       } else if (field.value !== edit.original) change(true)
+      this.fit()
     }
     const begin = () => {
       this.preedit ??= new Preedit(field.value, field.selectionStart ?? 0, field.selectionEnd ?? 0)
@@ -590,7 +632,15 @@ class TableView {
     field.addEventListener('compositionend', finish)
     field.oninput = (event) => {
       const input = event as InputEvent
+      this.fit()
       if (input.isComposing) return
+      // Soft wraps are visual. A physical newline would split the GFM row.
+      if (field.value.includes('\n')) {
+        const { selectionStart, selectionEnd, selectionDirection } = field
+        field.value = field.value.replaceAll('\n', ' ')
+        field.setSelectionRange(selectionStart, selectionEnd, selectionDirection)
+        this.fit()
+      }
       // With an IME Process key down Chromium can report the final cleared
       // candidate as a non-composing deletion before compositionend. Only
       // wait if beforeinput identified it as clearing the preedit. A real
@@ -603,6 +653,7 @@ class TableView {
     field.onblur = () => {
       if (this.active !== field) return
       finish()
+      this.disconnect()
       this.active = undefined
       this.inputSpan = undefined
       this.preview(el, this.model.rows[r]?.[c])
@@ -612,10 +663,23 @@ class TableView {
     clearTablePreviews(el)
     el.replaceChildren(field)
     this.active = field
+    if (!CSS.supports('field-sizing', 'content')) {
+      let width = 0
+      this.observer = new ResizeObserver(([entry]) => {
+        if (this.active !== field || entry.contentRect.width === width) return
+        width = entry.contentRect.width
+        this.fit()
+        this.view.requestMeasure()
+      })
+      this.observer.observe(field)
+      this.fit()
+    }
     field.focus({ preventScroll: true })
     if (selection) field.setSelectionRange(...selection)
     else field.select()
-    field.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (field.clientHeight < this.view.scrollDOM.clientHeight)
+      field.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    this.view.requestMeasure()
     this.updateTools()
   }
 }
@@ -649,7 +713,7 @@ export function tableImagePosition(box: HTMLElement) {
 
 export function focusedTable(view: EditorView) {
   const el = view.root.activeElement
-  if (!(el instanceof HTMLInputElement) || !view.dom.contains(el)) return
+  if (!(el instanceof HTMLTextAreaElement) || !view.dom.contains(el)) return
   const root = el.closest<HTMLElement>('[data-qy-table]')
   return root ? tables.get(root) : undefined
 }
@@ -694,6 +758,7 @@ export class TableWidget extends WidgetType {
     )
   }
   destroy(dom: HTMLElement) {
+    tables.get(dom)?.disconnect()
     clearTablePreviews(dom)
     tables.delete(dom)
   }

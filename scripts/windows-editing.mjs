@@ -18,7 +18,7 @@ try {
   await page.keyboard.press('Control+End')
   await page.keyboard.type('| a | b |')
   await page.keyboard.press('Enter')
-  const active = page.locator('.qy-table td input')
+  const active = page.locator('.qy-table td textarea')
   await expect(active).toBeFocused()
   await expect(page.locator('.qy-table th')).toHaveText(['a', 'b'])
   await page.keyboard.press('Control+z')

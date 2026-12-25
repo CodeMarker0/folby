@@ -57,6 +57,7 @@ import {
   ScanLine,
 } from 'lucide'
 import { MarkdownEditor } from './editor'
+import { bookmarkPosition } from './editor/bookmarks'
 import { escapeCell, focusedTable } from './editor/table'
 import { exportImage } from './media'
 import { TabStrip } from './tabs'
@@ -656,7 +657,9 @@ async function examples(openGuide: boolean, startup = false) {
   const name = browser?.example(openGuide) ?? (openGuide ? tr('写作指南.md') : tr('湖上清晨.md'))
   await session.open(joinPath(root, name), true, startup)
 }
+let linkRequest = 0
 async function follow(href: string) {
+  const request = ++linkRequest
   const [path, hash] = href.split('#')
   if (/^https?:\/\//i.test(href)) {
     const url = new URL(href)
@@ -671,7 +674,17 @@ async function follow(href: string) {
     if ((await session.open(target)) !== session.active) return
   }
   if (hash) {
-    const anchor = decodeURIComponent(hash).normalize('NFC').toLowerCase()
+    let anchor: string
+    try {
+      anchor = decodeURIComponent(hash).normalize('NFC').toLowerCase()
+    } catch {
+      notify(tr('未找到这个标题'))
+      return
+    }
+    const state = editor.view.state
+    const position = await bookmarkPosition(state, session.active.text, anchor)
+    if (request !== linkRequest || state.doc !== editor.view.state.doc) return
+    if (position !== undefined) return jumpTo(position, 'start')
     const headings = statsController.fresh ? stats.headings : analyze(session.active.text).headings
     const item = headings.find((h) => {
       const value = h.label
@@ -680,7 +693,7 @@ async function follow(href: string) {
         .toLowerCase()
       return value.replace(/\s+/g, '-') === anchor || value === anchor
     })
-    if (item) jumpTo(item.pos)
+    if (item) jumpTo(item.pos, 'start')
     else notify(tr('未找到这个标题'))
   }
 }

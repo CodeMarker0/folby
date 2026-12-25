@@ -21,7 +21,7 @@ import {
 } from '@codemirror/view'
 import { IterMode, type SyntaxNode, type Tree } from '@lezer/common'
 import { hint } from '../keyboard'
-import { highlightTableMatch, TableWidget } from './table'
+import { cellEdit, highlightTableMatch, TableWidget } from './table'
 import { searchPreview } from './search'
 import { isDiagramLanguage, limits } from '../diagrams'
 import { DiagramWidget, showRenderedDiagram } from './diagram'
@@ -223,7 +223,17 @@ function buildBlocks(state: EditorState, tr?: Transaction) {
   }
   if (end && !editingBlock(state, 0, end)) block(0, end, new MetadataWidget())
   if (!needsBlockScan(state.doc, tr)) return Decoration.set(ranges)
-  const heights = blockHeights.get(state.doc)
+  let heights = blockHeights.get(state.doc)
+  // A cell edit keeps the table structure intact. Dropping its measured
+  // height can evict a focused row below the widget's estimated bottom.
+  if (!heights && tr?.docChanged && tr.effects.includes(cellEdit)) {
+    const previous = blockHeights.get(tr.startState.doc)
+    if (previous) {
+      heights = new Map()
+      for (const [offset, height] of previous) heights.set(tr.changes.mapPos(offset), height)
+      blockHeights.set(state.doc, heights)
+    }
+  }
   let candidates = 0
   const stack: number[] = []
   syntaxTree(state).iterate({
@@ -375,12 +385,13 @@ function formatInline(view: EditorView) {
     if (!set) lineClasses.set(start, (set = new Set()))
     set.add(cls)
   }
-  function linked(from: number, to: number, href: string) {
+  function linked(from: number, to: number, href: string, direct = false) {
     if (from >= to) return
     const target = href.replace(/^<(.*)>$/, '$1').replace(/^www\./i, 'https://www.')
     const attributes = {
       'data-qy-link': target,
-      title: t('{key} + 点击打开', { key: hint('Ctrl') }) + ' · ' + target,
+      ...(direct ? { 'data-qy-jump': 'true' } : {}),
+      title: direct ? target : t('{key} + 点击打开', { key: hint('Ctrl') }) + ' · ' + target,
     }
     ranges.push(Decoration.mark({ class: 'qy-link', attributes }).range(from, to))
   }
@@ -534,8 +545,8 @@ function formatInline(view: EditorView) {
             else mark(from, to, 'qy-marker')
             return false
           }
-          linked(open.to, close.from, target)
           const editing = active && !matchedText(open.to, close.from)
+          linked(open.to, close.from, target, !editing && target.startsWith('#'))
           hide(open.from, open.to, editing)
           if (doc.lineAt(close.from).to >= to) hide(close.from, to, editing)
           return name === 'Link'
@@ -580,6 +591,13 @@ function formatInline(view: EditorView) {
           return false
         } else if (name === 'Table' || name === 'DisplayMath') {
           lines(from, to, 'qy-raw')
+          return false
+        } else if (name === 'NamedAnchor') {
+          if (!active && !matchedText(from, to)) {
+            hide(from, to)
+            const row = doc.lineAt(from)
+            if (row.from === from && row.to === to) line(from, 'qy-blank')
+          }
           return false
         } else if (name === 'HTMLTag' || name === 'HTMLBlock') {
           return false
