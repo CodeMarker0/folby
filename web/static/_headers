@@ -13,12 +13,21 @@
 /release.json
   Cache-Control: public, max-age=0, must-revalidate
 
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+/docs
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
 /play
   X-Robots-Tag: noindex
-  Cache-Control: no-store
+  Cache-Control: no-store, no-transform
 
 /changelog
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 
 /download
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+/404.html
+  Cache-Control: no-store, no-transform
