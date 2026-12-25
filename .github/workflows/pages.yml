@@ -21,12 +21,14 @@ jobs:
   verify:
     if: >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
       revision: ${{ steps.revision.outputs.sha }}
+      publish: ${{ steps.credentials.outputs.ready }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,10 +58,22 @@ jobs:
           path: dist-web/
           if-no-files-found: error
           retention-days: 3
+      - name: Check Pages deployment configuration
+        id: credentials
+        if: github.event_name != 'pull_request'
+        env:
+          READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          if [ "$READY" != true ]; then
+            echo "::warning::Missing Cloudflare credentials. The validated Pages artifact requires a manual upload."
+            echo "Not deployed. Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, then rerun Folby Pages." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   deploy:
     if: >-
       github.repository == 'CodeMarker0/folby' &&
+      needs.verify.outputs.publish == 'true' &&
       github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: verify
     runs-on: ubuntu-24.04

@@ -2,7 +2,7 @@
 
 **写好一篇，连图交稿。** Folby 是一款本地优先的桌面 Markdown 编辑器，用 Rust、Tauri 和 CodeMirror 构建。无需注册，文稿、草稿与历史保存在自己的设备上。
 
-[**下载正式版**](https://github.com/CodeMarker0/folby/releases/latest) · [简体中文](docs/GUIDE.md) · [English](docs/GUIDE.en.md) · [日本語](docs/GUIDE.ja.md) · [更新记录](CHANGELOG.md)
+[官网](https://folby.byterunning.cn/) · [在线体验](https://folby.byterunning.cn/play) · [**下载正式版**](https://github.com/CodeMarker0/folby/releases/latest) · [简体中文](docs/GUIDE.md) · [English](docs/GUIDE.en.md) · [日本語](docs/GUIDE.ja.md) · [更新记录](CHANGELOG.md)
 
 ![Folby 在 Windows 上编辑含插图的 Markdown 文章](docs/screenshots/windows-light.png)
 

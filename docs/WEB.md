@@ -47,4 +47,4 @@ npm run preview:web
 4. 在 Pages 项目中通过 [Custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/) 添加 `folby.byterunning.cn`，再核对 DNS。已托管的区域可在仪表板确认自动创建 CNAME，外部 DNS 请将 `folby` 指向项目实际的 `<project>.pages.dev`。如已有精确的 A、AAAA、CNAME 或 Worker 路由，先确认用途并保存原值，避免覆盖其他服务。等待域名状态 Active、证书就绪。
 5. 在目标域名验证四个子路由直接访问和刷新、未知路径 404、`/release.json`、`/sitemap.xml`、`/_headers` 对应的实际响应头以及浏览器文稿恢复。确认手机端可打开侧栏，下载链接的版本及校验值与 GitHub 一致。勿在 Cloudflare 上为 HTML 设置永久缓存。出现问题时在 Pages 的 Deployments 中回滚到上一个已验证的生产部署，再检查最新构建日志。
 
-如只需要本机上传，可在账户登录且确认项目后，把经过上述测试的 `dist-web` 作为 Direct Upload 输入。手动上传不启用 GitHub Actions。回滚网站不会自动回滚用户浏览器中的数据。
+缺少任一发布凭据时，工作流会明确提示未部署，保留已验证的 `folby-pages` 产物，跳过线上发布。补齐凭据后可在 Actions 手动运行 Folby Pages。也可以登录 Wrangler，核对目标项目后手动上传经过验证的静态文件。回滚网站不会自动回滚用户浏览器中的数据。

@@ -6,11 +6,11 @@
 
 **Microsoft Store 版** 由商店管理更新。商店版和 GitHub 版分别保存设置、草稿和历史。两者都能打开已有的 Markdown 文件。重置或卸载前，将个人文稿另存到自己的文档目录。
 
-**Windows 10 / 11 x64** 运行 `Folby_1.1.8_x64-setup.exe`。安装范围为当前 Windows 用户。安装包未进行发布者数字签名。需要 Microsoft Edge WebView2 运行时。已安装运行时的电脑可以离线使用，缺失时安装程序需要联网下载。便携版解压后运行 `Folby.exe`，保留 `Folby.portable` 和所有随附文件，并确保目录可写。
+**Windows 10 / 11 x64** 运行 `Folby_1.1.9_x64-setup.exe`。安装范围为当前 Windows 用户。安装包未进行发布者数字签名。需要 Microsoft Edge WebView2 运行时。已安装运行时的电脑可以离线使用，缺失时安装程序需要联网下载。便携版解压后运行 `Folby.exe`，保留 `Folby.portable` 和所有随附文件，并确保目录可写。
 
 **Windows 升级与卸载** 升级前保存所有文稿并退出 Folby，包括便携版。运行新版安装程序，确认更新后会在原位置自动移除旧版再安装新版，保留本地资料。安装和卸载程序发现当前会话仍开着编辑器时会停止，请关闭编辑器后重试。普通卸载保留个人数据。若勾选“删除应用程序数据”并再次确认，将永久删除示例笔记本中的所有文件、恢复草稿、历史版本和设置。请提前把重要文件另存到自己的文档目录。保留数据时选择“否”，卸载仍会继续。
 
-**Linux x86-64** 在安装包所在目录运行 `sudo apt install ./Folby_1.1.8_amd64.deb`，从桌面菜单启动 Folby 或运行 `folby`。详见 [Linux 说明](LINUX.md)。
+**Linux x86-64** 在安装包所在目录运行 `sudo apt install ./Folby_1.1.9_amd64.deb`，从桌面菜单启动 Folby 或运行 `folby`。详见 [Linux 说明](LINUX.md)。
 
 **macOS 13.3 及以上** 提供 Intel 和 Apple 芯片通用 DMG，尚未做 Developer ID 签名与公证。下文多数 Ctrl 组合键在 Mac 上改用 ⌘。快速打开用 ⌃Q，查找替换用 ⌥⌘F，打印用 ⌘P，切换标签用 Control + Tab 或 ⌘⇧[ 和 ⌘⇧]。功能键可能还需要 Fn。
 
