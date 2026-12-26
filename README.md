@@ -10,7 +10,7 @@
 
 ## 免费下载
 
-[GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。从 1.2.0-rc.3 起，Intel 和 AMD 电脑请选 **x64**，搭载骁龙等 Arm 处理器的 Windows 电脑请选 **ARM64**。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。
+[GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。Intel 和 AMD 电脑请选 **x64**，搭载骁龙等 Arm 处理器的 Windows 电脑请选 **ARM64**。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。
 
 **升级前**请另存重要文稿和草稿。1.1.4 及更早版本的设置、草稿和历史不会自动迁移。安装、升级与卸载详见[使用手册](docs/GUIDE.md)。
 

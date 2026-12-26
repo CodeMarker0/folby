@@ -1,5 +1,16 @@
 # Folby 更新记录
 
+## 1.2.0 · 2026-12-26
+
+拖动表格行列和图片，直接在正文里整理版面。Windows 新增原生 ARM64 版。
+
+- 拖动行左侧或列上方的手柄调整顺序，表头固定在首行，列标题、对齐方式、公式和图片随列移动。编辑单元格时也可用 Alt + Shift + 方向键，macOS 使用 Option + Shift + 方向键。
+- 表格按可见内容分配列宽，短编号给长段落留出空间。输入和中文组词时列宽保持稳定，离开单元格后重新排版。
+- 图片可以在正文和表格单元格之间拖动，原图文件保留在原处。拖动时可预览落点，按 Esc 取消，放下后可一次撤销。
+- Windows 安装版和便携版均提供 x64（Intel、AMD）和 ARM64（骁龙等）两种架构。自动更新沿用已安装的架构。若要在 Arm 电脑上从 x64 切换到 ARM64，请保存文稿并退出 Folby，再运行 ARM64 安装包。
+
+**Folby 1.2.0** lets you drag table rows, columns and images in live preview. Columns adapt to the text you see and stay steady as you type. Press Esc to cancel a move or undo it in one step. Windows installers and portable ZIPs now come in x64 and ARM64. Updates keep your installed architecture.
+
 ## 1.2.0-rc.3 候选版 · 2026-12-26
 
 Windows 现提供 x64 和 ARM64 两套原生安装包及便携版。Intel、AMD 电脑选 x64，搭载骁龙等 Arm 处理器的电脑选 ARM64。请在 Windows 设置的“系统 → 系统信息 → 系统类型”中确认。
