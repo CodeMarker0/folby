@@ -1,5 +1,15 @@
 # Folby 更新记录
 
+## 1.2.0-rc.2 候选版 · 2026-12-26
+
+本版包含 RC1 的表格行列拖动和图片拖放，并改进了表格列宽。建议先用文稿副本试用。Windows 用户可把便携版解压到独立目录，退出已打开的 Folby 后再启动。
+
+- 实时排版中的表格按可见内容分配宽度。短编号列给长文字留出空间，链接按显示文字计算，隐藏网址不会撑宽列。
+- 输入和中文组词时保持列宽稳定，离开单元格后重新排版。拖动列时，列宽和对齐方式随内容一起移动。
+- 窄窗口下保留表格内部横向滚动。自动列宽只影响显示，不会改写文稿。
+
+**Release candidate 2.** Table columns adapt to visible content and stay steady as you type. Drag rows, columns and images in live preview. On Windows, close Folby before trying the portable build in a separate folder.
+
 ## 1.2.0-rc.1 候选版 · 2026-12-26
 
 这是首个 1.2.0 候选版，欢迎用文稿副本试用。Windows 用户可下载便携版，解压到新目录后运行 `Folby.exe`，保留现有正式版。

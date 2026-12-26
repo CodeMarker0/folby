@@ -32,6 +32,7 @@ import {
   parseTable,
 } from './table-model'
 import { installTableMoves, animateTableMove } from './table-move'
+import { fitColumns } from './table-layout'
 import { dragPicture } from './image-move'
 import './table-preview.css'
 export { parseRow, parseTable, escapeCell } from './table-model'
@@ -65,6 +66,7 @@ class TableView {
   private observer?: ResizeObserver
   private inputSpan?: Cell
   private applyingInput = false
+  private layoutPending = false
   private preedit?: Preedit
   private moving?: { axis: Axis; from: number; to: number; insert: string }
 
@@ -123,7 +125,6 @@ class TableView {
     toolbar.append(iconButton(CodeXml, t('编辑表格源码'), () => this.exit(this.from + 1)))
     const scroll = document.createElement('div')
     scroll.className = 'qy-table-scroll'
-    this.table.style.minWidth = this.model.width * 6.5 + 'em'
     scroll.append(this.table)
     root.append(toolbar, scroll)
     this.model.rows.forEach((cells, r) => {
@@ -168,6 +169,7 @@ class TableView {
         }
       }
     })
+    fitColumns(this.table)
     if (!view.state.readOnly) {
       installTableMoves(view, root, this.table, (axis, a, b) => this.move(axis, a, b))
       this.table.onpointerdown = (event) => {
@@ -261,9 +263,16 @@ class TableView {
     const definitions = references(this.view.state, this.metadataEnd)
     for (const [el, dependencies] of this.dependencies) {
       if (!changedReferences(dependencies, definitions)) continue
+      this.layoutPending = true
       const row = (el.parentElement as HTMLTableRowElement).rowIndex
       this.preview(el, this.model.rows[row][el.cellIndex])
     }
+  }
+
+  private fitColumnsIfReady() {
+    if (!this.layoutPending || this.active) return
+    this.layoutPending = false
+    fitColumns(this.table)
   }
 
   private updateTools() {
@@ -320,6 +329,7 @@ class TableView {
       this.from = from
       this.root.dataset.qyTable = String(from)
       this.refreshReferences()
+      this.fitColumnsIfReady()
       return true
     }
     const next = parseTable(source)
@@ -337,7 +347,8 @@ class TableView {
       }
       if (axis === 'row') shift(this.table.rows)
       else for (const row of this.table.rows) shift(row.cells)
-    } else
+    } else {
+      this.layoutPending = true
       for (let r = 0; r < next.rows.length; r++) {
         for (let c = 0; c < next.width; c++) {
           const el = this.table.rows[r].cells[c]
@@ -347,8 +358,10 @@ class TableView {
           if (!this.active || r !== this.row || c !== this.column) this.preview(el, next.rows[r][c])
         }
       }
+    }
     this.model = next
     this.refreshReferences()
+    this.fitColumnsIfReady()
     this.updateTools()
     return true
   }
@@ -705,6 +718,7 @@ class TableView {
       this.active = undefined
       this.inputSpan = undefined
       this.preview(el, this.model.rows[r]?.[c])
+      this.fitColumnsIfReady()
       this.view.requestMeasure()
     }
     this.dependencies.delete(el)
