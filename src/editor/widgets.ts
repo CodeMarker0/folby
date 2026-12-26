@@ -5,6 +5,7 @@ import { isDiagramLanguage } from '../diagrams'
 import { previewDiagram } from './diagram'
 import { languageButton } from './code-language-picker'
 import { iconButton } from './dom'
+import { dragPicture } from './image-move'
 import type { EditorOptions } from './types'
 
 import { hint } from '../keyboard'
@@ -220,7 +221,15 @@ export class ImageWidget extends LocalizedWidget {
     box.className = 'qy-image'
     if (this.source.length <= 4096) box.dataset.qySrc = this.source
     // A table cell owns its own native selection and click handler.
-    if (this.offset !== null) reveal(box, view, this.offset)
+    if (this.offset !== null) {
+      const offset = this.offset
+      reveal(box, view, offset)
+      if (!view.state.readOnly) box.title = t('单击编辑，拖动移动图片')
+      box.onpointerdown = (event) => {
+        const from = view.posAtDOM(box)
+        dragPicture(view, event, box, from, () => edit(view, from + offset))
+      }
+    }
     const refresh = () => this.load(box, view)
     imageRefreshers.set(box, refresh)
     refresh()

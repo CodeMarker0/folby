@@ -169,3 +169,23 @@ test('blocked browser storage warns users and still lets them download text', as
   const output = await exportFile(page, '下载 Markdown')
   expect(readFileSync(await output.path(), 'utf8')).toBe('草稿可以直接带走')
 })
+
+test('a reordered column survives saving, refresh and Markdown export', async ({ page }) => {
+  await boot(page)
+  const text = 'Intro\n\n| A | B |\n| :--- | ---: |\n| 甲 | $x$ |\n\nEnd'
+  await openFile(page, text, '移动.md')
+  const headers = page.locator('.qy-table th')
+  await headers.first().hover()
+  const grip = page.locator('.qy-column-grip')
+  await grip.dragTo(headers.last())
+  await expect(headers).toHaveText(['B', 'A'])
+  await save(page)
+  await page.reload()
+  await ready(page)
+  await expect(headers).toHaveText(['B', 'A'])
+  await expect(page.locator('td').first().locator('.katex')).toBeVisible()
+  const download = await exportFile(page, '下载 Markdown')
+  expect(readFileSync(await download.path(), 'utf8')).toBe(
+    'Intro\n\n| B | A |\n| ---: | :--- |\n| $x$ | 甲 |\n\nEnd',
+  )
+})

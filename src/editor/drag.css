@@ -1,0 +1,160 @@
+.qy-drag-preview,
+.qy-drop-guide {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+.qy-drag-preview {
+  color: var(--text);
+  background: var(--bg);
+  font: 500 13px/1.3 var(--font-ui, system-ui);
+  box-shadow:
+    0 6px 20px #0002,
+    0 1px 3px #0001;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+}
+.qy-drag-preview svg {
+  color: var(--accent);
+}
+.qy-drag-preview img {
+  display: block;
+  max-height: 64px;
+  max-width: 100px;
+  border-radius: 5px;
+}
+.qy-drag-preview:has(img) {
+  padding: 3px;
+}
+.qy-drag-unavailable {
+  opacity: 0.5;
+}
+.qy-drop-guide {
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--bg);
+}
+.qy-drop-guide::before,
+.qy-drop-guide::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: inherit;
+}
+.qy-drop-guide::before {
+  top: -2px;
+  left: -2px;
+}
+.qy-drop-guide::after {
+  bottom: -2px;
+  right: -2px;
+}
+.qy-dragging,
+.qy-dragging * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: grabbing !important;
+}
+body:has(.qy-dragging) .image-actions,
+.qy-dragging .qy-table-tools,
+.qy-dragging .qy-table-grip {
+  visibility: hidden;
+}
+.qy-live .cm-content[contenteditable='true'] .qy-image {
+  cursor: grab;
+}
+.qy-image.qy-drag-origin {
+  opacity: 0.38;
+}
+.qy-table-grip {
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  line-height: 0;
+  grid-template: 100% / 100%;
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  box-shadow: 0 1px 3px #0001;
+  cursor: grab;
+  padding: 0;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.qy-table-grip[hidden] {
+  display: none;
+}
+.qy-table:hover .qy-table-grip,
+.qy-table:focus-within .qy-table-grip {
+  pointer-events: auto;
+  opacity: 1;
+}
+.qy-table-grip:hover,
+.qy-table-grip:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.qy-table-grip::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+}
+.qy-row-grip {
+  left: -10px;
+  width: 16px;
+  height: 27px;
+  transform: translateY(-50%);
+}
+.qy-column-grip {
+  top: 5px;
+  width: 28px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+}
+.qy-column-grip::before {
+  top: -1px;
+}
+.qy-table .qy-moving-cell {
+  background-color: var(--selection);
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .qy-table .qy-moving-cell {
+    background-color: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qy-table-grip {
+    transition:
+      opacity 0.12s,
+      background-color 0.14s,
+      color 0.14s,
+      border-color 0.14s;
+  }
+  .qy-drag-preview {
+    animation: qy-pick-up 0.14s ease-out;
+    transition: opacity 0.1s;
+  }
+  .qy-image {
+    transition: opacity 0.13s;
+  }
+  @keyframes qy-pick-up {
+    from {
+      opacity: 0;
+      scale: 0.94;
+    }
+  }
+}

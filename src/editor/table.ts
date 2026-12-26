@@ -1,5 +1,6 @@
 import { getLocale, t } from '../i18n'
 import { isolateHistory, redo, undo } from '@codemirror/commands'
+import { syntaxTree } from '@codemirror/language'
 import { EditorState, StateEffect } from '@codemirror/state'
 import { WidgetType, type EditorView } from '@codemirror/view'
 import { CodeXml, Columns2, Rows2, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2 } from 'lucide'
@@ -20,10 +21,21 @@ import {
   showCell,
 } from './table-preview'
 import type { EditorCommand } from './types'
+import {
+  type Axis,
+  type Cell,
+  type Model,
+  escapeCell,
+  moveTablePart,
+  movedIndex,
+  parseRow,
+  parseTable,
+} from './table-model'
+import { installTableMoves, animateTableMove } from './table-move'
+import { dragPicture } from './image-move'
 import './table-preview.css'
+export { parseRow, parseTable, escapeCell } from './table-model'
 
-type Cell = { from: number; to: number; text: string }
-type Model = { rows: Cell[][]; separator: Cell[]; width: number }
 type Alignment = 'left' | 'center' | 'right'
 type CellFocus = { row: number; column: number; selection?: [number, number] }
 
@@ -39,51 +51,8 @@ export const tableFocus = StateEffect.define<{
   previous?: CellFocus
 }>()
 
-// Keep exact offsets for in-place edits, including empty cells. Parsing by
-// split('|') would corrupt escaped pipes, padding, and optional outer bars.
-export function parseRow(line: string, offset: number): Cell[] {
-  const bounds = [-1]
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === '\\') i++
-    else if (line[i] === '|') bounds.push(i)
-  }
-  bounds.push(line.length)
-  if (bounds.length > 2 && !line.slice(0, bounds[1]).trim()) bounds.shift()
-  if (bounds.length > 2 && !line.slice(bounds.at(-2)! + 1).trim()) bounds.pop()
-  return bounds.slice(1).map((right, i) => {
-    const left = bounds[i] + 1
-    const raw = line.slice(left, right)
-    const text = raw.trim()
-    const from = offset + left + (text ? raw.indexOf(text) : Math.floor(raw.length / 2))
-    return { text, from, to: from + text.length }
-  })
-}
-
-export function parseTable(source: string): Model {
-  let offset = 0
-  const rows = source.split('\n').map((line) => {
-    const cells = parseRow(line, offset)
-    offset += line.length + 1
-    return cells
-  })
-  const [separator] = rows.splice(1, 1)
-  const width = rows.reduce((n, cells) => Math.max(n, cells.length), separator.length)
-  return { rows, separator, width }
-}
-
 function align(cell: Cell | undefined): Alignment {
   return !cell?.text.endsWith(':') ? 'left' : cell.text.startsWith(':') ? 'center' : 'right'
-}
-
-export function escapeCell(text: string) {
-  let result = '',
-    escaped = false
-  for (const ch of text.replace(/\r?\n/g, ' ')) {
-    if (ch === '|' && !escaped) result += '\\'
-    result += ch
-    escaped = ch === '\\' && !escaped
-  }
-  return result
 }
 
 class TableView {
@@ -97,6 +66,7 @@ class TableView {
   private inputSpan?: Cell
   private applyingInput = false
   private preedit?: Preedit
+  private moving?: { axis: Axis; from: number; to: number; insert: string }
 
   get composing() {
     return !!this.preedit
@@ -167,16 +137,14 @@ class TableView {
           el.onmousedown = (event) => {
             if (event.button !== 0 || event.target === this.active || followCellReference(event)) return
             event.preventDefault()
+            const r = (el.parentElement as HTMLTableRowElement).rowIndex
+            const c = el.cellIndex
             const box =
               event.target instanceof Element &&
               event.target.closest<HTMLElement>('[data-qy-image-offset]')
             const source = this.model.rows[r][c]?.text
             const offset = (pos: number) => source.slice(0, pos).replace(/\\\|/g, '|').length
-            if (box && source) {
-              const start = Number(box.dataset.qyImageOffset)
-              this.focus(r, c, [offset(start), offset(start + Number(box.dataset.qyImageLength))])
-              return
-            }
+            if (box) return this.editImage(el, box)
             const math =
               event.target instanceof Element && event.target.closest<HTMLElement>('[data-math-from]')
             if (math && source) {
@@ -200,7 +168,29 @@ class TableView {
         }
       }
     })
+    if (!view.state.readOnly) {
+      installTableMoves(view, root, this.table, (axis, a, b) => this.move(axis, a, b))
+      this.table.onpointerdown = (event) => {
+        if (!(event.target instanceof Element)) return
+        const box = event.target.closest<HTMLElement>('[data-qy-image-offset]')
+        const cell = box?.closest<HTMLTableCellElement>('td, th')
+        if (!box || !cell) return
+        const start = Number(box.dataset.qyImageOffset)
+        const from = this.imagePosition(cell, start)
+        if (from === undefined) return
+        dragPicture(view, event, box, from, () => this.editImage(cell, box))
+      }
+    }
     this.updateTools()
+  }
+
+  private editImage(el: HTMLTableCellElement, box: HTMLElement) {
+    if (!el.isConnected) return
+    const row = (el.parentElement as HTMLTableRowElement).rowIndex
+    const source = this.model.rows[row][el.cellIndex].text
+    const start = Number(box.dataset.qyImageOffset)
+    const offset = (pos: number) => source.slice(0, pos).replace(/\\\|/g, '|').length
+    this.focus(row, el.cellIndex, [offset(start), offset(start + Number(box.dataset.qyImageLength))])
   }
 
   private preview(el: HTMLTableCellElement, cell?: Cell) {
@@ -338,15 +328,25 @@ class TableView {
     this.from = from
     this.source = source
     this.root.dataset.qyTable = String(from)
-    for (let r = 0; r < next.rows.length; r++) {
-      for (let c = 0; c < next.width; c++) {
-        const el = this.table.rows[r].cells[c]
-        el.style.textAlign = align(next.separator[c])
-        const text = next.rows[r][c]?.text ?? ''
-        if (text === this.model.rows[r][c]?.text) continue
-        if (!this.active || r !== this.row || c !== this.column) this.preview(el, next.rows[r][c])
+    // Reuse already decoded images and rendered math during a pure move.
+    if (this.moving?.insert === source) {
+      const { axis, from, to } = this.moving
+      const shift = (items: HTMLCollectionOf<HTMLElement>) => {
+        const target = items[to]
+        target.parentElement!.insertBefore(items[from], from < to ? target.nextSibling : target)
       }
-    }
+      if (axis === 'row') shift(this.table.rows)
+      else for (const row of this.table.rows) shift(row.cells)
+    } else
+      for (let r = 0; r < next.rows.length; r++) {
+        for (let c = 0; c < next.width; c++) {
+          const el = this.table.rows[r].cells[c]
+          el.style.textAlign = align(next.separator[c])
+          const text = next.rows[r][c]?.text ?? ''
+          if (text === this.model.rows[r][c]?.text) continue
+          if (!this.active || r !== this.row || c !== this.column) this.preview(el, next.rows[r][c])
+        }
+      }
     this.model = next
     this.refreshReferences()
     this.updateTools()
@@ -388,7 +388,40 @@ class TableView {
     })
   }
 
-  private resize(axis: 'row' | 'column', add: boolean, nextColumn = this.column) {
+  private move(axis: Axis, from: number, to: number) {
+    if (!this.root.isConnected || this.view.state.readOnly || this.composing) return
+    const insert = moveTablePart(this.source, axis, from, to)
+    if (insert === this.source) return
+    const field = this.active
+    const previous: CellFocus = { row: this.row, column: this.column }
+    if (field) previous.selection = [field.selectionStart, field.selectionEnd]
+    const target = { ...previous, [axis]: movedIndex(previous[axis], from, to) }
+    const tr = this.view.state.update({
+      changes: { from: this.from, to: this.from + this.source.length, insert },
+      effects: field ? tableFocus.of({ from: this.from, previous, target }) : cellEdit,
+      annotations: isolateHistory.of('full'),
+      userEvent: 'move.table',
+    })
+    let node = syntaxTree(tr.state).resolve(this.from, 1)
+    while (node.parent && node.name !== 'Table') node = node.parent
+    if (node.name !== 'Table' || node.from !== this.from || node.to !== this.from + insert.length) return
+    const animate = animateTableMove(this.table, axis, from, to)
+    if (!field) this.moving = { axis, from, to, insert }
+    try {
+      this.view.dispatch(tr)
+    } finally {
+      this.moving = undefined
+    }
+    if (!field) {
+      this.row = target.row
+      this.column = target.column
+      this.updateTools()
+      if (!this.root.contains(document.activeElement)) this.view.focus()
+    }
+    animate?.()
+  }
+
+  private resize(axis: Axis, add: boolean, nextColumn = this.column) {
     this.finishComposition()
     const cells = this.cells()
     if (axis === 'row') {
@@ -514,7 +547,20 @@ class TableView {
     const action = editorShortcut(event)
     const step = event.shiftKey ? -1 : 1
     const columns = this.model.width
-    if (event.key === 'Escape') {
+    if (
+      event.altKey &&
+      event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      /^Arrow(Up|Down|Left|Right)$/.test(event.key)
+    ) {
+      const axis = event.key === 'ArrowUp' || event.key === 'ArrowDown' ? 'row' : 'column'
+      this.move(
+        axis,
+        this[axis],
+        this[axis] + (event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1),
+      )
+    } else if (event.key === 'Escape') {
       this.leave(true)
     } else if (event.key === 'Tab' || event.key === 'Enter') {
       const index = this.row * columns + this.column + step * (event.key === 'Tab' ? 1 : columns)
@@ -614,6 +660,7 @@ class TableView {
       const edit = this.preedit
       if (!edit || this.active !== field) return
       this.preedit = undefined
+      delete field.dataset.qyPreedit
       if (event) edit.end(event)
       if (edit.shouldRestore(field.value)) {
         field.value = edit.original
@@ -622,6 +669,7 @@ class TableView {
       this.fit()
     }
     const begin = () => {
+      field.dataset.qyPreedit = ''
       this.preedit ??= new Preedit(field.value, field.selectionStart ?? 0, field.selectionEnd ?? 0)
     }
     field.addEventListener('compositionstart', begin)

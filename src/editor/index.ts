@@ -40,6 +40,7 @@ import {
 } from './fences'
 import { highlighting } from './language'
 import { eraseImage, imageInsertion, insertImage } from './images'
+import { dragSession } from './drag'
 import { longLines } from './long-lines'
 import { documentMarkdown, refreshWindow, structure } from './manuscript'
 import { findPanel, showSearch, searchPanelState, restorePanel } from './search'
@@ -211,7 +212,13 @@ function configureEditor(options: EditorOptions, phrases: Extension): Extension 
 }
 
 const centerTyping = EditorState.transactionExtender.of((tr) => {
-  if (!tr.startState.facet(editorOptions).typewriter || tr.effects.includes(cellEdit)) return null
+  if (
+    !tr.startState.facet(editorOptions).typewriter ||
+    tr.effects.includes(cellEdit) ||
+    tr.isUserEvent('move') ||
+    tr.isUserEvent('select.table.move')
+  )
+    return null
   if (tr.isUserEvent('select.pointer') || !tr.newSelection.main.empty) return null
   if (!tr.docChanged && !tr.selection) return null
   if (tr.isUserEvent('select.outline') || tr.isUserEvent('select.layout')) return null
@@ -369,6 +376,7 @@ export class MarkdownEditor {
         fenceHistory,
         imageInsertion,
         imeActive,
+        dragSession,
         indentUnit.of('  '),
         EditorState.tabSize.of(4),
         explicitCursor,

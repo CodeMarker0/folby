@@ -161,6 +161,7 @@ export function showCell(
       const src = target.replace(/^<(.*)>$/, '$1')
       const widget = new ImageWidget(src, label, null, state.facet(editorOptions).resolveImage)
       const box = widget.toDOM(view)
+      if (!view.state.readOnly) box.title = t('单击编辑，拖动移动图片')
       box.dataset.qyImageOffset = String(node.from - from)
       box.dataset.qyImageLength = String(node.to - node.from)
       images.set(box, widget)
