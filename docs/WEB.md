@@ -29,7 +29,7 @@ npm run preview:web
 - `/play` 是独立的 HTML 入口，复用根目录 `index.html` 的编辑器结构、`src/main.ts`、CodeMirror、Session、表格、修订、排版、KaTeX、Mermaid Worker 和导出组件。保留桌面编辑器的十种界面语言。浏览器专用提示和示例提供中英日三种语言，其他语言回退到英文。
 - `src/host.ts` 在桌面中调 Tauri 命令，普通桌面开发服务器才会动态加载 `tests/devHost.ts`。Web 解析器将同一接口绑定到 `web/play/host.ts`。生产构建会检查模块清单，若包含测试模块、Tauri 包或桌面桥接实现则失败。Web 端不提供系统窗口、安装更新、磁盘目录授权、图床和远程图片加载。
 - `web/play/storage.ts` 把虚拟手记放在当前站点的 IndexedDB。文稿、草稿、版本、图片和设置分开存储。写入时在事务内部比较版本，旧窗口不能静默覆盖其他窗口的内容。每篇最多保留 40 份历史，历史正文累计超过 32 MiB 时会优先淘汰较旧的副本。打开列表只读版本元数据。
-- `web/release.ts` 校验 [GitHub 正式版本接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) 的标签、公开状态、发布时间、四种文件名、下载域名、文件大小和 SHA-256。支持 GitHub 的 digest 和发布说明中的校验清单。下载页打开时再次检查，无法联网或元数据异常时标明回退并提供 GitHub 链接。发布流水线触发的构建必须取得有效的线上元数据。`web/snapshot.json` 是离线构建的备用快照，可以用已核对的 `dist-web/release.json` 更新。
+- `web/release.ts` 校验 [GitHub 正式版本接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) 的标签、公开状态、发布时间、各平台文件名、下载域名、文件大小和 SHA-256。Windows ARM64 的安装包和便携版必须同时存在或同时缺省。下载页仅在本地使用浏览器提供的处理器信息推荐版本，无法确认架构时保留手动选择。支持 GitHub 的 digest 和发布说明中的校验清单。下载页打开时再次检查，无法联网或元数据异常时标明回退并提供 GitHub 链接。发布流水线触发的构建必须取得有效的线上元数据。`web/snapshot.json` 是离线构建的备用快照，可以用已核对的 `dist-web/release.json` 更新。
 - `CHANGELOG.md` 由构建阶段的 Markdown 解析器转换，关闭原始 HTML。原文保留仓库语言。`web/static/_headers` 定义 CSP、禁用嵌入、权限策略和缓存。内容哈希资源可长期缓存，下载元数据重新验证。带扩展名的 HTML 由 [Cloudflare Pages 路由](https://developers.cloudflare.com/pages/configuration/serving-pages/) 映射为 `/play`、`/download`、`/changelog`、`/docs`，不使用全站重写。顶层 `404.html` 为错误路径保留 404。
 
 ## 浏览器数据

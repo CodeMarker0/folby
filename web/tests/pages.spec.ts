@@ -64,7 +64,7 @@ test('download handles API limits and shows complete stable metadata', async ({ 
   await page.route(api, (r) => r.fulfill({ status: 403, body: 'rate limited' }))
   await page.goto('/download')
   await expect(page.locator('#network')).toContainText('最近核验')
-  await expect(page.locator('[data-platform]')).toHaveCount(4)
+  await expect(page.locator('[data-platform]')).toHaveCount(Object.keys(snapshot.assets).length)
   for (const [key, asset] of Object.entries(snapshot.assets)) {
     const row = page.locator('[data-platform="' + key + '"]')
     await expect(row.locator('a')).toHaveAttribute('href', asset.url)
@@ -112,6 +112,53 @@ test('download responds to new stable releases, ignores prereleases and selects 
   await page.reload()
   await expect(page.locator('#network')).toContainText('暂时无法')
   await expect(page.locator('.release-meta')).toContainText(snapshot.tag)
+})
+test('Windows on ARM gets the native installer while all four Windows links stay accessible', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'platform', { value: 'Win32' })
+    Object.defineProperty(navigator, 'userAgent', { value: 'Windows NT 10.0; Win64; x64' })
+    Object.defineProperty(navigator, 'userAgentData', {
+      value: { getHighEntropyValues: async () => ({ architecture: 'arm', bitness: '64' }) },
+    })
+  })
+  const names = [
+    'x64-setup.exe',
+    'x64-portable.zip',
+    'arm64-setup.exe',
+    'arm64-portable.zip',
+    'universal.dmg',
+    'amd64.deb',
+  ]
+  const assets = [...names.map((name) => 'Folby_2.1.3_' + name), 'SHA256SUMS.txt'].map((name) => ({
+    name,
+    state: 'uploaded',
+    size: 1234,
+    digest: 'sha256:' + 'a'.repeat(64),
+    browser_download_url: repository + '/releases/download/v2.1.3/' + name,
+  }))
+  await page.route(api, (r) =>
+    r.fulfill({
+      json: {
+        draft: false,
+        prerelease: false,
+        tag_name: 'v2.1.3',
+        published_at: '2027-01-01T12:00:00Z',
+        assets,
+      },
+    }),
+  )
+  await page.setViewportSize({ width: 360, height: 770 })
+  await page.goto('/download')
+  await expect(page.locator('[data-platform]')).toHaveCount(6)
+  const first = page.locator('[data-platform]').first()
+  await expect(first).toHaveAttribute('data-platform', 'windowsArm64')
+  await expect(first.locator('a')).toHaveAttribute('href', assets[2].browser_download_url)
+  await expect(page.locator('.downloads article small')).toHaveCount(1)
+  for (const a of assets.slice(0, 4))
+    await expect(page.locator('.downloads a[href="' + a.browser_download_url + '"]')).toBeVisible()
+  await fit(page)
 })
 async function fit(page: Page) {
   const box = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth])

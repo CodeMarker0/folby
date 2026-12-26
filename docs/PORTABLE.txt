@@ -1,8 +1,9 @@
 Folby
-Windows x64     简体中文   /   English   /   日本語
+Windows x64 / ARM64     简体中文   /   English   /   日本語
 
 简体中文
 
+Intel 或 AMD 电脑选 x64，Windows on Arm 电脑选 ARM64。
 将整个 ZIP 解压到可写文件夹，双击 Folby.exe。按 F1 打开写作指南，按
 Ctrl + N 新建，按 Ctrl + S 保存。离线手册在 docs\Handbook_zh-CN.html。
 Windows 版未做发布者签名，运行需要 Microsoft Edge WebView2 运行时。
@@ -20,6 +21,7 @@ Windows 版未做发布者签名，运行需要 Microsoft Edge WebView2 运行�
 
 English
 
+Choose x64 for Intel or AMD, or ARM64 for Windows on Arm.
 Extract the whole ZIP to a writable folder. Open Folby.exe. Press F1
 for the writing guide, Ctrl + N for a new document and Ctrl + S to save.
 Open docs\Guide_en.html for offline help. The Windows build is unsigned
@@ -40,6 +42,8 @@ your files, images and history before retiring the old copy.
 
 
 日本語
+
+Intel・AMD の PC では x64、Arm 搭載 PC では ARM64 を選びます。
 
 ZIP を書き込み可能なフォルダにすべて展開し、Folby.exe を起動します。
 F1 で執筆ガイドを開き、Ctrl + N で新規作成、Ctrl + S で保存できます。

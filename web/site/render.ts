@@ -107,12 +107,16 @@ export function packages(lang: Language, release: Release, suggest?: Platform) {
   const names = {
     windows: 'Windows · ' + c.setup,
     portable: 'Windows · ' + c.portable,
+    windowsArm64: 'Windows · ' + c.setup,
+    portableArm64: 'Windows · ' + c.portable,
     mac: 'macOS',
     linux: 'Linux',
   }
   const arch = {
     windows: 'x64 · EXE',
     portable: 'x64 · ZIP',
+    windowsArm64: 'ARM64 · EXE',
+    portableArm64: 'ARM64 · ZIP',
     mac: c.mac + ' · DMG',
     linux: c.linux + ' · amd64 DEB',
   }
@@ -121,14 +125,15 @@ export function packages(lang: Language, release: Release, suggest?: Platform) {
   )
   return `<div class="release-meta"><a href="${repository}/releases/tag/${release.tag}">${release.tag} ${svg('ArrowUpRight', 14)}</a> · <time datetime="${new Date(release.published).toISOString()}">${date} UTC</time></div>
   ${(Object.keys(builds) as Platform[])
+    .filter((key) => release.assets[key])
     .sort((a, b) => Number(b === suggest) - Number(a === suggest))
     .map((key) => {
-      const { sha256, url, size } = release.assets[key]
+      const { sha256, url, size } = release.assets[key]!
       const top = key === suggest
       return `<article data-platform="${key}">
       <div><h2>${names[key]} ${top ? '<small>' + c.recommended + '</small>' : ''}</h2>
         <p>${arch[key]} · ${(size / 1048576).toFixed(2)} MiB</p></div>
-      <a class="button ${top ? 'primary' : ''}" href="${url}" aria-label="${c.download} ${names[key]}">${svg('ArrowDownToLine', 17)} ${c.download}</a>
+      <a class="button ${top ? 'primary' : ''}" href="${url}" aria-label="${c.download} ${names[key]} ${arch[key]}">${svg('ArrowDownToLine', 17)} ${c.download}</a>
       <details><summary>SHA-256</summary><code>${sha256}</code><button data-copy="${sha256}" aria-label="Copy SHA-256">${svg('Copy', 15)}</button></details>
     </article>`
     })

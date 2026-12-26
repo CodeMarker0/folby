@@ -1,7 +1,7 @@
 import { copy } from './content'
 import { pageTitle, render, packages, routes, svg, type Route } from './render'
 import { htmlLang, remember, siteLanguage } from '../lang'
-import { detectPlatform, fetchRelease, type Release } from '../release'
+import { downloadPlatform, fetchRelease, type Release } from '../release'
 import snapshot from '../snapshot.json'
 
 const site = document.querySelector('#site')!
@@ -102,13 +102,15 @@ if (page === '/') {
 if (page === '/download') {
   const target = document.getElementById('packages')!
   const status = document.getElementById('network')!
-  const os = detectPlatform(navigator.userAgent, navigator.platform, navigator.maxTouchPoints)
-  target.innerHTML = packages(lang, release, os)
+  const os = downloadPlatform(navigator)
+  void os.then((platform) => {
+    if (platform && release.assets[platform]) target.innerHTML = packages(lang, release, platform)
+  })
   status.textContent = c.checking
-  fetchRelease()
-    .then((result) => {
+  Promise.all([fetchRelease(), os])
+    .then(([result, platform]) => {
       if (result.tag !== release.tag || JSON.stringify(release.assets) !== JSON.stringify(result.assets))
-        target.innerHTML = packages(lang, result, os)
+        target.innerHTML = packages(lang, result, platform)
       status.textContent = ''
     })
     .catch(() => {

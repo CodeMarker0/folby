@@ -2,7 +2,7 @@
   "name": "folby",
   "private": true,
   "license": "MIT",
-  "version": "1.2.0-rc.2",
+  "version": "1.2.0-rc.3",
   "description": "Folby · A local-first Markdown editor",
   "type": "module",
   "scripts": {

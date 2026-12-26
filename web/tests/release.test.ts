@@ -1,5 +1,12 @@
 import { test, expect } from 'vitest'
-import { builds, parseRelease, detectPlatform, repository, type Platform } from '../release'
+import {
+  builds,
+  parseRelease,
+  detectPlatform,
+  downloadPlatform,
+  repository,
+  type Platform,
+} from '../release'
 import snapshot from '../snapshot.json'
 function fixture() {
   const files = Object.entries(snapshot.assets).map(([key, asset]) => ({
@@ -29,6 +36,64 @@ function fixture() {
 test('the checked-in fallback conforms to the same release policy', () => {
   expect(parseRelease(fixture())).toEqual(snapshot)
   expect(snapshot.checksums.startsWith(repository + '/releases/download/')).toBe(true)
+})
+test('older x64 releases work and the two optional ARM64 assets are verified together', () => {
+  const raw = fixture()
+  raw.assets = raw.assets.filter((a) => !a.name.includes('_arm64-'))
+  const old = parseRelease(raw)
+  expect(old.assets.windowsArm64).toBeUndefined()
+  const add = (suffix: string) => {
+    const name = 'Folby_' + snapshot.tag.replace(/^v/, '') + '_' + suffix
+    raw.assets.push({
+      name,
+      size: 100,
+      digest: 'sha256:' + 'a'.repeat(64),
+      state: 'uploaded',
+      browser_download_url: repository + '/releases/download/' + snapshot.tag + '/' + name,
+    })
+  }
+  add(builds.windowsArm64)
+  expect(() => parseRelease(raw)).toThrow()
+  add(builds.portableArm64)
+  const updated = parseRelease(raw)
+  expect(updated.assets.windowsArm64?.url).toContain('_arm64-setup.exe')
+  expect(updated.assets.portableArm64?.url).toContain('_arm64-portable.zip')
+  expect(updated.assets.windows.url).toBe(old.assets.windows.url)
+  add(builds.windowsArm64)
+  expect(() => parseRelease(raw)).toThrow()
+})
+
+test.each([
+  ['arm', '64', 'windowsArm64'],
+  ['x86', '64', 'windows'],
+  ['x86', '32', undefined],
+  ['arm', '32', undefined],
+  ['', '', undefined],
+] as const)('selects a Windows build for %s %s', async (architecture, bitness, expected) => {
+  const client = {
+    userAgent: 'Windows NT 10.0; Win64; x64',
+    platform: 'Win32',
+    maxTouchPoints: 0,
+    userAgentData: {
+      getHighEntropyValues: async () => ({ architecture, bitness }),
+    },
+  }
+  expect(await downloadPlatform(client)).toBe(expected)
+})
+test('declined Client Hints leave the architecture choice to the reader', async () => {
+  const client = { userAgent: 'Windows NT 10.0; Win64; x64', platform: 'Win32', maxTouchPoints: 0 }
+  expect(await downloadPlatform(client)).toBeUndefined()
+  expect(
+    await downloadPlatform({
+      ...client,
+      userAgentData: {
+        getHighEntropyValues: async () => {
+          throw Error('denied')
+        },
+      },
+    }),
+  ).toBeUndefined()
+  expect(await downloadPlatform({ ...client, platform: 'Windows ARM64' })).toBe('windowsArm64')
 })
 test.each([
   { draft: true },

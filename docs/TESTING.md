@@ -67,7 +67,7 @@ node scripts/check-manual.mjs release
 
 ### 升级与回滚
 
-在独立 Windows x64 测试账户中，使用 PowerShell 7 和两个可信 Git 版本。下例从 v1.1.6 升级到当前提交，再单测重装。需要 WebView2、Rust、Node.js 以及完整的 Git 仓库。构建脚本会在 `.dev` 内执行指定提交的 npm 与 Cargo 脚本，未提交的改动不参与。
+在独立 Windows x64 或 ARM64 测试账户中，使用 PowerShell 7 和两个可信 Git 版本。下例从 v1.1.6 升级到当前提交，再单测重装。需要 WebView2、Rust、Node.js 以及完整的 Git 仓库。构建脚本会在 `.dev` 内执行指定提交的 npm 与 Cargo 脚本，未提交的改动不参与。
 
 ```powershell
 $run = [guid]::NewGuid().ToString('N').Substring(0,16)
@@ -83,7 +83,7 @@ $current = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).versi
 
 ### Windows 发布签名
 
-普通构建不使用私钥。需要发布签名时，请准备当前用户个人证书库中的有效代码签名证书及对应私钥、Windows SDK 的 `signtool.exe` 和签发方支持的 HTTPS RFC 3161 时间戳地址。将 SDK 的 x64 工具目录加入 PATH。按[官方 Tauri 配置](https://v2.tauri.app/distribute/sign/windows/)和 [Microsoft SignTool 文档](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)配置本地环境。在专用的签名环境内对已审查的提交执行以下命令。
+普通构建不使用私钥。需要发布签名时，请准备当前用户个人证书库中的有效代码签名证书及对应私钥、Windows SDK 的 `signtool.exe` 和签发方支持的 HTTPS RFC 3161 时间戳地址。将 SDK 中适合本机的工具目录加入 PATH。按[官方 Tauri 配置](https://v2.tauri.app/distribute/sign/windows/)和 [Microsoft SignTool 文档](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)配置本地环境。在专用的签名环境内对已审查的提交执行以下命令。
 
 ```powershell
 .\scripts\windows-sign.ps1 -Thumbprint $env:FOLBY_SIGNING_THUMBPRINT -TimestampUrl $env:FOLBY_TIMESTAMP_URL

@@ -1,5 +1,15 @@
 # Folby 更新记录
 
+## 1.2.0-rc.3 候选版 · 2026-12-26
+
+Windows 现提供 x64 和 ARM64 两套原生安装包及便携版。Intel、AMD 电脑选 x64，搭载骁龙等 Arm 处理器的电脑选 ARM64。请在 Windows 设置的“系统 → 系统信息 → 系统类型”中确认。
+
+- 保留 RC2 的自适应列宽、整行整列拖动和图片拖放。建议使用文稿副本试用。
+- 客户端更新与当前安装架构匹配。Arm 电脑如需从 x64 切换到 ARM64，请先保存文稿并退出，再运行 ARM64 安装包。
+- 本次为 GitHub 预发布版。微软商店和桌面自动更新仍使用正式版。
+
+**Release candidate 3.** Windows installers and portable ZIPs are available for x64 (Intel and AMD) and ARM64 (Windows on Arm). Updates keep your installed architecture. To switch on an Arm PC, save your work, quit Folby and run the ARM64 installer.
+
 ## 1.2.0-rc.2 候选版 · 2026-12-26
 
 本版包含 RC1 的表格行列拖动和图片拖放，并改进了表格列宽。建议先用文稿副本试用。Windows 用户可把便携版解压到独立目录，退出已打开的 Folby 后再启动。

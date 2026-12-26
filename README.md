@@ -10,7 +10,7 @@
 
 ## 免费下载
 
-[GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows x64 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。
+[GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。从 1.2.0-rc.3 起，Intel 和 AMD 电脑请选 **x64**，搭载骁龙等 Arm 处理器的 Windows 电脑请选 **ARM64**。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。
 
 **升级前**请另存重要文稿和草稿。1.1.4 及更早版本的设置、草稿和历史不会自动迁移。安装、升级与卸载详见[使用手册](docs/GUIDE.md)。
 
@@ -44,7 +44,7 @@ npm run desktop
 
 | 平台 | 构建方式 |
 | --- | --- |
-| Windows x64 | 安装 Visual Studio C++ 桌面工具、Windows SDK 和 WebView2 后运行 `npm run package`。安装程序输出到 `src-tauri/target/release/bundle/nsis/`。 |
+| Windows x64 / ARM64 | 在相应架构的 Windows 上安装原生 Rust MSVC 工具链、Visual Studio C++ 桌面工具、Windows SDK 和 WebView2，运行 `npm run package`。安装程序输出到 `src-tauri/target/release/bundle/nsis/`。 |
 | Microsoft Store x64 | 在 Windows 上使用 [MSIX 构建说明](docs/STORE.md)。商店版单独保存应用数据，由商店管理更新。 |
 | Linux x86-64 | 安装 GTK 3、WebKitGTK 4.1 等依赖，使用 `python3 scripts/linux/build.py` 生成 deb 包，详见 [Linux 说明](docs/LINUX.md)。 |
 | macOS 13.3+ | 安装 Xcode 命令行工具，在 Mac 上执行 `npx tauri build --bundles app,dmg`。签名、公证和实机验证需要单独完成。 |
