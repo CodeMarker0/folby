@@ -51,7 +51,8 @@ try {
       if ($LASTEXITCODE) { throw "Packaging $Version failed" }
     } finally { Pop-Location }
     $Release = Join-Path $env:CARGO_TARGET_DIR 'release'
-    $Nsi = [IO.File]::ReadAllText((Join-Path $Release 'nsis\x64\installer.nsi'))
+    $Arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+    $Nsi = [IO.File]::ReadAllText((Join-Path $Release "nsis\$Arch\installer.nsi"))
     foreach ($Pair in @("PRODUCTNAME `"$Name`"", "BUNDLEID `"$Id`"", "MAINBINARYNAME `"$Name`"", "MANUFACTURER `"$Name`"", "VERSION `"$Version`"", 'INSTALLMODE "currentUser"')) {
       if (!$Nsi.Contains('!define '+$Pair)) { throw "Isolation failed for $Pair" }
     }
@@ -64,7 +65,7 @@ try {
       }
     }
     $Installer = Join-Path $Work "$Version.exe"
-    Copy-Item -LiteralPath "$Release\bundle\nsis\${Name}_${Version}_x64-setup.exe" -Destination $Installer
+    Copy-Item -LiteralPath "$Release\bundle\nsis\${Name}_${Version}_$Arch-setup.exe" -Destination $Installer
     $Digest = (Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash
     [IO.File]::WriteAllText("$Installer.sha256", $Digest)
     Write-Output "Staged $Version ($Hash) as $Name in $Work"

@@ -13,11 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = 'CodeMarker0/folby'
 ASSETS = {
     'windows-x86_64': 'x64-setup.exe',
+    'windows-aarch64': 'arm64-setup.exe',
     'linux-x86_64': 'amd64.deb',
     'darwin-x86_64': 'universal.app.tar.gz',
     'darwin-aarch64': 'universal.app.tar.gz',
 }
-EXTRA = ('universal.dmg', 'x64-portable.zip', 'source.zip',
+EXTRA = ('universal.dmg', 'x64-portable.zip', 'arm64-portable.zip', 'source.zip',
          'handbook.html', 'guide_en.html', 'guide_ja.html')
 
 

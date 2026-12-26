@@ -1,6 +1,6 @@
 # Test a fresh per-user installation in a new directory and remove that
 # installation only. Never invoke an uninstaller for a pre-existing app.
-param([Parameter(Mandatory=$true)][string]$Installer)
+param([Parameter(Mandatory=$true)][string]$Installer, [switch]$LaunchOnly)
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $Installer=(Resolve-Path -LiteralPath $Installer).Path
@@ -73,9 +73,13 @@ console.log('Verified Tauri NSIS marker and all remaining executable bytes')
   if ((Get-ItemProperty -LiteralPath $Verb).FriendlyAppName -ne 'Folby'){throw 'Wrong Open With label'}
   if ((Get-ItemProperty -LiteralPath $Reg).DisplayName -ne 'Folby'){throw 'Wrong uninstall label'}
   Write-Output 'Open With target and product name verified'
-  $env:FOLBY_TEST_EXPORT='true'
-  node (Join-Path $PSScriptRoot 'windows-smoke.mjs') $Dir
-  if($LASTEXITCODE -ne 0){throw 'Native checks failed'}
+  if ($LaunchOnly) {
+    & (Join-Path $PSScriptRoot 'test-windows-launch.ps1') -Unpacked $Dir -Desktop
+  } else {
+    $env:FOLBY_TEST_EXPORT='true'
+    node (Join-Path $PSScriptRoot 'windows-smoke.mjs') $Dir
+    if($LASTEXITCODE -ne 0){throw 'Native checks failed'}
+  }
   Write-Output 'Installed program payload and local profile verified'
 } finally {
   if((Test-Path -LiteralPath $Uninstall) -and (Resolve-Path -LiteralPath $Uninstall).Path -eq $Uninstall) {

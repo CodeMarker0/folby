@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import lzma
+import platform
 import zlib
 from pathlib import Path, PurePosixPath
 import subprocess
@@ -122,8 +123,19 @@ def compare_source(archive, entries, prefix):
                         f'Source differs from HEAD at {member.name}')
 
 
+def verify_machine(image, arch):
+    """NSIS uses a bootstrapper. Check the PE32+ application and loader it carries."""
+    machines = {'x64': 0x8664, 'arm64': 0xaa64}
+    offset = int.from_bytes(image[60:64], 'little')
+    require(image.startswith(b'MZ') and offset >= 64 and offset + 26 <= len(image)
+            and image[offset:offset+4] == b'PE\0\0'
+            and image[offset+24:offset+26] == b'\x0b\x02'
+            and int.from_bytes(image[offset+4:offset+6], 'little') == machines[arch],
+            f'Expected Windows {arch} PE32+ binary')
+
+
 def nsis_blocks(raw):
-    """Read the solid LZMA layout produced by our x64 Tauri/NSIS build."""
+    """Read the solid LZMA layout produced by our Tauri/NSIS build."""
     def number(buf, at):
         return int.from_bytes(buf[at:at+4], 'little')
 
@@ -180,11 +192,12 @@ def verify_nsis(raw, portable, resources):
         require(blocks.count(data) == 1, f'Stale NSIS resource {name}')
 
 
-def verify(out):
+def verify(out, arch):
     config = json.loads((ROOT / 'src-tauri/tauri.conf.json').read_text(encoding='utf-8'))
     brand, version = config['productName'], config['version']
     prefix = f'{brand}_{version}_'
-    required = {'source.zip', 'x64-portable.zip', 'x64-setup.exe',
+    setup = prefix+arch+'-setup.exe'
+    required = {'source.zip', arch+'-portable.zip', arch+'-setup.exe',
                 'handbook.html', 'guide_en.html', 'guide_ja.html'}
     hashes = {}
     for line in (out / 'SHA256SUMS.txt').read_text(encoding='ascii').splitlines():
@@ -197,7 +210,7 @@ def verify(out):
     require(all(prefix + suffix in hashes for suffix in required), 'Missing delivery file')
     require(not {p.name for p in out.glob(prefix + '*')}.difference(hashes),
             'Release file missing a checksum')
-    require((out / (prefix+'x64-setup.exe')).read_bytes().startswith(b'MZ'), 'Installer header')
+    require((out / setup).read_bytes().startswith(b'MZ'), 'Installer header')
     if prefix + 'amd64.deb' in hashes:
         verify_deb(out / (prefix+'amd64.deb'), brand, version)
     for name in hashes:
@@ -207,9 +220,8 @@ def verify(out):
                     and '<script' not in text and '<iframe' not in text,
                     f'Expected a self-contained script-free document in {name}')
     release = ROOT / 'src-tauri/target/release'
-    setup = prefix + 'x64-setup.exe'
     require(digest(release/'bundle/nsis'/setup) == hashes[setup], 'Stale Windows installer')
-    with zipfile.ZipFile(out/(prefix+'x64-portable.zip')) as z:
+    with zipfile.ZipFile(out/(prefix+arch+'-portable.zip')) as z:
         entries = archive_files(z)
         sources = {
             brand+'.exe': release/(brand+'.exe'),
@@ -222,6 +234,10 @@ def verify(out):
         }
         if (release/'WebView2Loader.dll').exists():
             sources['WebView2Loader.dll'] = release/'WebView2Loader.dll'
+        for name in (brand+'.exe', 'WebView2Loader.dll'):
+            if name in sources:
+                verify_machine(sources[name].read_bytes(), arch)
+        print('Verified Windows architecture', arch)
         verify_nsis((out/setup).read_bytes(), sources[brand+'.exe'].read_bytes(),
                     {name: path.read_bytes() for name, path in sources.items()
                      if name in ('LICENSE', 'THIRD_PARTY_NOTICES.txt', 'WebView2Loader.dll')})
@@ -251,4 +267,7 @@ def verify(out):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path, nargs='?', default=ROOT / 'release')
-    verify(parser.parse_args().directory.resolve())
+    parser.add_argument('--arch', choices=['x64', 'arm64'],
+                        default='arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x64')
+    args = parser.parse_args()
+    verify(args.directory.resolve(), args.arch)

@@ -1,11 +1,12 @@
 # The server runner may not expose a DevTools port. The web UI sets the
 # native window title only after it opens the requested file.
-param([Parameter(Mandatory=$true)][string]$Unpacked)
+param([Parameter(Mandatory=$true)][string]$Unpacked, [switch]$Desktop)
 $ErrorActionPreference='Stop'
 $bin=(Resolve-Path -LiteralPath $Unpacked).Path
 $exe=Join-Path $bin 'Folby.exe'
-if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains('studio.folby.writer.store')) {
-    throw 'Expected an unpacked Store application'
+$image=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
+if (!$image.Contains('studio.folby.writer') -or $image.Contains('studio.folby.writer.store') -eq $Desktop.IsPresent) {
+    throw 'Unexpected distribution channel for Folby launch test'
 }
 $runtime=Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe" -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -39,7 +40,7 @@ try {
     if ($proc.ExitCode -ne 0 -or (Get-FileHash -LiteralPath $document).Hash -ne $hash) {
         throw 'Unexpected exit or changes to the test file'
     }
-    Write-Output 'Unpacked Store app opened a local document, showed its title and exited without changing the file'
+    Write-Output 'Folby opened a local document, showed its title and exited without changing the file'
 } finally {
     if ($proc -and !$proc.HasExited) { $proc.Kill() }
     $env:WEBVIEW2_USER_DATA_FOLDER=$oldProfile

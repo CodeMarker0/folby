@@ -65,7 +65,7 @@ fn target() -> Option<(&'static str, &'static str)> {
         return None;
     }
     match (std::env::consts::OS, std::env::consts::ARCH, bundle_type()) {
-        ("windows", "x86_64", Some(BundleType::Nsis)) => Some(("windows-x86_64", "x64-setup.exe")),
+        ("windows", arch, Some(BundleType::Nsis)) => windows_target(arch),
         ("linux", "x86_64", Some(BundleType::Deb)) => Some(("linux-x86_64", "amd64.deb")),
         ("macos", arch, Some(BundleType::App)) => {
             let app = exe.ancestors().nth(3)?;
@@ -78,6 +78,14 @@ fn target() -> Option<(&'static str, &'static str)> {
                 _ => None,
             }
         }
+        _ => None,
+    }
+}
+
+fn windows_target(arch: &str) -> Option<(&'static str, &'static str)> {
+    match arch {
+        "x86_64" => Some(("windows-x86_64", "x64-setup.exe")),
+        "aarch64" => Some(("windows-aarch64", "arm64-setup.exe")),
         _ => None,
     }
 }
@@ -560,6 +568,34 @@ mod tests {
         assert!(allowed_destination(
             &Url::parse("https://release-assets.githubusercontent.com/a?token=example").unwrap()
         ));
+    }
+
+    #[test]
+    fn windows_updates_match_the_installed_architecture() {
+        let version = Version::new(1, 2, 3);
+        for (arch, key, suffix, other) in [
+            (
+                "x86_64",
+                "windows-x86_64",
+                "x64-setup.exe",
+                "arm64-setup.exe",
+            ),
+            (
+                "aarch64",
+                "windows-aarch64",
+                "arm64-setup.exe",
+                "x64-setup.exe",
+            ),
+        ] {
+            let (platform, file) = windows_target(arch).unwrap();
+            assert_eq!((platform, file), (key, suffix));
+            let url = |name: &str| {
+                Url::parse(&format!("{RELEASES}download/v1.2.3/Folby_1.2.3_{name}")).unwrap()
+            };
+            assert!(valid_asset(&url(suffix), &version, file));
+            assert!(!valid_asset(&url(other), &version, file));
+        }
+        assert!(windows_target("x86").is_none());
     }
 
     #[test]

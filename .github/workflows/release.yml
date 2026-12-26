@@ -57,13 +57,19 @@ jobs:
           python3 scripts/test_release.py
           python3 scripts/test_tag_release.py
 
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/windows.yml
+    with:
+      commit: ${{ needs.prepare.outputs.commit }}
+      tag: ${{ needs.prepare.outputs.tag }}
+
   build:
     needs: prepare
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {os: windows-latest, name: windows}
           - {os: ubuntu-22.04, name: linux}
           # Tag builds use the same runner as verified rebuilds. Both produce universal apps.
           - os: ${{ (github.event_name == 'push' || inputs.rebuild_on_intel) && 'macos-15-intel' || 'macos-15' }}
@@ -94,18 +100,6 @@ jobs:
           rustup default stable
           npm ci
           mkdir delivery
-      - name: Test and package Windows x64
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          npm test
-          if ($LASTEXITCODE) {throw 'Frontend tests failed'}
-          cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
-          if ($LASTEXITCODE) {throw 'Native tests failed'}
-          npm run package
-          if ($LASTEXITCODE) {throw 'Package failed'}
-          .\scripts\release.ps1 -Destination delivery
-          python scripts/verify-release.py delivery
       - name: Build and verify Linux amd64
         if: runner.os == 'Linux'
         run: |
@@ -136,7 +130,7 @@ jobs:
           compression-level: 0
 
   assemble:
-    needs: [prepare, build]
+    needs: [prepare, build, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -201,7 +195,11 @@ jobs:
           fi
           base="https://github.com/$GH_REPO/releases/download/$TAG/Folby_${VERSION}_"
           cat > ../notes.md <<NOTES
-          **[Windows 安装版](${base}x64-setup.exe)** · [Windows 便携版](${base}x64-portable.zip) · [macOS](${base}universal.dmg) · [Linux](${base}amd64.deb)
+          **Windows x64** (Intel / AMD) · [安装版 / Installer](${base}x64-setup.exe) · [便携版 / Portable](${base}x64-portable.zip)
+
+          **Windows ARM64** (Snapdragon) · [安装版 / Installer](${base}arm64-setup.exe) · [便携版 / Portable](${base}arm64-portable.zip)
+
+          [macOS](${base}universal.dmg) · [Linux](${base}amd64.deb)
 
           [使用手册](${base}handbook.html) · [English](${base}guide_en.html) · [日本語](${base}guide_ja.html) · [源码](${base}source.zip)
 

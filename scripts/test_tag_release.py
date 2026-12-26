@@ -68,6 +68,9 @@ class ReleaseTagTest(unittest.TestCase):
             assemble(d, 'v2.0.0-beta.1', sign)
             value = json.loads((d/'latest.json').read_text('utf-8'))
             self.assertEqual(set(value['platforms']), set(ASSETS))
+            self.assertTrue(value['platforms']['windows-aarch64']['url'].endswith('_arm64-setup.exe'))
+            self.assertTrue(value['platforms']['windows-x86_64']['url'].endswith('_x64-setup.exe'))
+            self.assertTrue((d/'Folby_2.0.0-beta.1_arm64-portable.zip').is_file())
             for key, item in value['platforms'].items():
                 self.assertEqual(item['signature'], 'signature')
                 self.assertEqual(item['url'], 'https://github.com/CodeMarker0/folby/releases/download/'

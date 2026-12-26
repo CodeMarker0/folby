@@ -163,10 +163,16 @@ describe('additional language packs', () => {
     expect(languages).toHaveLength(locales.length)
     const source = readFileSync('src-tauri/nsis/translations.nsh', 'utf8')
     const entries = [...source.matchAll(/^LangString ([\w.]+) \$\{LANG_([A-Z]+)\} "(.+)"$/gm)]
-    expect(entries.length).toBe(languages.length * 8)
+    const keys = entries
+      .filter(([, , code]) => code === 'ENGLISH')
+      .map(([, key]) => key)
+      .sort()
+    expect(keys).toContain('FolbyArmRequired')
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(entries.length).toBe(languages.length * keys.length)
     for (const language of languages) {
       const prompts = entries.filter(([, , code]) => code === language.toUpperCase())
-      expect(new Set(prompts.map(([, name]) => name)).size, language).toBe(8)
+      expect(prompts.map(([, name]) => name).sort(), language).toEqual(keys)
       for (const [, name, , text] of prompts) {
         const english = entries.find(([, key, code]) => name === key && code === 'ENGLISH')
         expect(english, name).toBeDefined()

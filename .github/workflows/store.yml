@@ -112,7 +112,7 @@ jobs:
             $setup = Start-Process $bootstrap -ArgumentList '/silent /install' -WindowStyle Hidden -Wait -PassThru
             if ($setup.ExitCode) { throw 'WebView2 setup failed' }
           }
-          & ../../scripts/test-store-launch.ps1 -Unpacked .dev/unpacked
+          & ../../scripts/test-windows-launch.ps1 -Unpacked .dev/unpacked
           "digest=$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

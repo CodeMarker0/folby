@@ -33,7 +33,8 @@ try {
   $Project = Get-Content src-tauri\tauri.conf.json -Raw | ConvertFrom-Json
   $Target = Join-Path $Root 'src-tauri\target\release'
   $Portable = Join-Path $Target 'Folby.exe'
-  $Setup = Join-Path $Target "bundle\nsis\Folby_$($Project.version)_x64-setup.exe"
+  $Arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+  $Setup = Join-Path $Target "bundle\nsis\Folby_$($Project.version)_$Arch-setup.exe"
   $File = Join-Path $Root ('.dev\sign-'+[Guid]::NewGuid().ToString('N')+'.json')
   New-Item -ItemType Directory -Force -Path (Join-Path $Root '.dev') | Out-Null
   $Windows = @{certificateThumbprint=$Thumbprint;digestAlgorithm='sha256';timestampUrl=$TimestampUrl;tsp=$true}

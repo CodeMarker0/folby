@@ -1,5 +1,8 @@
 # Assemble the already built packages. Never publish or sign implicitly.
-param([string]$Destination='release')
+param(
+  [string]$Destination='release',
+  [ValidateSet('x64','arm64')][string]$Architecture=([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())
+)
 $ErrorActionPreference='Stop'
 $Root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Push-Location $Root
@@ -10,7 +13,7 @@ try {
   if($Version -ne (Get-Content -Raw package.json|ConvertFrom-Json).version -or $Brand -notmatch '^[a-zA-Z]+$'){throw 'Check version and product name'}
   $Out=(New-Item -ItemType Directory -Force $Destination).FullName
   $Target=Join-Path $Root 'src-tauri\target\release'
-  $Name="$($Brand)_$($Version)_x64"
+  $Name="$($Brand)_$($Version)_$($Architecture.ToLowerInvariant())"
   $Setup=Join-Path $Target "bundle\nsis\$Name-setup.exe"
   if(!(Test-Path -LiteralPath $Setup)){throw 'Build the NSIS installer first'}
   node scripts/manual.mjs $Out

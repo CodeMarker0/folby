@@ -291,6 +291,13 @@ FunctionEnd
 !include "${TAURIDIR}\nsis\upgrade.nsh"
 
 Function .onInit
+  !if "${ARCH}" == "arm64"
+    ${IfNot} ${IsNativeARM64}
+      MessageBox MB_ICONSTOP|MB_OK "$(FolbyArmRequired)" /SD IDOK
+      SetErrorLevel 9
+      Quit
+    ${EndIf}
+  !endif
   ${GetParameters} $InstallerArgs
   ${GetOptions} $InstallerArgs "/P" $PassiveMode
   ${IfNot} ${Errors}

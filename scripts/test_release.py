@@ -21,6 +21,18 @@ def make_zip(entries):
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_windows_architecture_rejects_swapped_or_truncated_binaries(self):
+        check = validator['verify_machine']
+        for arch, machine in [('x64', 0x8664), ('arm64', 0xaa64)]:
+            image = b'MZ'.ljust(60, b'\0') + (64).to_bytes(4, 'little')
+            image += b'PE\0\0' + machine.to_bytes(2, 'little') + bytes(18) + b'\x0b\x02'
+            check(image, arch)
+            with self.assertRaises(ValueError):
+                check(image, 'arm64' if arch == 'x64' else 'x64')
+            for invalid in (image[:-1], image[:-2]+b'\x0b\x01', b'MZ'):
+                with self.assertRaises(ValueError):
+                    check(invalid, arch)
+
     def invalid_zip(self, *names):
         with make_zip((name, b"") for name in names) as z, self.assertRaises(ValueError):
             validator["archive_files"](z)

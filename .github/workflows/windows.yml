@@ -1,0 +1,74 @@
+name: Windows packages
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, arch: x64, host: x86_64-pc-windows-msvc}
+          - {os: windows-11-arm, arch: arm64, host: aarch64-pc-windows-msvc}
+    env:
+      ARCH: ${{ matrix.arch }}
+      RUST_HOST: ${{ matrix.host }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          architecture: ${{ matrix.arch }}
+          cache: npm
+      - name: Prepare native toolchain
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:RUNNER_ARCH -ine $env:ARCH) { throw 'Unexpected Windows runner' }
+          if ($env:RELEASE_TAG) { python scripts/tag_release.py prepare $env:RELEASE_TAG }
+          rustup toolchain install "stable-$env:RUST_HOST" --profile minimal
+          rustup default "stable-$env:RUST_HOST"
+          if ((rustc -vV) -notcontains "host: $env:RUST_HOST") { throw 'Rust host mismatch' }
+          npm ci
+      - name: Test, package and verify native binaries
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm test
+          cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
+          npm run package
+          .\scripts\release.ps1 -Destination delivery -Architecture $env:ARCH
+          python scripts/verify-release.py delivery --arch $env:ARCH
+      - name: Install, open a Markdown document and uninstall
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem "delivery\Folby_*_$env:ARCH-setup.exe")
+          if ($setup.Count -ne 1) { throw 'Expected one installer' }
+          .\scripts\windows-install-test.ps1 -Installer $setup[0].FullName -LaunchOnly
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-windows-${{ matrix.arch }}
+          # Only x64 contributes the shared source and manuals.
+          path: ${{ matrix.arch == 'arm64' && 'delivery/Folby_*_arm64-*' || 'delivery/Folby_*' }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
