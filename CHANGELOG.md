@@ -1,5 +1,16 @@
 # Folby 更新记录
 
+## 1.2.0-rc.1 候选版 · 2026-12-26
+
+这是首个 1.2.0 候选版，欢迎用文稿副本试用。Windows 用户可下载便携版，解压到新目录后运行 `Folby.exe`，保留现有正式版。
+
+- 在实时排版中拖动行左侧或列上方的点状手柄，松手即可调整顺序。表头固定在首行，列标题、对齐方式、公式和图片随列移动。
+- 图片可以在段落、行内文字和表格单元格之间移动。只调整 Markdown 引用，原图留在原处。单击图片仍可编辑标记。
+- 拖动时显示落点，靠近边缘自动滚动。按 Esc 取消，松手后可一次撤销。动效跟随系统的减少动态效果设置。
+- 编辑单元格时，按 Alt + Shift + 方向键移动当前行或列。macOS 使用 Option + Shift + 方向键。
+
+**Release candidate.** Drag the dotted handles to reorder table rows and columns, or move pictures between text and table cells. Press Esc to cancel or undo a move in one step. Please try it on copies of your documents.
+
 ## 1.1.9 · 2026-12-25
 
 - 支持 `<a id="concepts"></a>` 和 `<a name="concepts"></a>` 空锚点。实时排版隐藏标记，点击正文中的目录链接即可跳转。发稿检查与 HTML 导出也支持这些锚点。
