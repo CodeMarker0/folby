@@ -55,6 +55,30 @@ test('sample document, theme, source toggle and diagram work without a desktop b
   await expect(page.locator('dialog.preferences')).not.toContainText('软件更新')
   expect(errors).toEqual([])
 })
+test('closing every tab survives reload without a new draft and reopens a recent document', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await boot(page)
+  const tab = page.locator('.tab.current')
+  const title = await tab.locator('span').first().innerText()
+  await tab.locator('.close-tab').click()
+  const empty = page.locator('#empty-workspace')
+  await expect(empty).toBeVisible()
+  await expect(empty.locator('.start-action')).toHaveCount(2)
+  await expect(empty.locator('.recent-file').first()).toContainText(title)
+  await page.reload()
+  await ready(page)
+  await expect(page.locator('.tab')).toHaveCount(0)
+  await expect(empty).toBeVisible()
+  await empty.locator('.recent-file').first().click()
+  await expect(tab).toHaveText(title)
+  await expect(page.locator('.cm-content')).toBeVisible()
+  await expect(empty).toBeHidden()
+  expect(errors).toEqual([])
+})
+
 test('import, autosave, rename, refresh, history and exact Markdown export', async ({ page }) => {
   await boot(page)
   const original = '\ufeff# 外部\r\n\r\nFirst 🌱'

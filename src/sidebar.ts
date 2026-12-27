@@ -469,11 +469,7 @@ export class Sidebar {
       {
         name: tr('清除最近打开记录'),
         glyph: Clock3,
-        fn: async () => {
-          await call('clear_recent')
-          this.session.forgetClosed()
-          notify(tr('已清除最近打开记录'))
-        },
+        fn: () => this.session.clearRecent(),
       },
     ])
   }

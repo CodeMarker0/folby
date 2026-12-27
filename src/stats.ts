@@ -30,7 +30,7 @@ export class Stats {
   private identity = ''
   private lastVersion = -1
   constructor(
-    private current: () => Source,
+    private current: () => Source | undefined,
     private callback: (value: Analysis) => void,
     private problem: (e: unknown) => void,
   ) {}
@@ -40,6 +40,7 @@ export class Stats {
     this.worker?.terminate()
     this.worker = undefined
     this.waiting = undefined
+    this.requested = false
     this.frames.clear()
   }
 
@@ -69,7 +70,7 @@ export class Stats {
     const frame = this.waiting
     this.waiting = undefined
     const t = this.current()
-    if (frame && this.frames.get(response.id) === frame) {
+    if (t && frame && this.frames.get(response.id) === frame) {
       if ('reset' in response) {
         this.forget(response.id)
         if (response.id === t.id) this.requested = true
@@ -110,6 +111,7 @@ export class Stats {
     clearTimeout(this.timer)
     const t = this.current()
     this.requested = false
+    if (!t) return
     if (t.text.length < 16000) {
       this.forget(t.id)
       this.callback(analyze(t.text))
@@ -171,6 +173,7 @@ export class Stats {
 
   update(immediate = false, changes?: ChangeSet) {
     const t = this.current()
+    if (!t) return
     clearTimeout(this.timer)
     const frame = this.frames.get(t.id)
     if (t.id !== this.identity) {
@@ -205,15 +208,18 @@ export class Stats {
   }
 
   get fresh() {
-    return this.identity === this.current().id && this.lastVersion === this.current().revision
+    const t = this.current()
+    return !!t && this.identity === t.id && this.lastVersion === t.revision
   }
   release() {
     const current = this.current()
-    if (!this.waiting && !this.requested && !this.frames.get(current.id)?.queued) this.clear()
+    if (!current || (!this.waiting && !this.requested && !this.frames.get(current.id)?.queued))
+      this.clear()
     else this.retain([current])
   }
   dispose() {
     clearTimeout(this.timer)
+    this.start = 0
     this.clear()
   }
 }

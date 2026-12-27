@@ -52,10 +52,10 @@ describe('restored tabs', () => {
     await s.restorePrevious()
     expect(s.tabs).toHaveLength(70)
     expect(io).toHaveBeenCalledTimes(1)
-    expect(s.active.point).toEqual(point)
+    expect(s.active?.point).toEqual(point)
     expect(s.tabs[5].deferred).toBe(true)
     await Promise.all([s.open(openFiles[5]), s.open(openFiles[5])])
-    expect(s.active.text).toBe('Hello ' + openFiles[5])
+    expect(s.active?.text).toBe('Hello ' + openFiles[5])
     expect(io).toHaveBeenCalledTimes(2)
     expect(s.tabs[5].deferred).toBe(false)
   })
@@ -64,7 +64,8 @@ describe('restored tabs', () => {
     s.settings = settings()
     s.settings.positions[0].version = 'old'
     await s.restorePrevious()
-    expect(s.active.point).toBeUndefined()
+    expect(s.active).toBeDefined()
+    expect(s.active?.point).toBeUndefined()
     const modified = asSettings({
       positions: [null, { point: null }, { path: 'p', version: 'v', point: { ...point, head: -100 } }],
     })
@@ -91,9 +92,9 @@ describe('restored tabs', () => {
     await s.close(s.tabs[0])
     expect(io).not.toHaveBeenCalled()
     await s.close()
-    expect(s.active.path).toBe(openFiles[21])
+    expect(s.active?.path).toBe(openFiles[21])
     expect(s.tabs).toHaveLength(68)
-    expect(s.active.text).toContain(openFiles[21])
+    expect(s.active?.text).toContain(openFiles[21])
   })
   it('a tab closed before its read completes must not reopen', async () => {
     const s = make()
@@ -111,7 +112,7 @@ describe('restored tabs', () => {
     complete(file(openFiles[1]))
     await expect(open).rejects.toThrow()
     expect(s.find(openFiles[1])).toBeUndefined()
-    expect(s.active.path).toBe(openFiles[20])
+    expect(s.active?.path).toBe(openFiles[20])
   })
   it('does not discard a blank tab with an uncommitted IME transaction', async () => {
     const s = make()

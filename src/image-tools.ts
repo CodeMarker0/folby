@@ -161,7 +161,7 @@ export class ImageTools {
     const url = this.autoLoad && publicHttps(src)
     return url
       ? this.remote.acquire('', url, signal)
-      : this.local.get(this.session.active?.path, src, signal)
+      : this.local.get(this.session.active?.path ?? null, src, signal)
   }
   list() {
     const boxes = Array.from(
@@ -252,6 +252,7 @@ export class ImageTools {
   private async upload(box: HTMLElement, range: NonNullable<ReturnType<MarkdownEditor['imageRange']>>) {
     if (this.uploading) return
     const tab = this.session.active
+    if (!tab) return
     const { path, revision } = tab
     const target = destination(this.session.settings)
     if (!target) {

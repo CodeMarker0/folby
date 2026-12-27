@@ -76,7 +76,7 @@ export class TabStrip {
     if (this.frame) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
-      const current = this.elements.get(this.session.active)?.row
+      const current = this.session.active && this.elements.get(this.session.active)?.row
       if (!current || this.drag?.active) return
       const view = this.root.getBoundingClientRect()
       const item = current.getBoundingClientRect()
@@ -302,7 +302,7 @@ export class TabStrip {
       }
       row.title = tab.path || tab.name
       trigger.setAttribute('aria-label', tab.name + (saving ? tr('，未保存') : ''))
-      trigger.tabIndex = current ? 0 : -1
+      trigger.tabIndex = current || (!active && i === 0) ? 0 : -1
       trigger.setAttribute(browser ? 'aria-pressed' : 'aria-selected', String(current))
       if (browser) close.tabIndex = current ? 0 : -1
       row.classList.toggle('current', current)

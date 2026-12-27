@@ -288,18 +288,7 @@ export function preferences(
   content.append(el('h3', '', tr('本地数据')))
   add(
     tr('清除最近打开记录'),
-    btn(
-      tr('清除记录'),
-      History,
-      async () => {
-        await call('clear_recent')
-        session.forgetClosed()
-        notify(tr('已清除最近打开记录'))
-      },
-      '',
-      tr('清除'),
-      'secondary',
-    ),
+    btn(tr('清除记录'), History, () => session.clearRecent(), '', tr('清除'), 'secondary'),
   )
   add(
     tr('清除全部版本历史'),

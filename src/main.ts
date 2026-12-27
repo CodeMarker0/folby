@@ -61,6 +61,7 @@ import { bookmarkPosition } from './editor/bookmarks'
 import { escapeCell, focusedTable } from './editor/table'
 import { exportImage } from './media'
 import { TabStrip } from './tabs'
+import { EmptyWorkspace } from './empty-workspace'
 import { Stats } from './stats'
 import { IdleController } from './idle'
 import { rememberPoint, resumePoint, releasePreviews } from './reading'
@@ -138,7 +139,13 @@ const session = new Session({
     }
     if (!path) {
       queueMicrotask(() => {
-        if (ready && !session.closing && !session.navigating && document.activeElement === document.body)
+        if (
+          ready &&
+          session.active &&
+          !session.closing &&
+          !session.navigating &&
+          document.activeElement === document.body
+        )
           editor.focus()
       })
       return
@@ -174,7 +181,8 @@ const session = new Session({
   switch: switchTab,
   state: updateStatus,
   tabs: updateTabs,
-  files: () => run(() => side.refresh()),
+  files: () => run(refreshFiles),
+  recentChanged: () => emptyWorkspace.refresh(),
   reload: (t) => {
     if (t === session.active) switchTab()
   },
@@ -182,6 +190,7 @@ const session = new Session({
 const editor = new MarkdownEditor($('#page'), {
   placeholder: tr('开始写作，输入 / 插入内容'),
   onChange: (text, changes) => {
+    if (!session.active) return
     session.edit(session.active, text)
     statsController.update(false, changes)
     format.update(true)
@@ -197,6 +206,7 @@ const editor = new MarkdownEditor($('#page'), {
   onImageFile: (file) =>
     run(async () => {
       const tab = session.active
+      if (!tab) return
       const insertion = captureInsertion(tab)
       if (file.size > 16 * 1024 * 1024) throw Error(tr('图片不能超过 16 MiB'))
       const data = await new Promise<string>((resolve, reject) => {
@@ -210,7 +220,19 @@ const editor = new MarkdownEditor($('#page'), {
 })
 const openImageSettings = () => preferences(session, apply, restoreEditorFocus, true)
 const imageTools = new ImageTools(editor, session, openImageSettings)
-const format = new Format(editor, () => insertImage(session.active))
+const format = new Format(editor, async () => {
+  if (session.active) await insertImage(session.active)
+})
+const emptyWorkspace = new EmptyWorkspace({
+  create,
+  open: (path) => (path ? session.open(path) : openFile()),
+  folder: () => openFolder(),
+  recent: () => side.recent(),
+})
+function refreshFiles() {
+  emptyWorkspace.refresh()
+  return side.refresh()
+}
 const side = new Sidebar(session, {
   open: async (p) => {
     await session.open(p)
@@ -228,6 +250,7 @@ const side = new Sidebar(session, {
   goExamples: () => examples(false),
   search: workspaceSearch,
   section: async (heading, operation) => {
+    if (!session.active) return
     const text = session.active.text
     const current = statsController.fresh ? stats : analyze(text)
     if (current.truncated) {
@@ -344,8 +367,9 @@ async function goal() {
   selectionStatus()
 }
 function showStats() {
-  const panel = el('div', 'stats')
   const t = session.active
+  if (!t) return
+  const panel = el('div', 'stats')
   panel.append(el('h3', '', t.name))
   for (const [name, value] of [
     [tr('字数'), stats.words],
@@ -386,6 +410,23 @@ function switchTab(last?: Tab) {
   const t = session.active
   imageTools.reset()
   editor.view.contentDOM.blur()
+  doc.classList.toggle('no-document', !t)
+  if (!t) {
+    if (focused) {
+      focused = false
+      apply()
+    }
+    statsController.dispose()
+    stats = analyze('')
+    editor.setText('')
+    imageTools.release()
+    side.renderOutline([])
+    updateTabs()
+    updateStatus()
+    emptyWorkspace.show()
+    return
+  }
+  emptyWorkspace.hide()
   if (t.snap) {
     editor.restore(t.snap)
     t.snap = undefined
@@ -452,10 +493,9 @@ function create() {
   editor.focus()
 }
 function updateTabs() {
-  if (!session.active) return
   statsController.retain(session.tabs)
   const t = session.active
-  const title = (dirty(t) ? '● ' : '') + t.name + ' — ' + productName
+  const title = t ? (dirty(t) ? '● ' : '') + t.name + ' — ' + productName : productName
   document.title = title
   if (win) run(() => win!.setTitle(title))
   tabStrip.update()
@@ -463,11 +503,21 @@ function updateTabs() {
 }
 function cycle(n: number) {
   const a = session.tabs
-  session.activate(a[(a.indexOf(session.active) + n + a.length) % a.length])
+  if (!a.length) return
+  const i = session.active ? a.indexOf(session.active) : n > 0 ? -1 : 0
+  session.activate(a[(i + n + a.length) % a.length])
+}
+function moveTab(offset: number) {
+  const t = session.active
+  if (t) session.reorder(t, session.tabs.indexOf(t) + offset)
 }
 function updateStatus() {
   const t = session.active
-  if (!t) return
+  if (!t) {
+    $('#warning').hidden = true
+    $('#warning').replaceChildren()
+    return
+  }
   const text = t.saving
     ? tr('正在保存')
     : t.external
@@ -539,6 +589,9 @@ function apply() {
       updateTabs()
       updateStatus()
       selectionStatus()
+    } else if (ready) {
+      updateTabs()
+      emptyWorkspace.show()
     }
     if (win && mac) run(() => call('set_native_locale'))
   }
@@ -668,12 +721,12 @@ async function follow(href: string) {
     return
   }
   if (path) {
-    const base = session.active.path
+    const base = session.active?.path
     const target = base ? relativeDoc(base, path) : undefined
     if (!target) throw Error(tr('仅支持网页、文内锚点与相对路径文稿'))
     if ((await session.open(target)) !== session.active) return
   }
-  if (hash) {
+  if (hash && session.active) {
     let anchor: string
     try {
       anchor = decodeURIComponent(hash).normalize('NFC').toLowerCase()
@@ -774,6 +827,7 @@ async function insertImage(t: Tab, dataUrl?: string, { valid, cell } = captureIn
 
 let publishing = false
 async function publish(mode: 'html' | 'print' | 'pdf' = 'html') {
+  if (!session.active) return
   if (publishing) {
     notify(tr('已有导出任务进行中'))
     return
@@ -852,17 +906,20 @@ async function publish(mode: 'html' | 'print' | 'pdf' = 'html') {
 }
 async function versions() {
   const tab = session.active
+  if (!tab) return
   const { history } = await import('./revisions')
   if (tab === session.active && !session.closing && !document.querySelector('dialog[open]'))
     await history(session, editor, updateStatus)
 }
 async function preflight(files = false) {
   const tab = session.active
+  if (!tab) return
   const { inspectDocument } = await import('./preflight')
   if (tab === session.active && !session.closing && !document.querySelector('dialog[open]'))
     await inspectDocument(session, editor, files)
 }
 function exportItems(): Items {
+  if (!session.active) return []
   return [
     browser?.markdown(session.active),
     { name: tr('发稿检查'), glyph: ClipboardCheck, keys: 'Ctrl Shift J', fn: () => preflight() },
@@ -900,15 +957,25 @@ function fileItems(): Items {
     },
     { name: tr('最近打开'), glyph: Clock3, keys: 'Ctrl R', fn: () => side.recent() },
     null,
-    { name: tr('保存'), glyph: Save, keys: 'Ctrl S', fn: () => session.save() },
-    { name: tr('另存为'), glyph: SaveAll, keys: 'Ctrl Shift S', fn: () => session.save(tab, true) },
-    { name: tr('版本历史'), glyph: History, fn: versions },
-    null,
-    { name: tr('中文排版检查'), glyph: ScanLine, keys: 'Ctrl Shift L', fn: () => review(editor) },
+    tab && { name: tr('保存'), glyph: Save, keys: 'Ctrl S', fn: () => session.save() },
+    tab && {
+      name: tr('另存为'),
+      glyph: SaveAll,
+      keys: 'Ctrl Shift S',
+      fn: () => session.save(tab, true),
+    },
+    tab && { name: tr('版本历史'), glyph: History, fn: versions },
+    tab ? null : false,
+    tab && { name: tr('中文排版检查'), glyph: ScanLine, keys: 'Ctrl Shift L', fn: () => review(editor) },
     { name: tr('文件夹全文搜索'), glyph: Search, keys: 'Ctrl Shift F', fn: workspaceSearch },
-    { name: tr('查找与替换'), glyph: Replace, keys: 'Ctrl H', fn: () => editor.command('replace') },
+    tab && {
+      name: tr('查找与替换'),
+      glyph: Replace,
+      keys: 'Ctrl H',
+      fn: () => editor.command('replace'),
+    },
     { name: tr('命令面板'), glyph: Command, keys: 'Ctrl Shift P', fn: commandPalette },
-    {
+    tab && {
       name: session.settings.toolbar ? tr('隐藏格式工具栏') : tr('显示格式工具栏'),
       glyph: PanelTop,
       fn: toggleToolbar,
@@ -939,10 +1006,10 @@ function workspaceSearch() {
   )
 }
 function commandPalette() {
-  const extras: Action[] = [
-    { name: tr('图片操作'), glyph: ScanLine, fn: () => imageTools.list() },
+  const tab = session.active
+  const extras: Items = [
     ...(!browser ? [{ name: tr('图片与图床设置'), glyph: Settings, fn: openImageSettings }] : []),
-    { name: tr('切换标签页'), glyph: ListFilter, fn: () => tabStrip.list() },
+    session.tabs.length > 0 && { name: tr('切换标签页'), glyph: ListFilter, fn: () => tabStrip.list() },
     {
       name: tr('重新打开关闭的文稿'),
       glyph: Undo2,
@@ -952,32 +1019,35 @@ function commandPalette() {
     },
     { name: tr('快速打开'), glyph: Search, keys: 'Ctrl Q', fn: () => side.quick() },
     { name: tr('显示或隐藏侧边栏'), glyph: PanelLeft, keys: 'Ctrl \\', fn: () => side.toggle() },
-    { name: tr('跳转到标题'), glyph: ListTree, keys: 'Ctrl Shift G', fn: () => side.jumpMenu() },
-    { name: tr('切换源码模式'), glyph: CodeXml, keys: 'Ctrl /', fn: toggleSource, checked: source },
-    { name: tr('切换专注模式'), glyph: Focus, keys: 'F8', fn: toggleFocus, checked: focused },
-    {
-      name: tr('切换打字机模式'),
-      glyph: TextCursorInput,
-      keys: 'F9',
-      fn: toggleTypewriter,
-      checked: session.settings.typewriter,
-    },
     { name: tr('切换深色主题'), glyph: Moon, fn: toggleTheme },
-    { name: tr('设定写作目标'), glyph: Target, fn: goal },
-    { name: tr('跳转到行'), glyph: Rows3, keys: 'Ctrl G', fn: goLine },
-    {
-      name: tr('复制全文 Markdown'),
-      glyph: Clipboard,
-      fn: async () => {
-        await navigator.clipboard.writeText(session.active.text)
-        notify(tr('已复制 Markdown'))
-      },
-    },
     { name: tr('打开示例文件夹'), glyph: BookOpen, fn: () => examples(false) },
   ]
-  const actions = [...fileItems(), ...exportItems(), ...extras, ...format.all()].filter(
-    (a): a is Action => !!a,
-  )
+  if (tab)
+    extras.push(
+      { name: tr('图片操作'), glyph: ScanLine, fn: () => imageTools.list() },
+      { name: tr('跳转到标题'), glyph: ListTree, keys: 'Ctrl Shift G', fn: () => side.jumpMenu() },
+      { name: tr('切换源码模式'), glyph: CodeXml, keys: 'Ctrl /', fn: toggleSource, checked: source },
+      { name: tr('切换专注模式'), glyph: Focus, keys: 'F8', fn: toggleFocus, checked: focused },
+      {
+        name: tr('切换打字机模式'),
+        glyph: TextCursorInput,
+        keys: 'F9',
+        fn: toggleTypewriter,
+        checked: session.settings.typewriter,
+      },
+      { name: tr('设定写作目标'), glyph: Target, fn: goal },
+      { name: tr('跳转到行'), glyph: Rows3, keys: 'Ctrl G', fn: goLine },
+      {
+        name: tr('复制全文 Markdown'),
+        glyph: Clipboard,
+        fn: async () => {
+          await navigator.clipboard.writeText(tab.text)
+          notify(tr('已复制 Markdown'))
+        },
+      },
+      ...format.all(),
+    )
+  const actions = [...fileItems(), ...exportItems(), ...extras].filter((a): a is Action => !!a)
   palette(tr('输入命令或查找快捷键'), actions, true)
 }
 async function goLine() {
@@ -1061,30 +1131,32 @@ const shortcuts = new Map<string, () => unknown>([
   ['c-s-t', () => session.reopen()],
   ['c-pageup', () => cycle(-1)],
   ['c-pagedown', () => cycle(1)],
-  ['c-s-pageup', () => session.reorder(session.active, session.tabs.indexOf(session.active) - 1)],
-  ['c-s-pagedown', () => session.reorder(session.active, session.tabs.indexOf(session.active) + 1)],
+  ['c-s-pageup', () => moveTab(-1)],
+  ['c-s-pagedown', () => moveTab(1)],
   ['c-tab', () => cycle(1)],
   ['c-s-tab', () => cycle(-1)],
   ['c-q', () => side.quick()],
   ['c-s-p', commandPalette],
-  ['c-a-p', () => publish('pdf')],
-  ['c-/', toggleSource],
-  ['c-e', toggleSource],
   ['c-\\', () => side.toggle()],
-  ['c-s-l', () => review(editor)],
-  ['c-s-j', () => preflight()],
   ['c-s-f', workspaceSearch],
-  ['c-g', goLine],
-  ['c-s-g', () => side.jumpMenu()],
   ['c-=', () => zoomFont(1)],
   ['c-s-+', () => zoomFont(1)],
   ['c-+', () => zoomFont(1)],
   ['c--', () => zoomFont(-1)],
   ['f1', () => examples(true)],
+  ['f11', toggleFull],
+  ['f5', refreshFiles],
+])
+const documentShortcuts = new Map<string, () => unknown>([
+  ['c-a-p', () => publish('pdf')],
+  ['c-/', toggleSource],
+  ['c-e', toggleSource],
+  ['c-s-l', () => review(editor)],
+  ['c-s-j', () => preflight()],
+  ['c-g', goLine],
+  ['c-s-g', () => side.jumpMenu()],
   ['f8', toggleFocus],
   ['f9', toggleTypewriter],
-  ['f11', toggleFull],
-  ['f5', () => side.refresh()],
 ])
 
 const editorFallback = new Map<string, 'undo' | 'redo' | 'find' | 'replace'>([
@@ -1102,7 +1174,8 @@ function shortcutAction(combo: string, target: EventTarget | null) {
   }
   // A closed menu can leave focus outside the editor. Keep undo local to text fields.
   const command = editorFallback.get(combo)
-  if (!command) return shortcuts.get(combo)
+  if (!command) return shortcuts.get(combo) ?? (session.active && documentShortcuts.get(combo))
+  if (!session.active) return
   const element = target instanceof Element ? target : null
   if (editor.view.hasFocus || editor.view.dom.contains(element)) return
   if (
@@ -1149,7 +1222,7 @@ function keys(e: KeyboardEvent) {
     e.stopPropagation()
     return
   }
-  if (mac && combo === 'c-h') {
+  if (session.active && mac && combo === 'c-h') {
     e.preventDefault()
     e.stopImmediatePropagation()
     dismiss()
@@ -1166,8 +1239,9 @@ function keys(e: KeyboardEvent) {
   run(fn)
 }
 if (browser) {
-  for (const key of ['c-s-o', 'c-a-p', 'f11', 'f5', 'c-r', 'c-w', 'c-s-t']) shortcuts.delete(key)
-  browser.attach(session, openFile, () => side.refresh())
+  for (const key of ['c-s-o', 'f11', 'f5', 'c-r', 'c-w', 'c-s-t']) shortcuts.delete(key)
+  documentShortcuts.delete('c-a-p')
+  browser.attach(session, openFile, refreshFiles)
 }
 window.addEventListener('keydown', keys, true)
 document.addEventListener('contextmenu', (e) => {
@@ -1180,7 +1254,7 @@ window.addEventListener('focus', () => {
 window.addEventListener('blur', () => {
   if (ready) {
     if (!session.closing && !editor.composing) {
-      session.active.point = rememberPoint(editor.view)
+      if (session.active) session.active.point = rememberPoint(editor.view)
       run(() => session.remember(true))
     }
     run(() => session.flushDrafts())
@@ -1212,8 +1286,7 @@ async function incoming(startup = false) {
       if (f.error) throw Error(f.error)
       if (f.isDir) await openFolder(f.path, startup)
       else if (f.image) {
-        if (!session.active) create()
-        imageTarget ??= session.active
+        imageTarget ??= session.active ?? session.create()
         const insertion = captureInsertion(imageTarget)
         const read = call<string>('take_image', { token: f.image })
         const data = await (startup ? session.startupRead(read) : read)
@@ -1311,7 +1384,10 @@ async function start() {
   // A file supplied by the shell takes focus, while the previous session
   // remains available as lazy tabs. Skipping never erases that session.
   if (s.restore) await session.restorePrevious()
-  if (!session.active) create()
+  if (!session.active) {
+    if (s.restore && s.emptyWorkspace && !session.skipped) switchTab()
+    else create()
+  }
   updateTabs()
   updateStatus()
   session.initialized = true
@@ -1350,6 +1426,7 @@ start()
     // inside it. Accept the first keystroke while leaving dialogs alone.
     const primeEditor = () => {
       if (
+        session.active &&
         document.activeElement === document.body &&
         !document.querySelector('dialog[open]') &&
         !session.navigating

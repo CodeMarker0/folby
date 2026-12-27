@@ -18,6 +18,8 @@ After three backticks, type a language such as py and press Tab to complete it. 
 
 Folby follows your system language by default. Choose **Settings → Appearance → Language** to switch to English, Simplified or Traditional Chinese, Japanese, Korean, German, Spanish, French, Brazilian Portuguese or Russian. Changing the language keeps your text and undo history intact. Press F1 to open a guide in the chosen language. Use the command palette to open the corresponding sample folder. Samples are editable. Save personal work in a separate folder.
 
+Closing the last tab leaves the window open. Pick a recent document, open a folder or press Ctrl + N to start writing. With session restore enabled, Folby remembers the empty workspace at the next launch.
+
 | Action | Windows and Linux |
 | --- | --- |
 | New document, open, save | Ctrl + N, Ctrl + O, Ctrl + S |

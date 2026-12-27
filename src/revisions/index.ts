@@ -78,6 +78,7 @@ function snippet(title: string, kind: string, source: string, other: string) {
 
 export async function history(session: Session, editor: MarkdownEditor, update: () => void) {
   editor.finishComposition()
+  if (!session.active) return
   const tab = session.active
   const { path, text: current, revision } = tab
   if (!path) {

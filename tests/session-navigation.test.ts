@@ -73,6 +73,111 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+it('closes the last untitled tab without creating a replacement or consuming a number', async () => {
+  const s = make()
+  s.initialized = true
+  const blank = s.create()
+  await s.close()
+  await s.close()
+  expect(s.active).toBeUndefined()
+  expect(s.tabs).toEqual([])
+  expect(s.callbacks.switch).toHaveBeenLastCalledWith(blank)
+  expect(await s.save()).toBe(false)
+  expect(dialog).not.toHaveBeenCalled()
+  await s.remember(true)
+  expect(s.settings).toMatchObject({ emptyWorkspace: true, opened: [], active: '' })
+  expect(s.create().name).toBe('未命名 2')
+  await s.remember(true)
+  expect(s.settings.emptyWorkspace).toBe(false)
+})
+
+it('can quit with zero tabs and persists only the empty workspace', async () => {
+  const s = make()
+  s.initialized = true
+  await s.open(opened[0])
+  await s.close()
+  expect(s.canReopen).toBe(true)
+  expect(await s.quit()).toBe(true)
+  expect(io).toHaveBeenLastCalledWith('save_settings', {
+    settings: expect.objectContaining({ emptyWorkspace: true, active: '', opened: [], positions: [] }),
+  })
+  expect(dialog).not.toHaveBeenCalled()
+})
+
+it('keeps the workspace empty after a cancelled file read and ignores its late result', async () => {
+  const s = make()
+  s.initialized = true
+  s.create()
+  await s.close()
+  const read = hold()
+  io.mockImplementationOnce(() => read.promise)
+  const pending = s.open(opened[0])
+  expect(s.navigating).toBe(true)
+  s.cancelNavigation()
+  read.resolve(file(opened[0]))
+  await pending
+  expect(s.tabs).toEqual([])
+  expect(s.active).toBeUndefined()
+  expect(s.navigating).toBe(false)
+})
+
+it('does not synthesize a blank tab while waking the last deferred document', async () => {
+  const s = make()
+  s.initialized = true
+  await s.open(opened[0])
+  s.defer([opened[1]])
+  const read = hold()
+  io.mockImplementationOnce(() => read.promise)
+  const closing = s.close()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(s.navigating).toBe(true)
+  expect(s.tabs.map((tab) => tab.path)).toEqual([opened[1]])
+  expect(s.active).toBeUndefined()
+  read.resolve(Promise.reject(Error('offline')))
+  await expect(closing).rejects.toThrow('offline')
+  expect(s.tabs[0].deferred).toBe(true)
+  await s.close(s.tabs[0])
+  expect(s.tabs).toEqual([])
+  expect(s.create().name).toBe('未命名')
+})
+
+it('keeps the same blank while a deferred neighbor loads, fails and retries', async () => {
+  const s = make()
+  s.defer([opened[0]])
+  const blank = s.create()
+  const pending = hold()
+  io.mockImplementationOnce(() => pending.promise)
+  const closing = s.close()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(s.navigating).toBe(true)
+  expect(s.active).toBe(blank)
+  pending.resolve(Promise.reject(Error('offline')))
+  await expect(closing).rejects.toThrow('offline')
+  expect(s.active).toBe(blank)
+  expect(s.tabs).toHaveLength(2)
+  expect(s.tabs[0].deferred).toBe(true)
+  await s.close()
+  expect(s.tabs).toEqual([s.active])
+  expect(s.active?.path).toBe(opened[0])
+  expect(s.create().name).toBe('未命名 2')
+})
+
+it('keeps edits made after cancelling the switch to the only deferred neighbor', async () => {
+  const s = make()
+  const blank = s.create()
+  s.defer([opened[0]])
+  const read = hold()
+  io.mockImplementationOnce(() => read.promise)
+  const closing = s.close()
+  s.cancelNavigation()
+  s.edit(blank, '继续写作')
+  read.resolve(file(opened[0]))
+  await closing
+  expect(s.active).toBe(blank)
+  expect(s.active?.text).toBe('继续写作')
+  expect(s.tabs[1].deferred).toBe(true)
+})
+
 it('deduplicates Windows aliases while waking a tab, including the foreground wait', async () => {
   vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32')
   const s = make()
@@ -160,7 +265,7 @@ it('keeps 1.0 tabs covered by the last 24 grants, the open folder or recent entr
   await s.restorePrevious()
   expect(s.settings.opened).toEqual([paths[1], paths[2], paths[4], ...paths.slice(-24)])
   expect(s.settings).toMatchObject({ width: 880, theme: 'dark', goal: 850 })
-  expect(s.active.path).toBe(paths[1])
+  expect(s.active?.path).toBe(paths[1])
   expect(io.mock.calls.filter(([name]) => name === 'read_file')).toEqual([
     ['read_file', { path: paths[1] }],
   ])

@@ -51,6 +51,10 @@ export function dirty(t: Tab) {
   return t.text !== t.saved
 }
 
+function emptyUntitled(t: Tab) {
+  return !t.path && !t.text && !dirty(t) && !t.recovered
+}
+
 function pathKey(path: string) {
   return typeof navigator === 'undefined' || navigator.platform.startsWith('Win')
     ? path.replaceAll('\\', '/').toLowerCase()
@@ -80,7 +84,7 @@ async function settledWithin(task: Promise<unknown>, ms: number) {
 
 export class Session {
   tabs: Tab[] = []
-  active!: Tab
+  active?: Tab
   settings: Settings = { ...defaults }
   initialized = false
   private _closing = false
@@ -141,6 +145,12 @@ export class Session {
   forgetClosed() {
     this.closed = []
   }
+  async clearRecent() {
+    await call('clear_recent')
+    this.forgetClosed()
+    this.callbacks.recentChanged?.()
+    notify(tr('已清除最近打开记录'))
+  }
   async reopen() {
     const path = this.closed.at(-1)
     if (!path) {
@@ -194,6 +204,7 @@ export class Session {
       freeze: (value: boolean) => void
       waiting?: (path: string | null) => void
       files: () => void
+      recentChanged?: () => void
       reload: (t: Tab) => void
     },
   ) {}
@@ -328,6 +339,7 @@ export class Session {
     const store = () => {
       const s = this.settings
       s.initialized = true
+      s.emptyWorkspace = s.restore && this.tabs.length === 0
       const deferredActive = this.skipped && this.find(s.active)?.deferred ? s.active : ''
       s.active = s.restore ? this.active?.path || deferredActive : ''
       const paths = s.restore ? this.tabs.flatMap((t) => (t.path ? [t.path] : [])) : []
@@ -411,7 +423,7 @@ export class Session {
       if (!path || this.find(path) || this.reservedPaths.has(pathKey(path))) continue
       this.tabs.push({ ...this.blank(), path, name: fileName(path), deferred: true })
     }
-    if (this.active) this.callbacks.tabs()
+    if (this.active || this.initialized) this.callbacks.tabs()
     this.remember()
   }
   async restorePrevious() {
@@ -440,7 +452,7 @@ export class Session {
   private async hydrate(tab: Tab, startup = false, current = () => true) {
     const path = tab.path!
     tab.loading = true
-    if (this.active) this.callbacks.tabs()
+    if (this.active || this.initialized) this.callbacks.tabs()
     try {
       const task = this.read(path)
       const file = await (startup ? this.startupRead(task) : task)
@@ -459,9 +471,18 @@ export class Session {
     } finally {
       if (current()) {
         tab.loading = false
-        if (this.active && tab.deferred) this.callbacks.tabs()
+        if ((this.active || this.initialized) && tab.deferred) this.callbacks.tabs()
       }
     }
+  }
+  private canReplaceBlank(t: Tab, target?: Tab) {
+    return (
+      emptyUntitled(t) &&
+      !t.revision &&
+      !t.saving &&
+      !t.busy &&
+      this.tabs.every((tab) => tab === t || tab === target || tab.deferred)
+    )
   }
   async open(path: string, select = true, startup = false): Promise<Tab> {
     const key = pathKey(path)
@@ -472,7 +493,7 @@ export class Session {
       if (select) this.activate(found)
       return found
     }
-    if (select && !startup && this.active) {
+    if (select && !startup && (this.active || this.initialized)) {
       this.foreground = { key, path, ticket }
       this.callbacks.waiting?.(path)
     }
@@ -509,19 +530,11 @@ export class Session {
     if (select && ticket === this.navigation && !this.closing && this.tabs.includes(t)) {
       const lone = this.active
       if (lone && !lone.path && !lone.revision) this.callbacks.beforeLeave?.(lone)
-      if (
-        lone &&
-        !lone.path &&
-        !lone.recovered &&
-        !lone.saving &&
-        !lone.revision &&
-        this.tabs.includes(lone) &&
-        this.tabs.every((tab) => tab === lone || tab === t || tab.deferred)
-      ) {
+      if (lone && this.tabs.includes(lone) && this.canReplaceBlank(lone, t)) {
         this.tabs.splice(this.tabs.indexOf(lone), 1)
       }
       this.activate(t)
-    } else if (this.active) {
+    } else if (this.active || this.initialized) {
       this.callbacks.tabs()
       this.remember()
     }
@@ -585,7 +598,7 @@ export class Session {
     }
   }
   async save(t = this.active, as = false, automatic = false): Promise<boolean> {
-    if (!this.tabs.includes(t)) return false
+    if (!t || !this.tabs.includes(t)) return false
     if (t.deferred && t.path) {
       if (!as) return true
       await this.open(t.path, false)
@@ -717,7 +730,7 @@ export class Session {
     return request
   }
   async reload(t = this.active) {
-    if (!t.path || t.saving || t.busy) return
+    if (!t?.path || t.saving || t.busy) return
     const { path, version, revision } = t
     if (
       dirty(t) &&
@@ -874,8 +887,16 @@ export class Session {
     return 'cancel'
   }
   async close(t = this.active) {
-    if (this.closing || !this.tabs.includes(t)) return
+    if (!t || this.closing || !this.tabs.includes(t)) return
     if (this.active) this.callbacks.beforeLeave?.(this.active)
+    // Keep the existing blank as the fallback. open() will replace it only
+    // after the read succeeds, provided the user hasn't started typing.
+    if (this.tabs.length > 1 && t === this.active && this.canReplaceBlank(t)) {
+      const index = this.tabs.indexOf(t)
+      const next = this.tabs[index + 1] ?? this.tabs[index - 1]
+      if (next?.path) await this.open(next.path)
+      return
+    }
     this.navigation++
     this.stopWaiting()
     this.closing = true
@@ -896,15 +917,15 @@ export class Session {
         this.closed.push(t.path)
       }
       this.tabs.splice(index, 1)
-      if (!this.tabs.length) this.create()
-      else if (this.active === t) {
+      if (this.active === t) {
         const next = this.tabs[Math.min(index, this.tabs.length - 1)]
-        if (next.deferred) {
-          pending = next
-          const fallback = this.tabs.find((tab) => !tab.deferred)
-          if (fallback) this.activate(fallback)
-          else this.create()
-        } else this.activate(next)
+        if (next?.deferred) pending = next
+        const target = pending ? this.tabs.find((tab) => !tab.deferred) : next
+        if (target) this.activate(target)
+        else {
+          this.active = undefined
+          this.callbacks.switch(t)
+        }
       } else this.callbacks.tabs()
       this.remember()
     } finally {

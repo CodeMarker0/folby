@@ -45,6 +45,7 @@ const messages: Record<Problem, string> = {
 }
 export async function inspectDocument(session: Session, editor: MarkdownEditor, initialFiles = false) {
   editor.finishComposition()
+  if (!session.active) return
   const tab = session.active
   const { text, path, revision } = tab
   const current = () =>

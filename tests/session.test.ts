@@ -4,7 +4,7 @@ import { Session, dirty } from '../src/session'
 import { call } from '../src/host'
 import { confirmChoice } from '../src/ui'
 
-vi.mock('../src/host', () => ({ call: vi.fn(), desktop:false }))
+vi.mock('../src/host', () => ({ call: vi.fn(), desktop: false }))
 vi.mock('../src/ui', () => ({
   confirmChoice: vi.fn(),
   notify: vi.fn(),
@@ -38,7 +38,7 @@ function makeSession() {
     reload: vi.fn(),
     freeze: (value) => frozen.push(value),
     switch: () => {
-      show.push(s.active.text)
+      if (s.active) show.push(s.active.text)
     },
   })
   return { s, frozen, show }

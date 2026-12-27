@@ -52,7 +52,8 @@ export const browser: BrowserFeatures = {
     const save = () => {
       if (!session.initialized || session.closing) return
       try {
-        sessionStorage.setItem('folby.activeDraft', session.active.id)
+        if (session.active) sessionStorage.setItem('folby.activeDraft', session.active.id)
+        else sessionStorage.removeItem('folby.activeDraft')
       } catch {}
       run(() => session.flushDrafts())
       run(() => session.remember(true))

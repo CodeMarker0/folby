@@ -746,6 +746,108 @@ main {
   flex: 1;
   position: relative;
 }
+.no-document :is(#toolbar, #page, #status, #actions .export, .outline) {
+  display: none;
+}
+#empty-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  padding: 32px clamp(12px, 5cqw, 36px) 48px;
+}
+.start-panel {
+  width: min(100%, 386px);
+  min-width: 0;
+  margin: auto;
+}
+.start-panel img {
+  display: block;
+  margin: 0 auto;
+}
+.start-panel h1 {
+  margin: 10px 0 26px;
+  text-align: center;
+  font: 650 26px/1.25 var(--font-heading);
+  letter-spacing: -0.035em;
+}
+.start-panel button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 12px;
+  gap: 12px;
+  min-height: 38px;
+  border-radius: 8px;
+}
+.start-panel .start-action {
+  font-size: 14px;
+  color: var(--text);
+  min-height: 42px;
+}
+.start-action svg {
+  color: var(--accent);
+}
+.start-panel :is(kbd, small) {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.start-panel .recent-heading {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  gap: 4px;
+  min-height: 30px;
+  margin: 22px 0 5px;
+}
+.recent-files p {
+  margin: 7px 12px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.recent-file svg {
+  color: var(--muted);
+}
+.start-panel :is(span, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.recent-file small {
+  direction: rtl;
+  max-width: 43%;
+  flex-shrink: 2;
+}
+@container workspace (max-width: 330px) {
+  .start-panel :is(kbd, small) {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  #empty-workspace {
+    padding-block: 12px;
+  }
+  .start-panel img {
+    width: 42px;
+    height: 42px;
+  }
+  .start-panel h1 {
+    margin: 4px 0 12px;
+    font-size: 21px;
+  }
+  .start-panel button {
+    min-height: 31px;
+  }
+  .start-panel .start-action {
+    min-height: 35px;
+  }
+  .start-panel .recent-heading {
+    margin: 10px 0 0;
+  }
+}
 .qy-image[data-qy-src='assets/lake.webp'],
 .qy-image[data-qy-src='插图/湖上.webp'] {
   width: 100%;

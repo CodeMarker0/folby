@@ -140,6 +140,7 @@ export const defaults = {
   positions: [] as StoredPoint[],
   rememberPosition: true,
   active: '',
+  emptyWorkspace: false,
   initialized: false,
 }
 export type Settings = typeof defaults
