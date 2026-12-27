@@ -35,6 +35,7 @@ import {
 import { undoDepth, redoDepth } from '@codemirror/commands'
 import { $, dismiss, el, icon, menu, popup, sep, type Action, type Items } from './ui'
 import type { EditorCommand, MarkdownEditor } from './editor'
+import { isStyle } from './editor/typing'
 
 type Spec = [string, IconNode, string?]
 const specs = {
@@ -147,6 +148,7 @@ export class Format {
         const [name, glyph, keys] = specs[key]
         b = fixedButton(name, glyph, () => this.trigger(key), keys, '', 'fmt-' + key, 17)
         b.dataset.id = key
+        if (isStyle(key)) b.setAttribute('aria-pressed', 'false')
       }
       this.buttons.set(key, b)
       inner.append(b)

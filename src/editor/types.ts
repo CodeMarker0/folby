@@ -57,6 +57,7 @@ export interface EditorOptions {
   /** Delta from the preceding committed text. IME drafts are private to the view. */
   onChange?: (text: string, changes?: ChangeSet) => void
   onSelection?: (selection: EditorSelectionInfo) => void
+  onCellFormat?: () => void
   onLink?: (href: string) => void
   /** Return '' to block an image. No source is loaded without this callback. */
   resolveImage?: (src: string, lifetime: AbortSignal) => string | Promise<string>

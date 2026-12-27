@@ -195,6 +195,7 @@ const editor = new MarkdownEditor($('#page'), {
     statsController.update(false, changes)
     format.update(true)
   },
+  onCellFormat: () => format.update(),
   onSelection: (s) => {
     followReading = false
     side.locate(s.from)

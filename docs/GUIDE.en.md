@@ -20,6 +20,8 @@ Folby follows your system language by default. Choose **Settings → Appearance 
 
 Closing the last tab leaves the window open. Pick a recent document, open a folder or press Ctrl + N to start writing. With session restore enabled, Folby remembers the empty workspace at the next launch.
 
+Choose bold, italic, strikethrough or highlight before typing. You can combine them, toggle them individually or press Esc to clear pending styles. Markdown markers appear when you type. Turning a style off at the end of a span keeps the preceding text intact. Select existing text to change its formatting.
+
 | Action | Windows and Linux |
 | --- | --- |
 | New document, open, save | Ctrl + N, Ctrl + O, Ctrl + S |

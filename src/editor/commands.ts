@@ -9,14 +9,11 @@ import {
 import type { SyntaxNode } from '@lezer/common'
 import type { EditorCommand } from './types'
 import { terminalFence, toggleFence, wrapFence } from './fences'
+import { isStyle, pending, setTyping, styles, type Style } from './typing'
 
 const formats = {
-  bold: ['**', '**', 'StrongEmphasis'],
-  italic: ['*', '*', 'Emphasis'],
-  strike: ['~~', '~~', 'Strikethrough'],
-  highlight: ['==', '==', 'Highlight'],
+  ...styles,
   code: ['`', '`', 'InlineCode'],
-  underline: ['<u>', '</u>', 'Underline'],
   math: ['$', '$', 'InlineMath'],
 }
 
@@ -41,16 +38,17 @@ for (const [name, [, , type]] of Object.entries(formats)) formatMap.set(type, na
 
 export function activeCommands(state: EditorState) {
   const active = new Set<EditorCommand>()
-  const { from, to } = state.selection.main
+  const { from, to, empty } = state.selection.main
   const side = state.doc.lineAt(from).to === from ? -1 : 1
   for (let n: SyntaxNode | null = syntaxTree(state).resolve(from, side); n; n = n.parent) {
     if (n.to < to) continue
     const action = formatMap.get(n.name)
-    if (action) active.add(action)
+    if (action && (!empty || !isStyle(action) || (from > n.from && from < n.to))) active.add(action)
     if (/^(ATX|Setext)Heading/.test(n.name)) active.add(('h' + n.name.slice(-1)) as EditorCommand)
   }
   if (active.has('task')) active.delete('bullet')
   if (active.has('codeBlock') && terminalFence(state)) active.delete('codeBlock')
+  for (const mark of pending(state)) active.add(mark)
   return active
 }
 
@@ -77,7 +75,26 @@ export function replaceSelected(
 function toggleInline(state: EditorState, action: keyof typeof formats): TransactionSpec {
   const { from, to, empty } = state.selection.main
   let [left, right, type] = formats[action]
+  const typing = empty && isStyle(action)
+  const marks = pending(state)
+  if (typing && marks.includes(action))
+    return setTyping(
+      from,
+      marks.filter((mark) => mark !== action),
+    )
+  // Leaving an outer span may cross several closing marks. Carry the
+  // inner styles forward without stripping them from the preceding text.
+  let edge = from
+  const carry: Style[] = []
   for (let node: SyntaxNode | null = syntaxTree(state).resolve(from, 1); node; node = node.parent) {
+    if (typing && node.lastChild?.from === edge && node.from < from) {
+      const mark = formatMap.get(node.name)
+      if (isStyle(mark)) {
+        if (mark === action) return setTyping(node.to, [...marks, ...carry])
+        carry.push(mark)
+        edge = node.to
+      }
+    }
     if (node.name !== type || to > node.to || (empty && from === node.from)) continue
     const begin = node.firstChild?.to ?? node.from + left.length
     const end = node.lastChild?.from ?? node.to - right.length
@@ -94,6 +111,7 @@ function toggleInline(state: EditorState, action: keyof typeof formats): Transac
       userEvent: 'input.format',
     }
   }
+  if (typing) return setTyping(from, [...marks, action])
   if (
     empty &&
     from >= left.length &&
@@ -256,6 +274,7 @@ export function format(
   value?: string,
 ): TransactionSpec | null {
   if (state.readOnly) return null
+  if (state.selection.main.empty && isStyle(action)) return toggleInline(state, action)
   if (['codeBlock', 'mathBlock', 'hr', 'table'].includes(action)) return makeBlock(state, action, value)
   // Format the empty paragraph below a final fence, not the delimiter.
   if (terminalFence(state)) {

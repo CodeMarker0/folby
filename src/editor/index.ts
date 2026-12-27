@@ -26,6 +26,7 @@ import { Compartment, EditorState, Text, findClusterBreak, type Extension } from
 import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { editorShortcut } from './shortcuts'
 import { activeCommands, format, replaceSelected } from './commands'
+import { clearTyping, pending, typing } from './typing'
 import { applyChanges, BodyComposition, imeActive } from './composition'
 import { codeLanguageCompletions } from './code-language-picker'
 import { blockDecorations, explicitCursor, liveMarkdown } from './decorations'
@@ -373,6 +374,7 @@ export class MarkdownEditor {
         layout.of([]),
         EditorView.lineWrapping,
         history(),
+        typing,
         fenceHistory,
         imageInsertion,
         imeActive,
@@ -418,6 +420,14 @@ export class MarkdownEditor {
           },
           { key: 'Delete', run: (view) => eraseImage(view, 1) || eraseFence(view, 1) },
           { key: 'F3', run: findNext, shift: findPrevious, preventDefault: true },
+          {
+            key: 'Escape',
+            run: (view) => {
+              if (!pending(view.state).length) return false
+              view.dispatch({ effects: clearTyping, selection: view.state.selection })
+              return true
+            },
+          },
           { key: 'Escape', run: closeSearchPanel },
           { key: 'Escape', run: previewDiagram },
           { key: 'Tab', run: indentMore, shift: indentLess },
@@ -451,7 +461,7 @@ export class MarkdownEditor {
     return selectionInfo(this.view.state)
   }
   get active() {
-    return activeCommands(this.view.state)
+    return focusedTable(this.view)?.activeFormats() ?? activeCommands(this.view.state)
   }
 
   get composing() {

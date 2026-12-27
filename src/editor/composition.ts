@@ -1,6 +1,7 @@
 import { isolateHistory } from '@codemirror/commands'
 import { StateEffect, StateField, type ChangeSet, type EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
+import { clearTyping, insertedPair, pending as pendingStyles, wrapTyped } from './typing'
 
 const composing = StateEffect.define<boolean>()
 export const imeActive = StateField.define<boolean>({
@@ -132,7 +133,7 @@ export class BodyComposition {
             ? undefined
             : { anchor: from },
         userEvent: 'input.type',
-        effects: composing.of(true),
+        effects: [composing.of(true), clearTyping],
         annotations: isolateHistory.of('before'),
       })
     }
@@ -205,11 +206,11 @@ export class BodyComposition {
 
   private apply(pending: Pending) {
     if (this.pending !== pending) return
-    this.pending = undefined
-    const { edit, before, scroll, changes } = pending
+    const { edit, before, scroll } = pending
     const view = this.view
-    const current = changes ? applyChanges(edit.original, changes) : edit.original
+    let current = pending.changes ? applyChanges(edit.original, pending.changes) : edit.original
     if (edit.shouldRestore(current) || (pending.addedLine && current === edit.original + '\n')) {
+      this.pending = undefined
       // Restore the previous history as well. Cancelling must leave neither
       // an empty undo step nor a redo step which could delete the selection.
       const focused = view.hasFocus
@@ -218,6 +219,29 @@ export class BodyComposition {
       if (focused) view.focus()
       this.completed(edit.original)
     } else {
+      // Let the IME own the unmarked candidate. Wrap just its final insertion
+      // while record() can still combine it with the same change and undo step.
+      const marks = pendingStyles(before)
+      const from = edit.from + Number(pending.addedLine)
+      const to = view.state.selection.main.head
+      if (
+        marks.length &&
+        edit.from === edit.to &&
+        to > from &&
+        current.length - edit.original.length === to - edit.from
+      ) {
+        const wrapped = wrapTyped(marks, current.slice(from, to), from)
+        if (wrapped) {
+          view.dispatch({
+            changes: { from, to, insert: wrapped.insert },
+            selection: { anchor: from + wrapped.cursor },
+            effects: insertedPair.of(wrapped.pair),
+            userEvent: 'input.type.compose',
+          })
+          current = applyChanges(edit.original, pending.changes!)
+        }
+      }
+      this.pending = undefined
       // History otherwise reconstructs the redo caret from the inverse
       // changes. When the pinyin and following prose share a character,
       // that inferred position may be inside the untouched suffix.
@@ -226,7 +250,7 @@ export class BodyComposition {
         effects: composing.of(false),
         annotations: isolateHistory.of('after'),
       })
-      this.completed(current, current !== edit.original ? changes : undefined)
+      this.completed(current, current !== edit.original ? pending.changes : undefined)
     }
   }
 

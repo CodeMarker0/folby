@@ -4,6 +4,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { activeCommands, format, replaceSelected } from '../src/editor/commands'
 import { blockDecorations } from '../src/editor/decorations'
 import { markdownSupport } from '../src/editor/language'
+import { typing } from '../src/editor/typing'
 import { escapeCell, parseRow, parseTable } from '../src/editor/table'
 import { type EditorCommand } from '../src/editor/types'
 
@@ -11,7 +12,7 @@ const state = (doc: string, anchor = 0, head = anchor) =>
   EditorState.create({
     doc,
     selection: { anchor, head },
-    extensions: [markdownSupport, blockDecorations],
+    extensions: [markdownSupport, typing, blockDecorations],
   })
 function apply(s: EditorState, action: EditorCommand, value?: string) {
   const spec = format(s, action, value)!
@@ -20,6 +21,75 @@ function apply(s: EditorState, action: EditorCommand, value?: string) {
 }
 
 describe('inline Markdown commands', () => {
+  const styles = ['bold', 'italic', 'strike', 'highlight'] as const
+  const type = (s: EditorState, text: string) =>
+    s.update({ ...s.replaceSelection(text), userEvent: 'input.type' }).state
+
+  it('switches all 16 combinations independently, in any order, without edits', () => {
+    for (let bits = 0; bits < 16; bits++) {
+      const enabled = styles.filter((_, i) => bits & (1 << i))
+      const base = state('')
+      const armed = enabled.reduce(applyStyle, base)
+      expect(armed.doc).toBe(base.doc)
+      expect(armed.selection.main.head).toBe(0)
+      expect(activeCommands(armed)).toEqual(new Set(enabled))
+      const typed = type(armed, '文字')
+      expect(activeCommands(typed)).toEqual(new Set(enabled))
+      expect(type([...enabled].reverse().reduce(applyStyle, base), '文字').doc.eq(typed.doc)).toBe(true)
+      for (const order of [enabled, [...enabled].reverse()]) {
+        const empty = order.reduce(applyStyle, armed)
+        expect(activeCommands(empty).size).toBe(0)
+        expect(type(empty, '普通').doc.toString()).toBe('普通')
+        let off = typed
+        const remaining = new Set(enabled)
+        for (const style of order) {
+          off = apply(off, style)
+          remaining.delete(style)
+          expect(off.doc.eq(typed.doc)).toBe(true)
+          expect(activeCommands(off)).toEqual(remaining)
+          expect(activeCommands(type(off, '后续'))).toEqual(remaining)
+        }
+        expect(type(off, '普通').doc.toString()).toBe(typed.doc.toString() + '普通')
+      }
+    }
+    function applyStyle(s: EditorState, mark: EditorCommand) {
+      return apply(s, mark)
+    }
+  })
+
+  it('cancels unused styles on movement and Enter without editing surrounding Markdown', () => {
+    const armed = apply(state('甲乙', 1), 'bold')
+    expect(type(armed, '字').doc.toString()).toBe('甲**字**乙')
+    const moved = armed.update({ selection: { anchor: 2 } }).state
+    expect(type(moved, '字').doc.toString()).toBe('甲乙字')
+    const newline = type(armed, '\n')
+    expect(type(newline, '字').doc.toString()).toBe('甲\n字乙')
+    expect(type(type(armed, ' '), '字').doc.toString()).toBe('甲 **字**乙')
+    expect(activeCommands(state('**正文**', 6)).has('bold')).toBe(false)
+    expect(activeCommands(state('**正文**', 0)).has('bold')).toBe(false)
+  })
+
+  it('carries remaining styles when switching off the outside of nested markup', () => {
+    const marked = type(apply(apply(state(''), 'highlight'), 'bold'), '甲')
+    const next = type(apply(marked, 'highlight'), '乙')
+    expect(next.doc.toString()).toBe('==**甲**==**乙**')
+    expect(activeCommands(next)).toEqual(new Set(['bold']))
+  })
+
+  it('never erases user-written delimiters or mistakes typed stars for the opening pair', () => {
+    const backspace = (s: EditorState) => {
+      const head = s.selection.main.head
+      return s.update({
+        changes: { from: head - 1, to: head },
+        selection: { anchor: head - 1 },
+        userEvent: 'delete.backward',
+      }).state
+    }
+    expect(backspace(state('**a**', 3)).doc.toString()).toBe('****')
+    const inserted = type(apply(state(''), 'bold'), 'a**b')
+    expect(backspace(inserted).doc.toString()).toBe('**a****')
+  })
+
   it.each([
     ['bold', '**字**'],
     ['italic', '*字*'],

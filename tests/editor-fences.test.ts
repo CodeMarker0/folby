@@ -3,6 +3,7 @@ import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/
 import { activeCommands, format } from '../src/editor/commands'
 import { completeFence, deleteFence, fencedBlock, fenceHistory, leaveFence } from '../src/editor/fences'
 import { markdownSupport } from '../src/editor/language'
+import { typing } from '../src/editor/typing'
 import { editorOptions } from '../src/editor/types'
 
 function state(doc: string, anchor = 0, head = anchor, source = false, readOnly = false) {
@@ -11,6 +12,7 @@ function state(doc: string, anchor = 0, head = anchor, source = false, readOnly 
     selection: EditorSelection.single(anchor, head),
     extensions: [
       markdownSupport,
+      typing,
       fenceHistory,
       editorOptions.of({ source }),
       EditorState.readOnly.of(readOnly),
@@ -183,8 +185,11 @@ describe('live Markdown code block boundaries', () => {
     const text = '~~~rust\nfn main() {}\n~~~'
     const old = state(text, text.length)
     expect(activeCommands(old).has('codeBlock')).toBe(false)
+    const bold = apply(old, format(old, 'bold'))
+    expect(bold.doc.toString()).toBe(text)
+    const input = bold.update({ ...bold.replaceSelection('字'), userEvent: 'input.type' }).state
+    expect(input.doc.toString()).toBe(text + '\n**字**')
     for (const [command, prefix] of [
-      ['bold', '****'],
       ['h2', '## '],
       ['task', '- [ ] '],
     ] as const) {

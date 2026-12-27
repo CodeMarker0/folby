@@ -5,7 +5,8 @@ import { EditorState, StateEffect } from '@codemirror/state'
 import { WidgetType, type EditorView } from '@codemirror/view'
 import { CodeXml, Columns2, Rows2, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2 } from 'lucide'
 import { iconButton } from './dom'
-import { format } from './commands'
+import { activeCommands, format } from './commands'
+import { clearTyping, isStyle, lastPair, pending, typing } from './typing'
 import { Preedit } from './composition'
 import { isPreedit } from '../keyboard'
 import { editorShortcut } from './shortcuts'
@@ -20,7 +21,7 @@ import {
   markCell,
   showCell,
 } from './table-preview'
-import type { EditorCommand } from './types'
+import { editorOptions, type EditorCommand } from './types'
 import {
   type Axis,
   type Cell,
@@ -63,6 +64,7 @@ class TableView {
   private row = 0
   private column = 0
   private active?: HTMLTextAreaElement
+  private formatted?: EditorState
   private observer?: ResizeObserver
   private inputSpan?: Cell
   private applyingInput = false
@@ -318,6 +320,7 @@ class TableView {
     this.inputSpan = cell
     const value = (cell?.text ?? '').replace(/\\\|/g, '|')
     if (field.value !== value) {
+      this.formatted = undefined
       field.value = value
       this.fit()
     }
@@ -535,23 +538,86 @@ class TableView {
     }
   }
 
+  private cellState(field: HTMLTextAreaElement) {
+    const state = this.formatted
+    const { selectionStart: anchor, selectionEnd: head } = field
+    if (state && state.doc.toString() === field.value) {
+      if (state.selection.main.from === anchor && state.selection.main.to === head) return state
+      return (this.formatted = state.update({ selection: { anchor, head } }).state)
+    }
+    return (this.formatted = EditorState.create({
+      doc: field.value,
+      selection: { anchor, head },
+      extensions: [markdownSupport, typing],
+    }))
+  }
+
+  activeFormats() {
+    const active = new Set<EditorCommand>(['table'])
+    const field = this.active
+    if (field && !this.preedit && (this.formatted || /[*_~=<`$[]/.test(field.value))) {
+      for (const mark of activeCommands(this.cellState(field))) {
+        if (isStyle(mark) || mark === 'link' || mark === 'code' || mark === 'math') active.add(mark)
+      }
+    }
+    return active
+  }
+
+  private updateFormat() {
+    this.view.state.facet(editorOptions).onCellFormat?.()
+  }
+
+  // The textarea owns native input. Replay a simple insertion or backspace
+  // through the same formatting rules after any IME composition has finished.
+  private styleCellInput(field: HTMLTextAreaElement) {
+    const state = this.formatted
+    this.formatted = undefined
+    if (!state || (!pending(state).length && !state.field(lastPair))) return
+    const { head, empty } = state.selection.main
+    const end = field.selectionStart
+    if (
+      !empty ||
+      end !== field.selectionEnd ||
+      end === head ||
+      end - head !== field.value.length - state.doc.length
+    )
+      return
+    const from = Math.min(head, end)
+    const insert = field.value.slice(from, end)
+    if (
+      state.sliceDoc(0, from) !== field.value.slice(0, from) ||
+      state.sliceDoc(head) !== field.value.slice(end)
+    )
+      return
+    const next = state.update({
+      changes: { from, to: head, insert },
+      selection: { anchor: end },
+      userEvent: end > head ? 'input.type' : 'delete.backward',
+    }).state
+    this.formatted = next
+    if (field.value !== next.doc.toString()) {
+      field.value = next.doc.toString()
+      field.setSelectionRange(next.selection.main.head, next.selection.main.head)
+      this.fit()
+    }
+  }
+
   formatCell(action: EditorCommand, value?: string) {
     const field = this.active
     if (!field || this.view.state.readOnly) return false
     if (action === 'mathBlock') action = 'math'
     if (!['bold', 'italic', 'strike', 'highlight', 'underline', 'code', 'link', 'math'].includes(action))
       return false
-    const state = EditorState.create({
-      doc: field.value,
-      selection: { anchor: field.selectionStart ?? 0, head: field.selectionEnd ?? 0 },
-      extensions: [markdownSupport],
-    })
+    const state = this.cellState(field)
     const change = format(state, action, value)
     if (!change) return false
-    const next = state.update(change).state
-    field.value = next.doc.toString()
-    field.dispatchEvent(new Event('input', { bubbles: true }))
+    const next = (this.formatted = state.update(change).state)
+    if (next.doc !== state.doc) {
+      field.value = next.doc.toString()
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    }
     field.setSelectionRange(next.selection.main.from, next.selection.main.to)
+    this.updateFormat()
     return true
   }
 
@@ -639,6 +705,7 @@ class TableView {
     this.inputSpan = this.model.rows[r][c]
     const change = (native = false) => {
       if (this.active !== field) return
+      this.styleCellInput(field)
       const text = escapeCell(field.value)
       const current = this.inputSpan
       this.applyingInput = true
@@ -711,11 +778,16 @@ class TableView {
       else change(input.inputType === 'insertFromPaste')
     }
     field.onkeydown = (event) => this.key(event)
+    field.onselectionchange = () => {
+      if (!this.preedit && this.active === field) this.updateFormat()
+    }
     field.onblur = () => {
       if (this.active !== field) return
       finish()
       this.disconnect()
       this.active = undefined
+      this.formatted = undefined
+      this.updateFormat()
       this.inputSpan = undefined
       this.preview(el, this.model.rows[r]?.[c])
       this.fitColumnsIfReady()
@@ -725,6 +797,7 @@ class TableView {
     clearTablePreviews(el)
     el.replaceChildren(field)
     this.active = field
+    if (pending(state).length) this.view.dispatch({ effects: clearTyping })
     if (!CSS.supports('field-sizing', 'content')) {
       let width = 0
       this.observer = new ResizeObserver(([entry]) => {
@@ -739,6 +812,7 @@ class TableView {
     field.focus({ preventScroll: true })
     if (selection) field.setSelectionRange(...selection)
     else field.select()
+    this.updateFormat()
     if (field.clientHeight < this.view.scrollDOM.clientHeight)
       field.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     this.view.requestMeasure()

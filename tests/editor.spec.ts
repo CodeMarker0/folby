@@ -214,6 +214,29 @@ test('heading navigation, nested lists, empty task and code fence continuation',
   expect(await source(page)).toBe('- [ ] 睡觉\n```js\nconst x = 1\n```\n')
 })
 
+test('combined styles only wrap committed IME text, cancel safely and undo in one step', async ({
+  page,
+}) => {
+  await start(page, '')
+  await setText(page, '')
+  await watchDeltas(page)
+  const ime = await preedit(page)
+  await page.keyboard.press('Control+b')
+  await page.keyboard.press('Control+i')
+  await ime.candidate('ni')
+  await ime.candidate('')
+  expect(await source(page)).toBe('')
+  expect(await ime.events()).toEqual([])
+  await ime.candidate('ni')
+  await ime.commit('你好')
+  expect(await source(page)).toBe('***你好***')
+  expect(await ime.events()).toEqual(['***你好***'])
+  await page.keyboard.press('Control+z')
+  expect(await source(page)).toBe('')
+  await page.keyboard.press('Control+y')
+  expect(await source(page)).toBe('***你好***')
+})
+
 test('IME composition remains intact inside a formatting pair', async ({ page }) => {
   await start(page, '')
   await setText(page, '稿件')
