@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 import { resolve, dirname, relative } from 'node:path'
 import { defineConfig, normalizePath, type Connect, type UserConfig } from 'vite'
 import { changelog } from './changelog.ts'
-import { languages } from './lang.ts'
 import sharp from 'sharp'
 import { routes, pageTitle, render, type Route } from './site/render.ts'
 import { copy } from './site/content.ts'
@@ -33,20 +32,6 @@ async function prepare() {
     '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
       routes.map((route) => '<url><loc>' + origin + route + '</loc></url>').join('') +
       '</urlset>',
-  )
-  await Promise.all(
-    Object.keys(languages).flatMap((lang) =>
-      ['diagram', 'revisions', 'bundle', 'preflight'].map((name) =>
-        sharp(
-          resolve(
-            project,
-            'docs/screenshots/windows-' + (lang === 'zh' ? '' : lang + '-') + name + '.png',
-          ),
-        )
-          .webp({ quality: 89 })
-          .toFile(resolve(publicDir, 'preview-' + lang + '-' + name + '.webp')),
-      ),
-    ),
   )
   await sharp(resolve(root, 'static/editor-en-light.webp'))
     .resize(1200, 630, { fit: 'contain', background: '#faf8f4' })

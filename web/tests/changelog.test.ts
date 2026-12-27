@@ -2,8 +2,24 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { changelog } from '../changelog'
 import { repository } from '../release'
+import { languages, localizedFile } from '../lang'
 
 const read = (file: string) => readFileSync(file, 'utf8')
+
+test('the website links to a complete set of localized documents and static screenshots', () => {
+  for (const language of Object.keys(languages) as (keyof typeof languages)[]) {
+    for (const name of ['PRIVACY', 'CHANGELOG'] as const)
+      expect(read(localizedFile(name, language))).toContain('# Folby')
+    for (const name of ['source', 'focus', 'diagram', 'revisions', 'table', 'preflight', 'bundle']) {
+      const path = 'web/static/preview-' + language + '-' + name + '.webp'
+      expect(readFileSync(path).subarray(8, 12).toString(), path).toBe('WEBP')
+    }
+  }
+  for (const file of ['README.md', 'README.zh-CN.md']) {
+    const screenshot = read(file).match(/!\[.*?\]\(([^)]+)\)/)![1]
+    expect(readFileSync(screenshot).byteLength).toBeGreaterThan(0)
+  }
+})
 
 test('every translation covers the same release history, with English in the static page', () => {
   const output = changelog(read)

@@ -6,7 +6,7 @@ Folby is a free, local-first Markdown editor for Windows, macOS and Linux. Write
 
 [Website](https://folby.byterunning.cn/) · [Try in your browser](https://folby.byterunning.cn/play) · [**Download Folby**](https://folby.byterunning.cn/download) · [User guide](docs/GUIDE.en.md) · [Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/CodeMarker0/folby/releases/latest)
 
-![Editing Morning Lake in Folby on Windows](docs/screenshots/windows-en-light.png)
+![Editing Morning Lake in Folby on Windows](web/static/editor-en-light.webp)
 
 ## Get started
 
