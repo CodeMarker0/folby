@@ -16,6 +16,18 @@ export const copy = {
     cta: 'Download free',
     release: 'What’s new',
     alt: 'Folby editor with the Morning Lake notebook, formatting tools and document outline',
+    highlights: [
+      ['Live editing', 'Write in live preview and switch to Markdown source without losing your place.'],
+      [
+        'Move columns',
+        'Drag a column by its handle. Its heading, alignment and contents move together.',
+      ],
+      ['Check links', 'Catch missing images and broken heading links before you share your work.'],
+      [
+        'Bundle images',
+        'Send one ZIP with your Markdown and local images. The original files stay put.',
+      ],
+    ],
     featureTitle: 'From first line to final draft.',
     steps: [
       [
@@ -47,7 +59,9 @@ export const copy = {
     fallback: 'GitHub is unavailable. Showing the last verified release.',
     all: 'All releases',
     checking: 'Checking GitHub…',
-    notes: 'Release notes from the repository, in their original language.',
+    notes: 'New features, fixes and changes in each release.',
+    copyHash: 'Copy SHA-256',
+    license: 'MIT License',
     more: 'View on GitHub',
     guide: 'Writing guide',
     start: 'Start in your browser',
@@ -89,6 +103,12 @@ export const copy = {
     cta: '免费下载',
     release: '查看更新',
     alt: 'Folby 编辑器中的《湖上清晨》、格式工具栏与文档大纲',
+    highlights: [
+      ['实时排版', '边写边看排版，切换到 Markdown 源码，光标和阅读位置都留在原处。'],
+      ['拖动表格', '拖动手柄调整行列顺序，列名、对齐方式和内容一起移动。'],
+      ['发稿检查', '分享前找出缺失的图片和失效的标题链接，点击结果就能回到原文。'],
+      ['连图打包', '把 Markdown 和本地配图放进一个 ZIP，解压即可阅读，原始文件保持不变。'],
+    ],
     featureTitle: '从第一行，到最后一稿。',
     steps: [
       [
@@ -114,7 +134,9 @@ export const copy = {
     fallback: '暂时无法连接 GitHub，以下为最近核验过的正式版。',
     all: '所有版本',
     checking: '正在查询 GitHub…',
-    notes: '来自仓库 CHANGELOG.md 的更新记录。',
+    notes: '查看每个版本的新功能、改进和问题修复。',
+    copyHash: '复制 SHA-256',
+    license: 'MIT 许可证',
     more: '在 GitHub 查看',
     guide: '写作指南',
     start: '从浏览器开始',
@@ -148,6 +170,12 @@ export const copy = {
     cta: '無料ダウンロード',
     release: '新着情報',
     alt: '湖の朝のノート、書式ツール、アウトラインを表示した Folby',
+    highlights: [
+      ['ライブ編集', '書きながら仕上がりを確認し、同じ位置で Markdown ソースの編集に切り替えられます。'],
+      ['表の並べ替え', 'ハンドルをドラッグすると、列の見出し、配置、内容をまとめて移動できます。'],
+      ['公開前確認', '共有する前に見つからない画像やリンク切れを確認し、該当箇所に移動できます。'],
+      ['画像も同梱', 'Markdown とローカル画像を ZIP にまとめます。元のファイルはそのまま残ります。'],
+    ],
     featureTitle: '最初の一行から、最後の一稿まで。',
     steps: [
       [
@@ -173,7 +201,9 @@ export const copy = {
     fallback: 'GitHub に接続できないため、最後に確認したリリースを表示しています。',
     all: 'すべてのリリース',
     checking: 'GitHub を確認中…',
-    notes: 'リポジトリの変更履歴を原文で表示します。',
+    notes: '各バージョンの新機能、改善点、修正内容を紹介します。',
+    copyHash: 'SHA-256 をコピー',
+    license: 'MIT ライセンス',
     more: 'GitHub で見る',
     guide: '執筆ガイド',
     start: 'ブラウザで始める',

@@ -2,12 +2,13 @@ import { readFileSync, writeFileSync, cpSync, mkdirSync, copyFileSync } from 'no
 import { fileURLToPath } from 'node:url'
 import { resolve, dirname, relative } from 'node:path'
 import { defineConfig, normalizePath, type Connect, type UserConfig } from 'vite'
-import MarkdownIt from 'markdown-it'
+import { changelog } from './changelog.ts'
+import { languages } from './lang.ts'
 import sharp from 'sharp'
 import { routes, pageTitle, render, type Route } from './site/render.ts'
 import { copy } from './site/content.ts'
 import { ridges } from './site/ridges.ts'
-import { fetchRelease, repository, type Release } from './release.ts'
+import { fetchRelease, type Release } from './release.ts'
 import snapshot from './snapshot.json' with { type: 'json' }
 const root = dirname(fileURLToPath(import.meta.url))
 const project = resolve(root, '..')
@@ -34,10 +35,17 @@ async function prepare() {
       '</urlset>',
   )
   await Promise.all(
-    ['diagram', 'revisions'].map((name) =>
-      sharp(resolve(project, 'docs/screenshots/windows-' + name + '.png'))
-        .webp({ quality: 89 })
-        .toFile(resolve(publicDir, 'preview-' + name + '.webp')),
+    Object.keys(languages).flatMap((lang) =>
+      ['diagram', 'revisions', 'bundle', 'preflight'].map((name) =>
+        sharp(
+          resolve(
+            project,
+            'docs/screenshots/windows-' + (lang === 'zh' ? '' : lang + '-') + name + '.png',
+          ),
+        )
+          .webp({ quality: 89 })
+          .toFile(resolve(publicDir, 'preview-' + lang + '-' + name + '.webp')),
+      ),
     ),
   )
   await sharp(resolve(root, 'static/editor-en-light.webp'))
@@ -52,22 +60,7 @@ function htmlPage(template: string, route: Route, release: Release) {
     .replaceAll('&', '&amp;')
     .replaceAll('"', '&quot;')
     .replaceAll('<', '&lt;')
-  let content = render(route, 'en', release)
-  if (route === '/changelog') {
-    const markdown = new MarkdownIt({ html: false, linkify: false })
-    markdown.renderer.rules.link_open = (tokens, i, options, _env, renderer) => {
-      const href = String(tokens[i].attrGet('href') ?? '')
-      if (href && !/^(?:[a-z][a-z0-9+.-]*:|[\/#])/i.test(href)) {
-        tokens[i].attrSet('href', repository + '/blob/master/' + href.replace(/^\.\//, ''))
-      }
-      return renderer.renderToken(tokens, i, options)
-    }
-    const notes = markdown.render(read('CHANGELOG.md').replace(/^# .+\r?\n/, ''))
-    content = content.replace(
-      '<div id="changes" lang="zh-CN"></div>',
-      () => '<div id="changes" lang="zh-CN">' + notes + '</div>',
-    )
-  }
+  const content = render(route, 'en', release, route === '/changelog' ? changelog(read) : '')
   return template
     .replace(
       '<!--metadata-->',
@@ -154,7 +147,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
               const body = read('index.html').split('<body>')[1].split('<script')[0]
               return html.replace('<!--editor-->', () => body)
             }
-            if (command === 'serve') {
+            if (command === 'serve' && html.includes('<!--content-->')) {
               const path = (ctx.originalUrl ?? ctx.path).split('?')[0].replace(/\/$/, '')
               return htmlPage(html, routes.find((route) => route === path) ?? '/', release)
             }
@@ -194,7 +187,11 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
       cssCodeSplit: true,
       reportCompressedSize: false,
       rolldownOptions: {
-        input: { site: resolve(root, 'index.html'), play: resolve(root, 'play.html') },
+        input: {
+          site: resolve(root, 'index.html'),
+          play: resolve(root, 'play.html'),
+          missing: resolve(root, '404.html'),
+        },
       },
     },
   }

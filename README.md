@@ -1,74 +1,74 @@
 # Folby
 
-**写好一篇，连图交稿。** Folby 是一款本地优先的桌面 Markdown 编辑器，用 Rust、Tauri 和 CodeMirror 构建。无需注册，文稿、草稿与历史保存在自己的设备上。
+**English** · [简体中文](README.zh-CN.md) · [日本語ガイド](docs/GUIDE.ja.md)
 
-[官网](https://folby.byterunning.cn/) · [在线体验](https://folby.byterunning.cn/play) · [**下载正式版**](https://github.com/CodeMarker0/folby/releases/latest) · [简体中文](docs/GUIDE.md) · [English](docs/GUIDE.en.md) · [日本語](docs/GUIDE.ja.md) · [更新记录](CHANGELOG.md)
+Folby is a free, local-first Markdown editor for Windows, macOS and Linux. Write in live preview, switch to source without losing your place, and share a document with its images in one ZIP. Your files, drafts and history stay on your device. No account required.
 
-![Folby 在 Windows 上编辑含插图的 Markdown 文章](docs/screenshots/windows-light.png)
+[Website](https://folby.byterunning.cn/) · [Try in your browser](https://folby.byterunning.cn/play) · [**Download Folby**](https://folby.byterunning.cn/download) · [User guide](docs/GUIDE.en.md) · [Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/CodeMarker0/folby/releases/latest)
 
-本地运行官网与浏览器编辑器请使用 `npm run dev:web`。独立构建、数据存储和 Cloudflare Pages 配置见[网站开发与部署](docs/WEB.md)。
+![Editing Morning Lake in Folby on Windows](docs/screenshots/windows-en-light.png)
 
-## 免费下载
+## Get started
 
-[GitHub Releases](https://github.com/CodeMarker0/folby/releases) 提供 Windows 安装包和便携版、Linux amd64 deb 以及 macOS 通用包。Intel 和 AMD 电脑请选 **x64**，搭载骁龙等 Arm 处理器的 Windows 电脑请选 **ARM64**。带有 **Pre-release** 标签的版本适合测试，请备份重要文稿。Windows 文件目前**未做 Authenticode 发布者签名**，macOS 构建未通过 Developer ID 签名与公证。请在发布页核对 SHA-256，Windows 可以使用 `Get-FileHash -Algorithm SHA256 文件名`。
+Choose the Windows installer or portable ZIP for **x64** (Intel and AMD) or **ARM64** (Windows on Arm). The macOS disk image supports Apple silicon and Intel. Linux builds are available as amd64 Debian packages.
 
-**升级前**请另存重要文稿和草稿。1.1.4 及更早版本的设置、草稿和历史不会自动迁移。安装、升级与卸载详见[使用手册](docs/GUIDE.md)。
+Windows downloads have no Authenticode publisher signature. The macOS app has no Developer ID signature or notarization. Compare your download with the SHA-256 list on the [release page](https://github.com/CodeMarker0/folby/releases/latest). In PowerShell, run `Get-FileHash -Algorithm SHA256 <file>`.
 
-界面默认跟随系统语言，可在 **偏好设置 → 外观 → 界面语言** 切换。内置简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Português (Brasil) 和 Русский。
+Before upgrading, save important drafts as files. Settings, drafts and history from versions up to 1.1.4 do not migrate automatically. See the [installation and update guide](docs/GUIDE.en.md).
 
-## 写作与交稿
+Folby follows the system language by default. Choose **Settings → Appearance → Language** to switch between English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, Spanish, French, Brazilian Portuguese and Russian.
 
-- 实时排版和源码模式共享选区与撤销历史。大纲可以折叠、定位和移动整个章节。
-- 版本历史支持逐段对比，勾选需要找回的内容，其他修改留在原处。
-- 发稿检查定位丢失的插图、失效的标题链接、未闭合的代码围栏和无法渲染的图表。
-- 连图打包将文稿和可用的本地配图放进一个 ZIP，仅调整副本的图片路径。
-- 拖动表格行列即可调整顺序，列对齐、图片和公式随内容移动。图片也可以在正文和表格之间拖放。
-- 表格支持粘贴图片、编辑公式和跳转脚注。代码块显示行号，支持语法高亮和离线 Mermaid 预览。
-- 公网 HTTPS 图片靠近屏幕时自动加载，可在偏好设置中关闭。右键本地图片可上传到 PicGo 或 HTTPS 图床。
-- 支持导出独立 HTML 和打印。
+## Write and share
 
-首次打开可按 F1 阅读内置指南。按 `Ctrl + /` 切换源码模式。在实时排版模式下输入 `| 名称 | 说明 |` 后按 Enter 建表。在空行输入 `/` 插入内容块，按 `Ctrl + Shift + P` 打开命令面板，按 `Ctrl + Shift + J` 检查文稿。macOS 上大部分快捷键使用 ⌘ 替代 Ctrl。
+- **Edit in place.** Press `Ctrl + /` to switch between live preview and source. Both views share selection and undo history. Fold sections in the outline or move them as a unit.
+- **Style as you type.** Combine bold, italic, strikethrough and highlight before typing. Folby waits for committed text before inserting Markdown markers.
+- **Work with tables.** Type `| Name | Notes |` and press Enter. Drag rows and columns to reorder them. Alignment, images and equations move with the content. Drag images between prose and cells.
+- **Write code and diagrams.** Search for a language after typing three backticks, or press `Alt + ↓` inside a code block. Review numbered lines and preview Mermaid diagrams offline.
+- **Recover a passage.** Compare saved versions and restore individual sections without losing more recent changes elsewhere.
+- **Check before sharing.** Press `Ctrl + Shift + J` to find missing images, broken heading links, unclosed fences and diagram errors. Bundle Markdown and local images in one ZIP. Only the copy gets new image paths.
+- **Export and print.** Create standalone HTML, use the system print dialog or export a PDF on Windows without browser headers or footers.
 
-输入三个反引号后继续输入语言名，或在代码块内按 `Alt + ↓` 搜索语法。使用方向键选择，按 Enter 确认。Windows 版的“导出 PDF”用正文标题命名，不添加浏览器页眉页脚。
+Public HTTPS images load automatically near the viewport. Turn this off in **Settings → Image** before opening untrusted files. Right-click a local image to upload it to PicGo or an HTTPS image host you configure.
 
-## 从源码运行
+Press F1 for the built-in guide, type `/` on an empty line to insert a block, or use `Ctrl + Shift + P` for the command palette. Most shortcuts use ⌘ on macOS. Closing the last tab leaves an empty workspace with your recent documents.
 
-准备 Git、Node.js 24、npm、稳定版 Rust 和 [Tauri 的平台构建依赖](https://v2.tauri.app/start/prerequisites/)。在仓库根目录执行以下命令。
+## Run from source
+
+Install Git, Node.js 24, npm, stable Rust and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/). Run these commands from the repository root.
 
 ```sh
 npm ci
 npm run desktop
 ```
 
-单独启动 `npm run dev` 使用仅供开发的内存文件系统，刷新网页会清空模拟文稿。需要读写真实文件时请启动桌面程序。
+Use `npm run dev:web` for the website and browser playground. The playground stores its notebook in IndexedDB. The separate `npm run dev` command starts the desktop UI with an in-memory development filesystem that resets on reload.
 
-| 平台 | 构建方式 |
+| Target | Build |
 | --- | --- |
-| Windows x64 / ARM64 | 在相应架构的 Windows 上安装原生 Rust MSVC 工具链、Visual Studio C++ 桌面工具、Windows SDK 和 WebView2，运行 `npm run package`。安装程序输出到 `src-tauri/target/release/bundle/nsis/`。 |
-| Microsoft Store x64 | 在 Windows 上使用 [MSIX 构建说明](docs/STORE.md)。商店版单独保存应用数据，由商店管理更新。 |
-| Linux x86-64 | 安装 GTK 3、WebKitGTK 4.1 等依赖，使用 `python3 scripts/linux/build.py` 生成 deb 包，详见 [Linux 说明](docs/LINUX.md)。 |
-| macOS 13.3+ | 安装 Xcode 命令行工具，在 Mac 上执行 `npx tauri build --bundles app,dmg`。签名、公证和实机验证需要单独完成。 |
+| Windows x64 or ARM64 | Use native Rust MSVC, Visual Studio C++ desktop tools, Windows SDK and WebView2. Run `npm run package`. Look in `src-tauri/target/release/bundle/nsis/`. |
+| Microsoft Store x64 | Follow the [MSIX instructions](docs/STORE.md) on Windows. This edition uses a separate profile and Store-managed updates. |
+| Linux x86-64 | Install GTK 3, WebKitGTK 4.1 and the [Linux build dependencies](docs/LINUX.md). Run `python3 scripts/linux/build.py`. |
+| macOS 13.3+ | Install Xcode Command Line Tools and run `npx tauri build --bundles app,dmg` on a Mac. Signing, notarization and device testing are separate steps. |
 
-Windows 也可通过 GNU 工具链构建。安装 `stable-x86_64-pc-windows-gnu` 并把 WinLibs 的 x64 UCRT 编译器解压到 `.dev/mingw64/`，使 `.dev/mingw64/bin/gcc.exe` 存在。执行 `.\scripts\with-gnu.ps1 package`。便携运行时需保留配套的 WebView2 加载器。
+For a Windows GNU build, install `stable-x86_64-pc-windows-gnu`, unpack WinLibs x64 UCRT so that `.dev/mingw64/bin/gcc.exe` exists, then run `.\scripts\with-gnu.ps1 package`. Keep the matching WebView2 loader with portable builds.
 
-## 参与开发
+## Contributing
 
-- `src/editor/` 负责 Markdown 编辑、视口渲染、表格与输入法。
-- `src-tauri/src/` 负责文件授权、原子保存、草稿、备份、图片和系统集成。
-- `src/session.ts` 管理标签、切换和并发保存。文稿统计和大纲计算在 `src/analysis.ts`。
-- `src/preflight/`、`src/publish/` 与 `src/revisions/` 分别处理发稿检查、导出和版本比较。
+Folby uses Rust, Tauri and CodeMirror. The editor, live rendering, tables and IME handling live in `src/editor/`. Native file access, atomic saves, recovery, image handling and OS integration live in `src-tauri/src/`. Tab state and concurrent saves are in `src/session.ts`. Document statistics and the outline come from `src/analysis.ts`.
 
-贡献前请阅读[测试指南](docs/TESTING.md)。[桌面构建工作流](.github/workflows/desktop.yml)用于在三个平台验证并打包。提交问题时请附上系统、应用版本、最小复现文稿和预期结果，移除私人路径、原图及访问令牌。
+See `src/preflight/`, `src/publish/` and `src/revisions/` for document checks, export and revision comparison. Run `npm test` and `npm run test:web` for unit tests. The [testing guide](docs/TESTING.md), [web deployment guide](docs/WEB.md) and [desktop workflow](.github/workflows/desktop.yml) cover integration and packaging.
+
+When [reporting a bug](https://github.com/CodeMarker0/folby/issues), include your OS, Folby version, a minimal example and the expected behavior. Remove private paths, personal images and access tokens.
 
 ## Code signing policy
 
-发布构建由 [GitHub Actions](.github/workflows/release.yml) 从本仓库的版本标签生成。提交、合并审核和发布批准由项目维护者 [@CodeMarker0](https://github.com/CodeMarker0) 负责。外部贡献需要审核，只有维护者可批准发布。项目采用 MIT 许可，公开源码和构建步骤。
+[GitHub Actions](.github/workflows/release.yml) builds releases from version tags in this public repository. The maintainer, [@CodeMarker0](https://github.com/CodeMarker0), reviews external contributions, manages merges and approves releases. Only the maintainer can approve a release.
 
-- 当前 Windows 版本没有发布者签名，尚未获 SignPath Foundation 批准或签名。
-- 发布页提供 SHA-256。自动更新使用独立的 Tauri 更新密钥，客户端校验下载内容和签名绑定的版本。测试版不会推送到正式更新通道。
-- [Privacy policy · 隐私政策](PRIVACY.md) 说明本地存储、图片传输和更新检查。在“偏好设置 → 存储”可关闭默认开启的自动更新。手动检查位于“关于 Folby”。
-- [发布与复测](docs/RELEASING.md) 说明跨平台工作流、密钥管理和安装测试。
+- Windows packages currently have no publisher signature. SignPath Foundation has not approved or signed these builds.
+- Each release includes SHA-256 checksums. A separate Tauri update key signs downloads for the desktop updater. Clients check the signature and its bound version. Prereleases stay off the stable update channel.
+- The [privacy policy](PRIVACY.md) describes local storage, image requests and update checks. Automatic checks are enabled by default and can be disabled under **Settings → Storage**. To check manually, open **About Folby**.
+- The [release guide](docs/RELEASING.md) covers cross-platform builds, key management and installation tests.
 
-## 许可
+## License
 
-Folby 源码使用 [MIT 许可证](LICENSE)。第三方组件和字体的许可见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。标志及示例插图的来源见[视觉资产说明](docs/ARTWORK.md)。
+Folby is available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.txt) for components and fonts, and [artwork credits](docs/ARTWORK.md) for the logo and illustrations.

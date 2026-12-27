@@ -225,6 +225,7 @@ nav [aria-current] {
   text-align: center;
   position: relative;
   isolation: isolate;
+  background: var(--paper);
   overflow: clip;
   padding: clamp(60px, 5.35vw, 94px) 0 65px;
 }
@@ -287,7 +288,40 @@ h1 {
   font-weight: 650;
 }
 .intro h1 {
-  margin: 24px 0 18px;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 24px auto 18px;
+}
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .intro h1::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset: 0 auto auto 0;
+    width: 1.06em;
+    height: 1.06em;
+    border-radius: 50%;
+    background: white;
+    mix-blend-mode: difference;
+    translate: calc(var(--pointer-x, 0px) - 50%) calc(var(--pointer-y, 0px) - 50%);
+    scale: 0.55;
+    opacity: 0;
+    transition:
+      opacity 140ms,
+      scale 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .intro h1.lit::after {
+    opacity: 1;
+    scale: 1;
+  }
+  @supports (backdrop-filter: invert(1)) {
+    .intro h1::after {
+      mix-blend-mode: normal;
+      background: color-mix(in srgb, var(--ink) 9%, transparent);
+      backdrop-filter: grayscale(1) contrast(3) invert(1) sepia(0.14);
+    }
+  }
 }
 h1 em {
   font-family: Georgia, 'Times New Roman', serif;
@@ -316,7 +350,7 @@ h1 em {
 }
 :lang(zh-CN) .intro h1,
 :lang(ja) .intro h1 {
-  margin: 31px 0 23px;
+  margin: 31px auto 23px;
 }
 .intro p,
 .closing p,
@@ -373,11 +407,54 @@ h1 em {
 .button:active {
   transform: translateY(0);
 }
+.showcase {
+  display: flex;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: clamp(36px, 3vw, 48px) auto 0;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.2vw, 35px);
+}
+.showcase button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: relative;
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 560;
+}
+.showcase button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transition: transform 220ms ease;
+}
+.showcase button[aria-pressed='true'],
+.showcase button:hover {
+  color: var(--accent);
+}
+.showcase button[aria-pressed='true']::after {
+  transform: scaleX(1);
+}
+#preview-caption {
+  margin: 14px auto 24px;
+  max-width: min(90%, 54em);
+  color: var(--muted);
+  text-wrap: balance;
+  font-size: 15px;
+  line-height: 1.6;
+}
 .screen {
   display: block;
   position: relative;
   width: min(1020px, 79vw);
-  margin: clamp(52px, 4.25vw, 79px) auto 0;
+  margin: 0 auto;
   background: var(--card);
   border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--line) 95%, var(--muted));
@@ -769,7 +846,7 @@ footer.container span {
   }
   .intro h1 {
     font-size: clamp(52px, 12.5vw, 73px);
-    margin: 20px 0 16px;
+    margin: 20px auto 16px;
     line-height: 1.03;
   }
   .intro h1 em {
@@ -780,7 +857,7 @@ footer.container span {
   :lang(ja) .intro h1 {
     font-size: clamp(43px, 11vw, 64px);
     line-height: 1.19;
-    margin: 20px 0;
+    margin: 20px auto;
   }
   .intro p {
     font-size: 16px;
@@ -800,8 +877,28 @@ footer.container span {
     min-width: 0;
     gap: 7px;
   }
+  .showcase {
+    width: 94%;
+    gap: 2px;
+    margin: 29px auto 0;
+  }
+  .showcase button {
+    flex: 1;
+    flex-direction: column;
+    line-height: 1.3;
+    gap: 6px;
+    font-size: 12px;
+    padding: 7px 1px;
+    text-wrap: balance;
+  }
+  .showcase button::after {
+    inset-inline: 20%;
+  }
+  #preview-caption {
+    font-size: 14px;
+    margin: 13px auto 18px;
+  }
   .screen {
-    margin-top: 48px;
     width: 92%;
     box-shadow:
       0 0 0 4px #92816d17,

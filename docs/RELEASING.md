@@ -2,6 +2,8 @@
 
 ## 触发构建
 
+先在仓库根目录的 `CHANGELOG.md`（英文）、`CHANGELOG.zh-CN.md` 和 `CHANGELOG.ja.md` 增加相同版本号与日期的记录。每版使用二级标题，版本号放在首位。GitHub Release 从英文版提取本版内容。官网按语言展示完整记录，构建时检查三种语言的版本顺序和日期。
+
 推送到本仓库的版本标签触发 [Release Folby](../.github/workflows/release.yml)。标签必须指向 master 的提交，格式为 `v1.2.3` 或 `1.2.3`。测试标签支持 `-alpha.1`、`-beta.1` 或 `-rc.1`。各数字部分以十进制书写，不加多余的前导零。发布前先在 Actions 选择 master 手动运行一次，只生成工作流产物，不创建 Release。
 
 1. 检查版本、更新记录、安装和升级回归、隐私说明及三语手册。确认 Git 工作树干净并已推送到 master。

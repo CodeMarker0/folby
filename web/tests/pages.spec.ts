@@ -21,7 +21,7 @@ test('home remains independent of the editor, adapts to locale and persists them
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.locator('[data-step="1"]').click()
-  await expect(page.locator('[data-example]')).toHaveAttribute('src', '/preview-diagram.webp')
+  await expect(page.locator('[data-example]')).toHaveAttribute('src', '/preview-ja-diagram.webp')
   expect(
     requests.filter((url) =>
       /\/(play-|katex|renderer\.worker|stats\.worker)|api\.github\.com/.test(url),
@@ -35,6 +35,114 @@ test('home remains independent of the editor, adapts to locale and persists them
   )
   expect(budget).toBeLessThan(70000)
 })
+test('switching languages replaces the entire changelog and links to the matching guides', async ({
+  page,
+}) => {
+  const versions = readFileSync('CHANGELOG.md', 'utf8').match(/^## /gm)!.length
+  await page.goto('/changelog')
+  for (const [lang, locale, first, last, suffix, guide] of [
+    ['en', 'en', 'Closing the last tab', 'Introduced live Markdown editing', '', '.en'],
+    ['ja', 'ja', '最後のタブ', 'ライブ編集', '.ja', '.ja'],
+    ['zh', 'zh-CN', '关闭最后一个标签', '提供实时 Markdown 编辑', '.zh-CN', ''],
+  ]) {
+    await page.locator('#language').selectOption(lang)
+    await expect(page.locator('html')).toHaveAttribute('lang', locale)
+    await expect(page.locator('#changes')).toHaveAttribute('lang', locale)
+    await expect(page.locator('#changes h2')).toHaveCount(versions)
+    await expect(page.locator('#changes')).toContainText(first)
+    await expect(page.locator('#changes p').last()).toContainText(last)
+    if (lang !== 'zh') await expect(page.locator('#changes')).not.toContainText('关闭最后一个标签')
+    await expect(page.locator('.notes > p a')).toHaveAttribute(
+      'href',
+      repository + '/blob/master/CHANGELOG' + suffix + '.md',
+    )
+    await expect(page.locator('footer a[href*="PRIVACY"]')).toHaveAttribute(
+      'href',
+      repository + '/blob/master/PRIVACY' + suffix + '.md',
+    )
+    await page.goto('/docs')
+    await expect(page.locator('.guide a[href*="GUIDE"]')).toHaveAttribute(
+      'href',
+      repository + '/blob/master/docs/GUIDE' + guide + '.md',
+    )
+    await page.goto('/404.html')
+    await expect(page.locator('html')).toHaveAttribute('lang', locale)
+    await expect(page.locator('h1')).toHaveText(
+      lang === 'en' ? 'Page not found' : lang === 'ja' ? 'ページが見つかりません' : '找不到这个页面',
+    )
+    await page.goto('/changelog/')
+    await expect(page.locator('#changes')).toContainText(first)
+  }
+})
+
+test('showcase loads each localized screenshot on demand and zoom keeps the selection', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => localStorage.setItem('folby.site.lang', 'ja'))
+  await page.setViewportSize({ width: 360, height: 790 })
+  await page.goto('/')
+  for (const [i, filename] of [
+    'editor-ja-light',
+    'preview-ja-table',
+    'preview-ja-preflight',
+    'preview-ja-bundle',
+  ].entries()) {
+    await page.locator('[data-preview]').nth(i).click()
+    await expect(page.locator('[data-preview][aria-pressed=true]')).toHaveCount(1)
+    await expect(page.locator('.screen img')).toHaveAttribute('src', '/' + filename + '.webp')
+    await expect
+      .poll(() => page.locator('.screen img').evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0)
+    await page.locator('.screen').click()
+    await expect(page.locator('#zoom img')).toHaveJSProperty(
+      'src',
+      new URL('/' + filename + '.webp', page.url()).href,
+    )
+    await page.keyboard.press('Escape')
+    await fit(page)
+  }
+  for (const [i, mode] of ['source', 'diagram', 'focus', 'revisions'].entries()) {
+    await page.locator('[data-step]').nth(i).click()
+    await expect(page.locator('[data-example]')).toHaveAttribute('src', '/preview-ja-' + mode + '.webp')
+  }
+})
+
+test('title follows mouse position without moving the layout or tracking touch', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const title = page.locator('.intro h1')
+  const box = (await title.boundingBox())!
+  const enabled = await page.evaluate(
+    () => matchMedia('(any-hover:hover) and (any-pointer:fine) and (forced-colors:none)').matches,
+  )
+  for (const fraction of [0.22, 0.79]) {
+    await page.mouse.move(box.x + box.width * fraction, box.y + box.height / 2)
+    if (enabled) {
+      await expect(title).toHaveClass(/lit/)
+      await expect
+        .poll(() => title.evaluate((node) => parseFloat(node.style.getPropertyValue('--pointer-x'))))
+        .toBeCloseTo(box.width * fraction, -1)
+      await expect
+        .poll(() => title.evaluate((node) => getComputedStyle(node, '::after').opacity))
+        .toBe('1')
+    } else await expect(title).not.toHaveClass(/lit/)
+    expect(await title.boundingBox()).toEqual(box)
+  }
+  await page.mouse.move(0, 0)
+  await expect(title).not.toHaveClass(/lit/)
+  await title.dispatchEvent('pointermove', {
+    pointerType: 'touch',
+    clientX: box.x + 40,
+    clientY: box.y + 40,
+  })
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => r())))
+  await expect(title).not.toHaveClass(/lit/)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await title.hover()
+  await expect(title).not.toHaveClass(/lit/)
+})
+
 test('direct routes and reloads include indexable HTML, real notes and no source paths', async ({
   page,
   request,

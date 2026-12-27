@@ -9,12 +9,16 @@ import {
   Moon,
   Sun,
   Copy,
+  FileText,
+  Table2,
+  ClipboardCheck,
+  FolderArchive,
   Maximize2,
   X,
   type IconNode,
 } from 'lucide'
-import { languages, htmlLang, type Language } from '../lang.ts'
-import { builds, latest, repository, type Platform, type Release } from '../release.ts'
+import { languages, htmlLang, localizedFile, type Language } from '../lang.ts'
+import { builds, repository, type Platform, type Release } from '../release.ts'
 import { copy } from './content.ts'
 
 export const routes = ['/', '/download', '/changelog', '/docs'] as const
@@ -30,6 +34,10 @@ const icons = {
   Moon,
   Sun,
   Copy,
+  FileText,
+  Table2,
+  ClipboardCheck,
+  FolderArchive,
   Maximize2,
   X,
 }
@@ -78,6 +86,7 @@ function actions(lang: Language) {
   return `<div class="buttons"><a href="/play" class="button primary">${c.play} ${svg('ArrowUpRight', 19)}</a><a class="button" href="/download">${svg('ArrowDownToLine', 18)} ${c.cta}</a></div>`
 }
 function home(lang: Language, release: Release) {
+  const controls = ['FileText', 'Table2', 'ClipboardCheck', 'FolderArchive'] as const
   const c = copy[lang]
   return `<section class="hero">
     <div class="landscape" aria-hidden="true"></div>
@@ -87,11 +96,15 @@ function home(lang: Language, release: Release) {
       <h1>${c.head}<em>${c.em}</em></h1>
       <p>${c.intro}</p>${actions(lang)}
     </div>
-    <button class="screen" aria-label="${c.zoom}" aria-haspopup="dialog">
+    <div id="features" class="showcase" role="group" aria-label="${c.features}">
+      ${c.highlights.map(([label], i) => `<button data-preview="${i}" aria-pressed="${i === 0}" aria-controls="product-preview">${svg(controls[i], 16)}${label}</button>`).join('')}
+    </div>
+    <p id="preview-caption" aria-live="polite">${c.highlights[0][1]}</p>
+    <button id="product-preview" class="screen" aria-label="${c.zoom}" aria-haspopup="dialog" aria-describedby="preview-caption">
       <img data-shot="${lang}" width="1800" height="1185" fetchpriority="high" alt="${c.alt}"><span>${svg('Maximize2')}</span>
     </button>
   </section>
-  <section class="features container" id="features">
+  <section class="features container">
     <div class="eyebrow">${c.features}</div>
     <h2>${c.featureTitle}</h2>
     <div class="tour">
@@ -134,22 +147,22 @@ export function packages(lang: Language, release: Release, suggest?: Platform) {
       <div><h2>${names[key]} ${top ? '<small>' + c.recommended + '</small>' : ''}</h2>
         <p>${arch[key]} · ${(size / 1048576).toFixed(2)} MiB</p></div>
       <a class="button ${top ? 'primary' : ''}" href="${url}" aria-label="${c.download} ${names[key]} ${arch[key]}">${svg('ArrowDownToLine', 17)} ${c.download}</a>
-      <details><summary>SHA-256</summary><code>${sha256}</code><button data-copy="${sha256}" aria-label="Copy SHA-256">${svg('Copy', 15)}</button></details>
+      <details><summary>SHA-256</summary><code>${sha256}</code><button data-copy="${sha256}" aria-label="${c.copyHash}">${svg('Copy', 15)}</button></details>
     </article>`
     })
     .join('')}
   <p class="fine">${c.sign}</p>
-  <div class="related"><a href="${release.checksums}">${c.hashes} ${svg('ArrowUpRight', 14)}</a><a href="${latest}">GitHub Releases ${svg('ArrowUpRight', 14)}</a></div>`
+  <div class="related"><a href="${release.checksums}">${c.hashes} ${svg('ArrowUpRight', 14)}</a><a href="${repository}/releases">${c.all} ${svg('ArrowUpRight', 14)}</a></div>`
 }
-function pageContent(route: Route, lang: Language, release: Release) {
+function pageContent(route: Route, lang: Language, release: Release, notes: string) {
   const c = copy[lang]
   if (route === '/') return home(lang, release)
   if (route === '/download')
     return `<section class="sub downloads"><h1>${c.packages}</h1><p>${c.pick}</p>
     <p id="network" role="status"></p><div id="packages">${packages(lang, release)}</div></section>`
   if (route === '/changelog')
-    return `<section class="sub notes"><h1>${c.news}</h1><p>${c.notes} <a href="${repository}/blob/master/CHANGELOG.md">${c.more} ↗</a></p>
-   <div id="changes" lang="zh-CN"></div></section>`
+    return `<section class="sub notes"><h1>${c.news}</h1><p>${c.notes} <a href="${repository}/blob/master/${localizedFile('CHANGELOG', lang)}">${c.more} ↗</a></p>
+   <div id="changes" lang="${htmlLang[lang]}">${notes}</div></section>`
   const suffix = lang === 'zh' ? '' : '.' + lang
   const keys = ['Ctrl + /', 'F8', 'F9', 'Ctrl + Shift + G', 'Ctrl + Q', 'Ctrl + S']
   return `<section class="sub guide"><h1>${c.guide}</h1><h2>${c.start}</h2><p>${c.guideText}</p><a class="button primary" href="/play">${c.demo} ${svg('ArrowUpRight', 17)}</a>
@@ -162,10 +175,10 @@ export function pageTitle(route: Route, lang: Language) {
     ? c.title
     : { '/download': c.download, '/docs': c.guide, '/changelog': c.news }[route] + ' · Folby'
 }
-export function render(route: Route, lang: Language, release: Release) {
+export function render(route: Route, lang: Language, release: Release, notes = '') {
   const c = copy[lang]
   return (
     header(lang, route) +
-    `<main id="content">${pageContent(route, lang, release)}</main><footer class="container">${logo}<span>MIT License</span><a href="/docs">${c.docs}</a><a href="${repository}/blob/master/PRIVACY.md">${c.privacy}</a><a href="${repository}">GitHub ↗</a></footer>`
+    `<main id="content">${pageContent(route, lang, release, notes)}</main><footer class="container">${logo}<span>${c.license}</span><a href="/docs">${c.docs}</a><a href="${repository}/blob/master/${localizedFile('PRIVACY', lang)}">${c.privacy}</a><a href="${repository}">GitHub ↗</a></footer>`
   )
 }

@@ -79,6 +79,20 @@ test('closing every tab survives reload without a new draft and reopens a recent
   expect(errors).toEqual([])
 })
 
+test('a site language change updates the playground interface without translating saved text', async ({
+  page,
+}) => {
+  await boot(page)
+  await replace(page, '# 保留原稿')
+  await save(page)
+  await page.goto('/changelog')
+  await page.locator('#language').selectOption('en')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await boot(page)
+  await expect(page.locator('#webbar button')).toHaveText('Import Markdown')
+  await expect(page.locator('.cm-content')).toContainText('保留原稿')
+})
+
 test('import, autosave, rename, refresh, history and exact Markdown export', async ({ page }) => {
   await boot(page)
   const original = '\ufeff# 外部\r\n\r\nFirst 🌱'

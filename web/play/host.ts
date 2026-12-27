@@ -4,7 +4,7 @@ import { fileName, proposedName } from '../../src/document'
 import { t } from '../../src/i18n'
 import { confirmChoice, icon, inputDialog, run } from '../../src/ui'
 import { ArrowDownToLine, FileDown, FileUp, HardDrive, Trash2 } from 'lucide'
-import { choice, htmlLang, siteLanguage } from '../lang'
+import { choice, htmlLang, remember, siteLanguage } from '../lang'
 import { Notebook, root, StorageFailure, serializeMarkdown, validName } from './storage'
 import { asDataURL, asset, bundle, download, importFiles, picker, raster, type Bundle } from './files'
 import { samples, word } from './words'
@@ -191,6 +191,12 @@ async function dispatch(command: string, args: Record<string, unknown>) {
           .map((doc) => root + '/' + doc.name)
           .slice(0, 1),
       })
+      // Follow a new website choice once. Keep subsequent in-editor preferences
+      // and never replace an existing notebook to change its language.
+      if (choice('lang') === initial && choice('playLocale') !== initial) {
+        settings.language = htmlLang[initial]
+        remember('playLocale', initial)
+      }
       const names = await db.entries()
       initial =
         (['en', 'zh', 'ja'] as const).find((lang) =>
