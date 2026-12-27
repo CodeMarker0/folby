@@ -1,5 +1,14 @@
 # Folby 更新记录
 
+## 1.2.1 · 2026-12-27
+
+- 关闭最后一个标签后，Folby 显示空白工作区，不再自动新建未命名文稿。可以新建文稿、打开文件或文件夹，也可以从最近记录继续写作。
+- 在空白处点击加粗、斜体、删除线和高亮，各个按钮可独立开关。开始输入后才写入 Markdown 标记，按 Esc 可取消待输入格式。
+- 在带格式文字的末尾关闭格式，会保留已经写好的内容。连续退格删空刚输入的文字时，一并清除对应的自动标记。表格单元格也支持这些操作。
+- 中文输入法确认后再应用格式。取消拼音输入不会留下多余标记，确认的文字和格式可一次撤销。
+
+**Folby 1.2.1** keeps the workspace open when you close the last tab. Choose a recent file or start a new document when ready. Inline styles now toggle independently and wait for text input, including in table cells. Cancelling an IME composition leaves no stray Markdown.
+
 ## 1.2.0 · 2026-12-26
 
 拖动表格行列和图片，直接在正文里整理版面。Windows 新增原生 ARM64 版。

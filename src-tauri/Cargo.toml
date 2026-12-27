@@ -1,6 +1,6 @@
 [package]
 name = "folby"
-version = "1.2.0"
+version = "1.2.1"
 description = "Folby · Markdown editor"
 edition = "2021"
 authors = ["Folby"]
