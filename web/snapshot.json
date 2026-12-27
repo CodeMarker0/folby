@@ -1,37 +1,37 @@
 {
-  "tag": "v1.2.0",
-  "published": "2026-12-26T15:23:59Z",
-  "checksums": "https://github.com/CodeMarker0/folby/releases/download/v1.2.0/SHA256SUMS.txt",
+  "tag": "v1.2.1",
+  "published": "2026-12-27T13:29:58Z",
+  "checksums": "https://github.com/CodeMarker0/folby/releases/download/v1.2.1/SHA256SUMS.txt",
   "assets": {
     "windows": {
-      "size": 5942232,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.0/Folby_1.2.0_x64-setup.exe",
-      "sha256": "bfdf0eefcd4d7852f45eb4ec1fd150559fc8054d2275aa5c66cc37fa64938550"
+      "size": 5940306,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.1/Folby_1.2.1_x64-setup.exe",
+      "sha256": "e6a819dbdb77223940166392b4e7ea4301a82f1aff8ba32ac71b69ecc10ad4e5"
     },
     "portable": {
-      "size": 9220978,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.0/Folby_1.2.0_x64-portable.zip",
-      "sha256": "89840b8d1cc80cb52a0e0202bdc37d82d7e063e468126bb788be1bf58b7a0eab"
+      "size": 9223628,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.1/Folby_1.2.1_x64-portable.zip",
+      "sha256": "bc5a94bd4c18098ccc72c8779120637350e8d6eff3b8b1f8a5697aea734d7c27"
     },
     "windowsArm64": {
-      "size": 5668383,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.0/Folby_1.2.0_arm64-setup.exe",
-      "sha256": "1087c8438e3c581fdd0e582035e48ab0df8071f6dca3bed5737a2fe2e10b4b0d"
+      "size": 5670866,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.1/Folby_1.2.1_arm64-setup.exe",
+      "sha256": "c35978a43ff1e167e2443fa789f13a226a6e96d69fcee8a0e34d0d766e9fcc01"
     },
     "portableArm64": {
-      "size": 9072200,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.0/Folby_1.2.0_arm64-portable.zip",
-      "sha256": "81794202d7e2b4e9d29b005a817d51e57cebd1ca8a46aa49df93a285493f4ce4"
+      "size": 9074796,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.1/Folby_1.2.1_arm64-portable.zip",
+      "sha256": "3fde735962b87e574863c79b0468812f0238e926497c11320e5aa2eadf8b39c0"
     },
     "mac": {
-      "size": 14872646,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.0/Folby_1.2.0_universal.dmg",
-      "sha256": "f4877b1e9150300f39ac66979f95bea0366d22978529f8b949fb63c60101a06e"
+      "size": 14878350,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.1/Folby_1.2.1_universal.dmg",
+      "sha256": "76a56ce0ef68bc3fb09118c779388502ac10e3e3750e50df2cee3efff22fa20b"
     },
     "linux": {
-      "size": 6372492,
-      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.0/Folby_1.2.0_amd64.deb",
-      "sha256": "0b4cb1f339bdee1a170e0bc5a0490ecb3b267401f62093074fad810903561cc9"
+      "size": 6376912,
+      "url": "https://github.com/CodeMarker0/folby/releases/download/v1.2.1/Folby_1.2.1_amd64.deb",
+      "sha256": "7f313c48a190e19ef5e01651eb3159e472a568fe307c4a6743d64c2249a58ff9"
     }
   }
 }
