@@ -1,10 +1,29 @@
 import { readFileSync } from 'node:fs'
+import sharp from 'sharp'
 import { expect, test } from 'vitest'
 import { changelog } from '../changelog'
 import { repository } from '../release'
 import { languages, localizedFile } from '../lang'
 
 const read = (file: string) => readFileSync(file, 'utf8')
+
+test('each language ships short, single-play GIFs for both themes, tables and source mode', async () => {
+  for (const lang of Object.keys(languages)) {
+    for (const mode of ['light', 'dark', 'table', 'source']) {
+      const path = 'web/static/demo-' + lang + '-' + mode + '.gif'
+      const buffer = readFileSync(path)
+      const meta = await sharp(buffer).metadata()
+      expect(meta.format, path).toBe('gif')
+      expect(meta.pages, path).toBeGreaterThan(2)
+      expect(meta.loop, path).toBe(1)
+      expect(
+        meta.delay!.reduce((a, b) => a + b, 0),
+        path,
+      ).toBeLessThan(5000)
+      expect(buffer.byteLength, path).toBeLessThan(350 * 1024)
+    }
+  }
+})
 
 test('the website links to a complete set of localized documents and static screenshots', () => {
   for (const language of Object.keys(languages) as (keyof typeof languages)[]) {

@@ -108,6 +108,78 @@ test('showcase loads each localized screenshot on demand and zoom keeps the sele
   }
 })
 
+test('localized demos start in view, follow theme and revert to the still on failure', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' })
+  const gifs: string[] = []
+  page.on('request', (req) => {
+    if (req.url().endsWith('.gif')) gifs.push(new URL(req.url()).pathname)
+  })
+  await page.goto('/')
+  const shot = page.locator('[data-shot]')
+  const control = page.locator('.caption .demo')
+  const current = () =>
+    shot.evaluate((el: HTMLImageElement) =>
+      el.complete && el.naturalWidth ? new URL(el.currentSrc).pathname : '',
+    )
+  await expect.poll(current).toBe('/editor-zh-light.webp')
+  expect(gifs).toEqual([])
+  const expectDemo = async (name: string) => {
+    // Clicking the sticky navigation can scroll the screenshot out of a short viewport.
+    await shot.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'center' }))
+    await expect(shot).toBeInViewport({ ratio: 0.45 })
+    await expect.poll(current).toBe('/demo-zh-' + name + '.gif')
+  }
+  await expectDemo('light')
+  await expect(control).toHaveAccessibleName('重播演示')
+  await page.locator('#theme').click()
+  await expectDemo('dark')
+  await page.locator('[data-preview="1"]').click()
+  await expectDemo('table')
+  await page.locator('[data-preview="2"]').click()
+  await expect.poll(current).toBe('/preview-zh-preflight.webp')
+  await expect(control).toBeHidden()
+  await page.route('**/demo-zh-source.gif', (route) => route.fulfill({ status: 404, body: '' }))
+  const example = page.locator('[data-example]')
+  await example.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'center' }))
+  await expect.poll(() => gifs).toContain('/demo-zh-source.gif')
+  await expect(page.locator('.feature-view .demo')).toBeHidden()
+  await expect(example).not.toHaveAttribute('srcset')
+  await expect.poll(() => example.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+})
+
+for (const preference of ['reduced motion', 'data saver']) {
+  test(`${preference} leaves GIFs opt-in on mobile`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await page.emulateMedia({
+      reducedMotion: preference === 'reduced motion' ? 'reduce' : 'no-preference',
+    })
+    await page.addInitScript((saveData) => {
+      localStorage.setItem('folby.site.lang', 'ja')
+      Object.defineProperty(navigator, 'connection', { value: { saveData }, configurable: true })
+    }, preference === 'data saver')
+    const gifs: string[] = []
+    page.on('request', (req) => {
+      if (req.url().endsWith('.gif')) gifs.push(req.url())
+    })
+    await page.goto('/')
+    await page.locator('[data-preview="1"]').click()
+    await page.locator('[data-example]').scrollIntoViewIfNeeded()
+    const play = page.locator('.feature-view .demo')
+    await expect(play).toHaveAccessibleName('デモを再生')
+    expect(gifs).toEqual([])
+    await play.click()
+    await expect(page.locator('[data-example]')).toHaveAttribute('srcset', '/demo-ja-source.gif')
+    await expect(play).toHaveAccessibleName('デモをもう一度再生')
+    await page.locator('[data-step="1"]').click()
+    await expect(page.locator('[data-example]')).not.toHaveAttribute('srcset')
+    await expect(play).toBeHidden()
+    await fit(page)
+  })
+}
+
 test('title follows mouse position without moving the layout or tracking touch', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')

@@ -13,6 +13,8 @@ import {
   Table2,
   ClipboardCheck,
   FolderArchive,
+  Play,
+  RotateCcw,
   Maximize2,
   X,
   type IconNode,
@@ -38,6 +40,8 @@ const icons = {
   Table2,
   ClipboardCheck,
   FolderArchive,
+  Play,
+  RotateCcw,
   Maximize2,
   X,
 }
@@ -88,6 +92,8 @@ function actions(lang: Language) {
 function home(lang: Language, release: Release) {
   const controls = ['FileText', 'Table2', 'ClipboardCheck', 'FolderArchive'] as const
   const c = copy[lang]
+  const demo = (target: string) =>
+    `<button hidden class="demo" aria-controls="${target}" aria-label="${c.playDemo}">${svg('Play', 15)}${svg('RotateCcw', 15)}</button>`
   return `<section class="hero">
     <div class="landscape" aria-hidden="true"></div>
     <img class="bird" aria-hidden="true" src="/flight.svg" width="331" height="226" alt="">
@@ -99,7 +105,7 @@ function home(lang: Language, release: Release) {
     <div id="features" class="showcase" role="group" aria-label="${c.features}">
       ${c.highlights.map(([label], i) => `<button data-preview="${i}" aria-pressed="${i === 0}" aria-controls="product-preview">${svg(controls[i], 16)}${label}</button>`).join('')}
     </div>
-    <p id="preview-caption" aria-live="polite">${c.highlights[0][1]}</p>
+    <div class="caption"><p id="preview-caption" aria-live="polite">${c.highlights[0][1]}</p>${demo('product-preview')}</div>
     <button id="product-preview" class="screen" aria-label="${c.zoom}" aria-haspopup="dialog" aria-describedby="preview-caption">
       <img data-shot="${lang}" width="1800" height="1185" fetchpriority="high" alt="${c.alt}"><span>${svg('Maximize2')}</span>
     </button>
@@ -109,7 +115,7 @@ function home(lang: Language, release: Release) {
     <h2>${c.featureTitle}</h2>
     <div class="tour">
       <div class="steps">${c.steps.map(([title, summary], i) => `<button data-step="${i}" aria-pressed="${i === 0}"><small>0${i + 1}</small><span><strong>${title}</strong><span>${summary}</span></span></button>`).join('')}</div>
-      <div class="feature-view"><img data-example width="1540" height="1015" alt="${c.steps[0][0]}" loading="lazy"></div>
+      <div class="feature-view"><img id="tour-preview" data-example width="1540" height="1015" alt="${c.steps[0][0]}" loading="lazy">${demo('tour-preview')}</div>
     </div>
   </section>
   <section class="closing"><img src="/folby.svg" loading="lazy" width="54" height="54" alt=""><h2>${c.closing}</h2><p>${c.detail}</p>${actions(lang)}</section>

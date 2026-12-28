@@ -17,7 +17,7 @@ export const copy = {
     release: 'What’s new',
     alt: 'Folby editor with the Morning Lake notebook, formatting tools and document outline',
     highlights: [
-      ['Live editing', 'Write in live preview and switch to Markdown source without losing your place.'],
+      ['Live editing', 'Select a phrase, highlight it, and keep writing on the same page.'],
       [
         'Move columns',
         'Drag a column by its handle. Its heading, alignment and contents move together.',
@@ -80,6 +80,8 @@ export const copy = {
     local:
       'No document uploads. Browser drafts and images are stored locally, without encryption. Remote images are disabled in the playground.',
     zoom: 'View editor screenshot',
+    playDemo: 'Play demo',
+    replayDemo: 'Replay demo',
     close: 'Close',
     mac: 'Apple silicon and Intel',
     linux: 'Debian / Ubuntu',
@@ -104,7 +106,7 @@ export const copy = {
     release: '查看更新',
     alt: 'Folby 编辑器中的《湖上清晨》、格式工具栏与文档大纲',
     highlights: [
-      ['实时排版', '边写边看排版，切换到 Markdown 源码，光标和阅读位置都留在原处。'],
+      ['实时排版', '选中一句话，点一下高亮，直接在排版好的页面上继续写。'],
       ['拖动表格', '拖动手柄调整行列顺序，列名、对齐方式和内容一起移动。'],
       ['发稿检查', '分享前找出缺失的图片和失效的标题链接，点击结果就能回到原文。'],
       ['连图打包', '把 Markdown 和本地配图放进一个 ZIP，解压即可阅读，原始文件保持不变。'],
@@ -147,6 +149,8 @@ export const copy = {
     privacy: '隐私政策',
     local: '文稿不会上传。在线版的草稿和图片仅保存在当前浏览器中，未经加密。在线版不会加载外部图片。',
     zoom: '放大查看编辑器截图',
+    playDemo: '播放演示',
+    replayDemo: '重播演示',
     close: '关闭',
     mac: 'Apple 芯片与 Intel',
     linux: 'Debian / Ubuntu',
@@ -171,7 +175,7 @@ export const copy = {
     release: '新着情報',
     alt: '湖の朝のノート、書式ツール、アウトラインを表示した Folby',
     highlights: [
-      ['ライブ編集', '書きながら仕上がりを確認し、同じ位置で Markdown ソースの編集に切り替えられます。'],
+      ['ライブ編集', '選んだ言葉にマーカーを引いて、そのまま続きを書けます。'],
       ['表の並べ替え', 'ハンドルをドラッグすると、列の見出し、配置、内容をまとめて移動できます。'],
       ['公開前確認', '共有する前に見つからない画像やリンク切れを確認し、該当箇所に移動できます。'],
       ['画像も同梱', 'Markdown とローカル画像を ZIP にまとめます。元のファイルはそのまま残ります。'],
@@ -222,6 +226,8 @@ export const copy = {
     local:
       '文書はアップロードされません。下書きと画像はブラウザに暗号化せず保存します。外部画像は読み込みません。',
     zoom: 'スクリーンショットを拡大',
+    playDemo: 'デモを再生',
+    replayDemo: 'デモをもう一度再生',
     close: '閉じる',
     mac: 'Apple シリコンと Intel',
     linux: 'Debian / Ubuntu',

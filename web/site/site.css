@@ -442,13 +442,44 @@ h1 em {
 .showcase button[aria-pressed='true']::after {
   transform: scaleX(1);
 }
-#preview-caption {
-  margin: 14px auto 24px;
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px auto 18px;
+  min-height: 36px;
   max-width: min(90%, 54em);
+}
+#preview-caption {
   color: var(--muted);
   text-wrap: balance;
   font-size: 15px;
   line-height: 1.6;
+}
+.demo:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  box-shadow: 0 1px 3px #2416070a;
+}
+.demo:hover {
+  border-color: currentColor;
+  transform: translateY(-1px);
+}
+.demo.replay svg:first-child,
+.demo:not(.replay) svg:last-child {
+  display: none;
+}
+.demo svg:first-child {
+  margin-left: 2px;
+  fill: currentColor;
 }
 .screen {
   display: block;
@@ -573,10 +604,17 @@ h2 {
   display: none;
 }
 .feature-view {
+  position: relative;
   min-width: 0;
   padding: 7%;
   background: var(--warm);
   border-radius: 16px;
+}
+.feature-view .demo {
+  position: absolute;
+  bottom: 3.5%;
+  right: 3.5%;
+  box-shadow: 0 2px 10px #2416071a;
 }
 .feature-view img {
   width: 100%;
@@ -896,7 +934,9 @@ footer.container span {
   }
   #preview-caption {
     font-size: 14px;
-    margin: 13px auto 18px;
+  }
+  .caption {
+    margin-block: 13px 18px;
   }
   .screen {
     width: 92%;
