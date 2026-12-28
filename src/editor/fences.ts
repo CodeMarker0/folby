@@ -168,15 +168,16 @@ function tracked(state: EditorState, open: Line, close: Line) {
 
 const markerLine = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
 
-export function terminalFence(state: EditorState) {
+export function needsExitLine(state: EditorState) {
   const { doc } = state
   const { head, empty } = state.selection.main
   return (
     empty &&
     head === doc.length &&
     !state.facet(editorOptions).source &&
-    markerLine.test(doc.lineAt(head).text) &&
-    fencedBlock(state, head)?.close?.to === head
+    head > 0 &&
+    (metadataEnd(state) === head ||
+      (markerLine.test(doc.lineAt(head).text) && fencedBlock(state, head)?.close?.to === head))
   )
 }
 
@@ -196,13 +197,13 @@ function completeTypedClose(tr: Transaction): TransactionSpec | readonly Transac
     return tr
   const { doc } = state
   const line = doc.lineAt(head)
-  if (head !== line.to || line.length > 256) return tr
+  if (head !== line.to) return tr
   const end = tr.newSelection.main.head
   if (end <= head || tr.newDoc.length - doc.length !== end - head) return tr
   const first = tr.newDoc.sliceString(head, head + 1)
-  if (first !== '\n' && terminalFence(state))
+  if (first !== '\n' && needsExitLine(state))
     return [tr, { changes: { from: head, insert: '\n' }, sequential: true }]
-  if ((first !== '`' && first !== '~') || end - head > 64) return tr
+  if (line.length > 256 || (first !== '`' && first !== '~') || end - head > 64) return tr
   const typed = markerLine.exec(tr.newDoc.sliceString(line.from, end))?.[1]
   if (!typed) return tr
   const block = fencedBlock(state, head)

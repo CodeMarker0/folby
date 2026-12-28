@@ -221,7 +221,18 @@ function buildBlocks(state: EditorState, tr?: Transaction) {
   function block(from: number, to: number, widget: WidgetType) {
     ranges.push(Decoration.replace({ widget, block: true }).range(from, to))
   }
-  if (end && !editingBlock(state, 0, end)) block(0, end, new MetadataWidget())
+  if (end) {
+    // Leave a real DOM caret below a properties-only file, even without a final LF.
+    const last = end === state.doc.length
+    const { empty, head } = state.selection.main
+    if ((last && empty && head === end) || !editingBlock(state, 0, end))
+      ranges.push(
+        Decoration.replace({ widget: new MetadataWidget(), block: true, inclusiveEnd: !last }).range(
+          0,
+          end,
+        ),
+      )
+  }
   if (!needsBlockScan(state.doc, tr)) return Decoration.set(ranges)
   let heights = blockHeights.get(state.doc)
   // A cell edit keeps the table structure intact. Dropping its measured
@@ -343,7 +354,12 @@ export const blockDecorations = StateField.define<DecorationSet>({
     if (tr.state.field(imeActive, false)) {
       if (tr.docChanged && blockHints.has(tr.startState.doc)) needsBlockScan(tr.newDoc, tr)
       if (!tr.docChanged || !value.size) return value
-      return value.update({ filter: (from, to) => !tr.changes.touchesRange(from, to) }).map(tr.changes)
+      return value
+        .update({
+          filter: (from, to, decoration) =>
+            !tr.changes.touchesRange(from, decoration.spec.inclusiveEnd === false ? to - 1 : to),
+        })
+        .map(tr.changes)
     }
     if (
       tr.docChanged ||

@@ -37,12 +37,13 @@ import {
   deleteFence,
   fenceHistory,
   leaveFence,
-  terminalFence,
+  needsExitLine,
 } from './fences'
 import { highlighting } from './language'
 import { eraseImage, imageInsertion, insertImage } from './images'
 import { dragSession } from './drag'
 import { longLines } from './long-lines'
+import { metadataEnd } from './metadata'
 import { documentMarkdown, refreshWindow, structure } from './manuscript'
 import { findPanel, showSearch, searchPanelState, restorePanel } from './search'
 import { cellEdit, focusedTable, tableImagePosition } from './table'
@@ -74,6 +75,21 @@ function safeCaret(doc: Text, pos: number) {
   if (pos === row.from || pos === row.to) return pos
   const prior = findClusterBreak(row.text, pos - row.from, false)
   return row.from + findClusterBreak(row.text, prior)
+}
+
+function backIntoProperties(view: EditorView) {
+  const { state } = view
+  const { head, empty } = state.selection.main
+  if (!empty || !head || state.facet(editorOptions).source || state.field(imeActive)) return false
+  const end = metadataEnd(state)
+  if (!end || head !== Math.min(end + 1, state.doc.length)) return false
+  // Reveal the delimiter before deleting any of it or joining the body to it.
+  view.dispatch({
+    selection: { anchor: Math.min(head - 1, end) },
+    userEvent: 'select',
+    scrollIntoView: true,
+  })
+  return true
 }
 
 /** The first visual column of a heading, quote or list follows its marker. */
@@ -358,7 +374,7 @@ export class MarkdownEditor {
         if (changes) this.options.onChange?.(text, changes)
         this.options.onSelection?.(this.selection)
       },
-      terminalFence,
+      needsExitLine,
     )
   }
 
@@ -366,6 +382,11 @@ export class MarkdownEditor {
     const doc = text.replace(/\r\n?/g, '\n')
     this.markdown = doc
     const document = Text.of(doc.split('\n'))
+    // An implicit caret at zero would open the properties widget on autofocus.
+    if (cursor === 0 && !this.options.source) {
+      const end = metadataEnd({ doc: document })
+      if (end) cursor = Math.min(end + 1, document.length)
+    }
     return EditorState.create({
       doc: document,
       selection: { anchor: safeCaret(document, Math.min(doc.length, Math.max(cursor, 0))) },
@@ -413,6 +434,7 @@ export class MarkdownEditor {
           {
             key: 'Backspace',
             run: (view) =>
+              backIntoProperties(view) ||
               eraseImage(view, -1) ||
               eraseFence(view, -1) ||
               firstColumn(view, 'Backspace') ||
@@ -671,11 +693,22 @@ export class MarkdownEditor {
       // A document consisting only of a table or display formula has
       // no editable browser node. Give a keyboard focus request a real
       // insertion point before an IME or native key event is delivered.
-      let covered = false
-      state.field(blockDecorations).between(head, head, () => {
-        covered = true
-      })
-      if (covered) this.view.dispatch({ selection: { anchor: head } })
+      const blocks = state.field(blockDecorations).iter(head)
+      if (
+        blocks.value &&
+        blocks.from <= head &&
+        !(head === blocks.to && blocks.value.spec.inclusiveEnd === false)
+      ) {
+        let anchor = head
+        // Properties can be followed directly by a table or diagram.
+        if (head > 1 && head === metadataEnd(state) + 1) {
+          while (blocks.value && blocks.from === anchor && blocks.to < state.doc.length) {
+            anchor = blocks.to + 1
+            blocks.next()
+          }
+        }
+        this.view.dispatch({ selection: { anchor } })
+      }
     }
     this.view.focus()
   }

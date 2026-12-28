@@ -62,6 +62,44 @@ async function visit(page: Page, blocked = '') {
   await page.goto('/')
 }
 
+test('a saved zero caret opens below properties without changing the file or scroll position', async ({
+  page,
+}) => {
+  await page.addInitScript((path) => {
+    const point = { anchor: 0, head: 0, top: 0, offset: 0, atStart: true }
+    localStorage.setItem(
+      'settings',
+      JSON.stringify({
+        language: 'en',
+        initialized: true,
+        restore: true,
+        rememberPosition: true,
+        active: path,
+        opened: [path],
+        positions: [{ path, version: 'v1', point }],
+      }),
+    )
+    const app = globalThis as NativeSimulation
+    app.testImageHandlers = new Map()
+    app.testImageHandlers.set('read_file', () => ({
+      path,
+      version: 'v1',
+      text: '---\ntitle: Lake\n---\n\n# Morning\n' + 'Daylight.\n\n'.repeat(600),
+      eol: 'LF',
+      bom: false,
+      modified: 100,
+    }))
+  }, docs[0])
+  await page.goto('/')
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await expect(page.locator('.qy-metadata')).toHaveText('Document properties')
+  await expect(page.locator('.cm-scroller')).toHaveJSProperty('scrollTop', 0)
+  await expect(page.locator('.tab.current .dirty')).toHaveCount(0)
+  await page.keyboard.insertText('First line')
+  await expect(page.locator('.qy-metadata')).toBeVisible()
+  await expect(page.locator('.cm-content')).toContainText('First line')
+})
+
 test('a pending tab never sends keystrokes to the outgoing document, even after cancel and retry', async ({
   page,
 }) => {

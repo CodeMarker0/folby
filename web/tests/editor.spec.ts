@@ -55,6 +55,29 @@ test('sample document, theme, source toggle and diagram work without a desktop b
   await expect(page.locator('dialog.preferences')).not.toContainText('软件更新')
   expect(errors).toEqual([])
 })
+test('import and refresh keep properties folded until an explicit edit', async ({ page }) => {
+  await boot(page)
+  const doc = '---\r\ntitle: 雪夜\r\n---\r\n\r\n# 正文'
+  await openFile(page, doc, '雪夜.md')
+  const properties = page.locator('.qy-metadata')
+  await expect(properties).toHaveText('文档属性')
+  await expect(page.locator('.cm-content')).not.toContainText('title:')
+  await page.locator('.tab').first().click()
+  await page.locator('.tab').filter({ hasText: '雪夜' }).click()
+  await expect(properties).toBeVisible()
+  await page.keyboard.press('Control+/')
+  await expect(page.locator('.qy-source')).toContainText('title: 雪夜')
+  await page.keyboard.press('Control+/')
+  await expect(properties).toBeVisible()
+  await page.reload()
+  await ready(page)
+  await expect(properties).toBeVisible()
+  await properties.click()
+  await expect(page.locator('.cm-content')).toContainText('title: 雪夜')
+  await page.keyboard.press('Control+End')
+  await expect(properties).toBeVisible()
+})
+
 test('closing every tab survives reload without a new draft and reopens a recent document', async ({
   page,
 }) => {

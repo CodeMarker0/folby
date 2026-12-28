@@ -2,7 +2,7 @@ import type { EditorState, Text } from '@codemirror/state'
 
 const metadataLengths = new WeakMap<Text, number>()
 
-export function metadataEnd(state: EditorState) {
+export function metadataEnd(state: Pick<EditorState, 'doc'>) {
   const doc = state.doc
   const cached = metadataLengths.get(doc)
   if (cached !== undefined) return cached

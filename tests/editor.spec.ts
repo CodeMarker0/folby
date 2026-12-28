@@ -90,6 +90,78 @@ const setText = (page: Page, text: string, pos = text.length) =>
     [text, pos] as const,
   )
 
+test('autofocus starts below properties, while clicks and explicit jumps edit them', async ({
+  page,
+}) => {
+  const front = '---\ntitle: 日记\ndate: 2026-12-28\n---\n'
+  const doc = front + '\n# 正文'
+  await start(page, doc)
+  await watchDeltas(page)
+  await page.evaluate(() => window.testEditor.focus())
+  const properties = page.locator('.qy-metadata')
+  await expect(properties).toBeVisible()
+  await expect(page.locator('.cm-content')).not.toContainText('title:')
+  expect(await page.evaluate(() => window.testEditor.selection.from)).toBe(front.length)
+  expect(await page.evaluate(() => window.editorEvents)).toEqual([])
+  const ime = await preedit(page)
+  await ime.candidate('zao')
+  await ime.commit('早')
+  expect(await source(page)).toBe(front + '早\n# 正文')
+  await page.keyboard.press('Control+z')
+  expect(await source(page)).toBe(doc)
+  await properties.click()
+  await expect(page.locator('.cm-content')).toContainText('title: 日记')
+  await page.keyboard.press('Control+End')
+  await expect(properties).toBeVisible()
+  await page.evaluate(() => window.testEditor.goTo(0))
+  await expect(properties).toHaveCount(0)
+  await setText(page, doc, 0)
+  await expect(properties).toBeVisible()
+  await page.evaluate(() => window.testEditor.configure({ source: true }))
+  await expect(properties).toHaveCount(0)
+  await page.evaluate(() => window.testEditor.configure({ source: false }))
+  await expect(properties).toBeVisible()
+  expect(await source(page)).toBe(doc)
+  const table = front + '| a | b |\n| --- | --- |\n| 1 | 2 |\n'
+  await setText(page, table, 0)
+  await expect(properties).toBeVisible()
+  await expect(page.locator('.qy-table')).toBeVisible()
+  await page.keyboard.insertText('尾注')
+  expect(await source(page)).toBe(table + '尾注')
+  await setText(page, front + '正文', 0)
+  await page.keyboard.press('Backspace')
+  await expect(properties).toHaveCount(0)
+  expect(await source(page)).toBe(front + '正文')
+})
+
+test('properties without a final newline support typing, composition and undo without dirtying on open', async ({
+  page,
+}) => {
+  await start(page, '')
+  const ime = await preedit(page)
+  for (const close of ['---', '...']) {
+    const doc = '---\ntitle: 日记\n' + close
+    await setText(page, doc, 0)
+    const properties = page.locator('.qy-metadata')
+    await expect(properties).toBeVisible()
+    expect(await source(page)).toBe(doc)
+    await ime.candidate('qu')
+    await ime.candidate('')
+    expect(await source(page)).toBe(doc)
+    await page.keyboard.type('Notes')
+    expect(await source(page)).toBe(doc + '\nNotes')
+    await page.keyboard.press('Control+z')
+    expect(await source(page)).toBe(doc)
+    await expect(properties).toBeVisible()
+    await ime.candidate('zi')
+    await ime.commit('字')
+    expect(await source(page)).toBe(doc + '\n字')
+    await page.keyboard.press('Control+z')
+    expect(await source(page)).toBe(doc)
+    await expect(properties).toBeVisible()
+  }
+})
+
 test('multiline text insertion preserves blank lines at the viewport edge and document end', async ({
   page,
 }) => {
@@ -510,19 +582,21 @@ test('an initial block has a real caret and preserves every following blank line
   ]) {
     for (const tail of ['', '\n', '\n\n后面的正文。\n']) {
       const doc = block + tail
+      const properties = block.startsWith('---')
       await setText(page, doc, 0)
       await watchDeltas(page)
       await ime.candidate('n')
       await ime.candidate('ni')
       await ime.commit('你')
-      expect(await source(page)).toBe('你' + doc)
-      expect(await ime.events()).toEqual(['你' + doc])
+      const edited = properties ? block + '\n你' + tail.slice(1) : '你' + doc
+      expect(await source(page)).toBe(edited)
+      expect(await ime.events()).toEqual([edited])
       await page.keyboard.press('Control+z')
       expect(await source(page)).toBe(doc)
       await page.keyboard.press('Control+End')
       await ime.candidate('hao')
       await ime.commit('好')
-      expect(await source(page)).toBe(doc + '好')
+      expect(await source(page)).toBe(doc + (properties && !tail ? '\n好' : '好'))
     }
   }
 })

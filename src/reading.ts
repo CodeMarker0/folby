@@ -24,8 +24,11 @@ export function resumePoint(view: EditorView, point: ReadingPoint) {
   const top = limit(point.top),
     start = point.atStart
   view.dispatch({
-    selection: { anchor: limit(point.anchor), head: limit(point.head) },
-    effects: EditorView.scrollIntoView(start ? 0 : top, { y: 'start', yMargin: 0 }),
+    // A previous session may have stored zero before properties gained a body caret.
+    selection:
+      point.anchor || point.head ? { anchor: limit(point.anchor), head: limit(point.head) } : undefined,
+    // Scrolling line zero to the viewport edge would hide the document's top padding.
+    effects: start ? undefined : EditorView.scrollIntoView(top, { y: 'start', yMargin: 0 }),
   })
   const doc = view.state.doc
   view.requestMeasure({

@@ -215,6 +215,16 @@ describe('incremental Markdown rendering', () => {
     expect(state('---\n正文\n---\n').field(blockDecorations).size).toBe(0)
   })
 
+  it('formats a new paragraph after properties without editing the closing delimiter', () => {
+    for (const delimiter of ['---', '...']) {
+      const doc = '---\ntitle: Lake\n' + delimiter
+      const s = state(doc, doc.length)
+      expect(activeCommands(s)).toEqual(new Set())
+      expect(apply(s, 'h2').doc.toString()).toBe(doc + '\n## ')
+      expect(apply(s, 'bullet').doc.toString()).toBe(doc + '\n- ')
+    }
+  })
+
   it('keeps distant blocks after edits in a balanced syntax tree', () => {
     const long = '文字\n\n'.repeat(200)
     let s = state(long + '| a |\n|---|\n\n' + long + '$$x$$\n')

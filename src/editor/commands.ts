@@ -8,7 +8,7 @@ import {
 } from '@codemirror/state'
 import type { SyntaxNode } from '@lezer/common'
 import type { EditorCommand } from './types'
-import { terminalFence, toggleFence, wrapFence } from './fences'
+import { needsExitLine, toggleFence, wrapFence } from './fences'
 import { isStyle, pending, setTyping, styles, type Style } from './typing'
 
 const formats = {
@@ -47,7 +47,7 @@ export function activeCommands(state: EditorState) {
     if (/^(ATX|Setext)Heading/.test(n.name)) active.add(('h' + n.name.slice(-1)) as EditorCommand)
   }
   if (active.has('task')) active.delete('bullet')
-  if (active.has('codeBlock') && terminalFence(state)) active.delete('codeBlock')
+  if (active.size && needsExitLine(state)) active.clear()
   for (const mark of pending(state)) active.add(mark)
   return active
 }
@@ -248,7 +248,7 @@ function makeBlock(state: EditorState, action: EditorCommand, value?: string): T
   if (action === 'hr') return replaceSelected(state, before + '---' + after)
   if (action === 'codeBlock') {
     const language = (value || '').replace(/[^\w+#.-]/g, '')
-    const toggle = !terminalFence(state) && toggleFence(state, language)
+    const toggle = !needsExitLine(state) && toggleFence(state, language)
     if (toggle) return toggle
     const diagram = language === 'mermaid'
     const code =
@@ -276,8 +276,8 @@ export function format(
   if (state.readOnly) return null
   if (state.selection.main.empty && isStyle(action)) return toggleInline(state, action)
   if (['codeBlock', 'mathBlock', 'hr', 'table'].includes(action)) return makeBlock(state, action, value)
-  // Format the empty paragraph below a final fence, not the delimiter.
-  if (terminalFence(state)) {
+  // Format the empty paragraph below a final delimiter.
+  if (needsExitLine(state)) {
     const from = state.doc.length
     const exit = state.update({ changes: { from, insert: '\n' }, selection: { anchor: from + 1 } })
     const spec = format(exit.state, action, value)
