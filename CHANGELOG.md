@@ -2,6 +2,13 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md) · [日本語](CHANGELOG.ja.md)
 
+## 1.2.2 · 2026-12-31
+
+- In live preview, files with YAML front matter now open with Document properties collapsed. Start typing in the body or click Document properties to edit the YAML.
+- If the file contains only properties, the first keystroke starts a new line below them. Cancelling an input method composition or undoing the first edit restores the original file.
+- Backspace at the start of the body reveals the properties before deleting the separator. Reopening a long document at the top preserves the space above the first line.
+- The website now demonstrates highlighting text, moving table columns and switching to Markdown source in English, Simplified Chinese and Japanese.
+
 ## 1.2.1 · 2026-12-27
 
 - Closing the last tab now leaves the window open without creating another untitled document. Start a new document, open a file or folder, or return to a recent file.
