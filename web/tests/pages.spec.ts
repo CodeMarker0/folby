@@ -219,7 +219,7 @@ test('direct routes and reloads include indexable HTML, real notes and no source
   page,
   request,
 }) => {
-  for (const path of ['/', '/changelog', '/docs', '/download']) {
+  for (const path of ['/', '/changelog', '/docs', '/download', '/markdown']) {
     const res = await request.get(path)
     expect(res.ok()).toBeTruthy()
     const body = await res.text()
@@ -229,16 +229,18 @@ test('direct routes and reloads include indexable HTML, real notes and no source
     if (path === '/changelog')
       expect(body).toContain(readFileSync('CHANGELOG.md', 'utf8').match(/^## (.+)$/m)![1])
   }
-  for (const path of ['/docs/', '/changelog/']) {
+  for (const path of ['/docs/', '/changelog/', '/markdown/']) {
     await page.goto(path)
     await page.reload()
     await expect(page.locator('main h1')).toBeVisible()
+    if (path === '/changelog/')
+      await expect(page.locator('#changes a[href$="TESTING.md"]')).toHaveAttribute(
+        'href',
+        repository + '/blob/master/docs/TESTING.md',
+      )
+    if (path === '/markdown/') await expect(page.locator('#heading .sample-h1')).toHaveText('湖上清晨')
   }
   expect((await request.get('/tests/devHost.ts')).status()).toBe(404)
-  await expect(page.locator('#changes a[href$="TESTING.md"]')).toHaveAttribute(
-    'href',
-    repository + '/blob/master/docs/TESTING.md',
-  )
 })
 test('download handles API limits and shows complete stable metadata', async ({ page }) => {
   await page.route(api, (r) => r.fulfill({ status: 403, body: 'rate limited' }))
@@ -347,7 +349,7 @@ async function fit(page: Page) {
 test('small screens have accessible navigation and a collapsible sidebar', async ({ page }) => {
   await page.route(api, (r) => r.abort())
   await page.setViewportSize({ width: 360, height: 770 })
-  for (const path of ['/', '/download', '/changelog', '/docs']) {
+  for (const path of ['/', '/download', '/changelog', '/docs', '/markdown']) {
     await page.goto(path)
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
     await fit(page)

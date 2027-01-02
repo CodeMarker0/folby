@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { resolve, dirname, relative } from 'node:path'
 import { defineConfig, normalizePath, type Connect, type UserConfig } from 'vite'
 import { changelog } from './changelog.ts'
+import { lessons } from './learn/render.ts'
 import sharp from 'sharp'
 import { routes, pageTitle, render, type Route } from './site/render.ts'
 import { copy } from './site/content.ts'
@@ -45,18 +46,25 @@ function htmlPage(template: string, route: Route, release: Release) {
     .replaceAll('&', '&amp;')
     .replaceAll('"', '&quot;')
     .replaceAll('<', '&lt;')
-  const content = render(route, 'en', release, route === '/changelog' ? changelog(read) : '')
+  const content = render(
+    route,
+    'en',
+    release,
+    route === '/changelog' ? changelog(read) : route === '/markdown' ? lessons() : '',
+  )
+  const description = route === '/markdown' ? copy.en.learnIntro : copy.en.intro
   return template
     .replace(
       '<!--metadata-->',
       () => `<title>${title}</title>
-    <meta name="description" content="${copy.en.intro}">
+    <meta name="description" content="${description}">
+    ${route === '/markdown' ? '<style>' + read('web/learn/learn.css') + '</style>' : ''}
     <meta name="folby-release" content="${data}">
     <link rel="canonical" href="${url}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Folby">
     <meta property="og:title" content="${title}">
-    <meta property="og:description" content="${copy.en.intro}">
+    <meta property="og:description" content="${description}">
     <meta property="og:url" content="${url}">
     <meta property="og:image" content="${origin}/share.png">
     <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -65,7 +73,7 @@ function htmlPage(template: string, route: Route, release: Release) {
     .replace('<!--content-->', () => content)
 }
 const cleanUrl: Connect.NextHandleFunction = (req, _res, next) => {
-  if (req.url) req.url = req.url.replace(/^\/(play|download|docs|changelog)\/(?=$|\?)/, '/$1')
+  if (req.url) req.url = req.url.replace(/^\/(play|download|docs|changelog|markdown)\/(?=$|\?)/, '/$1')
   next()
 }
 export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> => {
@@ -117,7 +125,7 @@ export default defineConfig(async ({ command, isPreview }): Promise<UserConfig> 
         configureServer(server) {
           server.middlewares.use(cleanUrl)
           server.middlewares.use((req, _, next) => {
-            if (['/docs', '/download', '/changelog'].includes(req.url?.split('?')[0] ?? ''))
+            if (routes.some((path) => path === req.url?.split('?')[0] && path !== '/'))
               req.url = '/index.html'
             next()
           })

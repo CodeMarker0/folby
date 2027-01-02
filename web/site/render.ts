@@ -15,6 +15,9 @@ import {
   FolderArchive,
   Play,
   RotateCcw,
+  Pencil,
+  Search,
+  Eye,
   Maximize2,
   X,
   type IconNode,
@@ -23,7 +26,7 @@ import { languages, htmlLang, localizedFile, type Language } from '../lang.ts'
 import { builds, repository, type Platform, type Release } from '../release.ts'
 import { copy } from './content.ts'
 
-export const routes = ['/', '/download', '/changelog', '/docs'] as const
+export const routes = ['/', '/download', '/changelog', '/docs', '/markdown'] as const
 export type Route = (typeof routes)[number]
 const icons = {
   ArrowDownToLine,
@@ -42,6 +45,9 @@ const icons = {
   FolderArchive,
   Play,
   RotateCcw,
+  Pencil,
+  Search,
+  Eye,
   Maximize2,
   X,
 }
@@ -67,6 +73,7 @@ function header(lang: Language, page: Route) {
   const items = [
     ['/#features', c.features],
     ['/play', c.play],
+    ['/markdown', c.learn],
     ['/download', c.download],
     ['/changelog', c.news],
     ['/docs', c.docs],
@@ -88,6 +95,12 @@ function header(lang: Language, page: Route) {
 function actions(lang: Language) {
   const c = copy[lang]
   return `<div class="buttons"><a href="/play" class="button primary">${c.play} ${svg('ArrowUpRight', 19)}</a><a class="button" href="/download">${svg('ArrowDownToLine', 18)} ${c.cta}</a></div>`
+}
+function learnLink(lang: Language) {
+  const c = copy[lang]
+  return `<a class="learn-link" href="/markdown"><span>${c.learnPrompt}</span>
+    <span class="learn-sample" aria-hidden="true"><code>**${c.learnExample}**</code> ${svg('ArrowRight', 16)} <strong>${c.learnExample}</strong></span>
+    <strong>${c.learn} ${svg('ArrowRight', 17)}</strong></a>`
 }
 function home(lang: Language, release: Release) {
   const controls = ['FileText', 'Table2', 'ClipboardCheck', 'FolderArchive'] as const
@@ -117,6 +130,7 @@ function home(lang: Language, release: Release) {
       <div class="steps">${c.steps.map(([title, summary], i) => `<button data-step="${i}" aria-pressed="${i === 0}"><small>0${i + 1}</small><span><strong>${title}</strong><span>${summary}</span></span></button>`).join('')}</div>
       <div class="feature-view"><img id="tour-preview" data-example width="1540" height="1015" alt="${c.steps[0][0]}" loading="lazy">${demo('tour-preview')}</div>
     </div>
+    ${learnLink(lang)}
   </section>
   <section class="closing"><img src="/folby.svg" loading="lazy" width="54" height="54" alt=""><h2>${c.closing}</h2><p>${c.detail}</p>${actions(lang)}</section>
   <dialog id="zoom" aria-label="${c.zoom}"><button aria-label="${c.close}">${svg('X')}</button><img alt="${c.alt}"></dialog>`
@@ -163,6 +177,8 @@ export function packages(lang: Language, release: Release, suggest?: Platform) {
 function pageContent(route: Route, lang: Language, release: Release, notes: string) {
   const c = copy[lang]
   if (route === '/') return home(lang, release)
+  if (route === '/markdown')
+    return `<section class="learn container" id="lessons" lang="${htmlLang[lang]}">${notes}</section>`
   if (route === '/download')
     return `<section class="sub downloads"><h1>${c.packages}</h1><p>${c.pick}</p>
     <p id="network" role="status"></p><div id="packages">${packages(lang, release)}</div></section>`
@@ -171,7 +187,7 @@ function pageContent(route: Route, lang: Language, release: Release, notes: stri
    <div id="changes" lang="${htmlLang[lang]}">${notes}</div></section>`
   const suffix = lang === 'zh' ? '' : '.' + lang
   const keys = ['Ctrl + /', 'F8', 'F9', 'Ctrl + Shift + G', 'Ctrl + Q', 'Ctrl + S']
-  return `<section class="sub guide"><h1>${c.guide}</h1><h2>${c.start}</h2><p>${c.guideText}</p><a class="button primary" href="/play">${c.demo} ${svg('ArrowUpRight', 17)}</a>
+  return `<section class="sub guide"><h1>${c.guide}</h1>${learnLink(lang)}<h2>${c.start}</h2><p>${c.guideText}</p><a class="button primary" href="/play">${c.demo} ${svg('ArrowUpRight', 17)}</a>
     <dl>${c.keys.map((key, i) => `<div><dt>${key}</dt><dd><kbd>${keys[i]}</kbd></dd></div>`).join('')}</dl><p>${c.local}</p>
     <a href="${repository}/blob/master/docs/GUIDE${suffix}.md">${c.manual} ↗</a></section>`
 }
@@ -179,7 +195,8 @@ export function pageTitle(route: Route, lang: Language) {
   const c = copy[lang]
   return route === '/'
     ? c.title
-    : { '/download': c.download, '/docs': c.guide, '/changelog': c.news }[route] + ' · Folby'
+    : { '/download': c.download, '/docs': c.guide, '/changelog': c.news, '/markdown': c.learn }[route] +
+        ' · Folby'
 }
 export function render(route: Route, lang: Language, release: Release, notes = '') {
   const c = copy[lang]

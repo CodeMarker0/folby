@@ -208,7 +208,7 @@ export async function exportHtml(markdown: string, options: PublishOptions = {})
   checkCancellation(options.signal)
   const warnings: string[] = []
   const report = reporter(options.onProgress)
-  const doc = parse(markdown)
+  const doc = parse(markdown, t)
   const { md, headings } = doc
   const escape = md.utils.escapeHtml
   const [math, code, { images, size }] = await Promise.all([

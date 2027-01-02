@@ -19,6 +19,9 @@
 /docs
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 
+/markdown
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
 /play
   X-Robots-Tag: noindex
   Cache-Control: no-store, no-transform

@@ -1,10 +1,9 @@
 import MarkdownIt, { type Delimiter, type StateBlock, type StateInline, type Token } from 'markdown-it'
 import footnotes from 'markdown-it-footnote'
-import { t } from '../i18n'
-import { quotePrefix } from '../table-quote'
-import { tableFormula } from '../table-math'
-import { isDiagramLanguage } from '../diagrams'
-import { namedAnchor } from '../markdown-syntax'
+import { quotePrefix } from '../table-quote.ts'
+import { tableFormula } from '../table-math.ts'
+import { isDiagramLanguage } from '../diagrams/limits.ts'
+import { namedAnchor } from '../markdown-syntax.ts'
 
 // Use markdown-it's delimiter stack so code spans, escaped markers and nested
 // emphasis inside highlights keep their normal Markdown meaning.
@@ -105,7 +104,9 @@ function blockMath(state: StateBlock, line: number, last: number, silent: boolea
   return true
 }
 
-function markdownParser() {
+type Translate = (label: '已完成' | '待完成' | '无标题') => string
+
+function markdownParser(t: Translate) {
   const md = new MarkdownIt({ html: false, linkify: true }).use(footnotes)
   // The native raster reader also supports BMP and AVIF. Attribute
   // filtering and data URL validation run before any image is attached.
@@ -216,8 +217,8 @@ function normalizeLabel(label: string) {
 
 export type Heading = { id: string; level: number; label: string }
 
-export function parse(markdown: string) {
-  const md = markdownParser()
+export function parse(markdown: string, t: Translate = (label) => label) {
+  const md = markdownParser(t)
   const env = {}
   const tokens = md.parse(withoutMetadata(markdown), env)
   const headings: Heading[] = []

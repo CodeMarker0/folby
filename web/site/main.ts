@@ -15,13 +15,15 @@ const release: Release =
   JSON.parse(document.querySelector('meta[name="folby-release"]')?.getAttribute('content') ?? 'null') ??
   snapshot
 if (routes.includes(page) && (lang !== 'en' || !site.querySelector('main'))) {
-  const notes = site.querySelector<HTMLTemplateElement>(`#changes template[lang="${htmlLang[lang]}"]`)
+  const translation = site.querySelector<HTMLTemplateElement>(`main template[lang="${htmlLang[lang]}"]`)
   site.innerHTML = render(page, lang, release)
-  if (notes) document.getElementById('changes')!.replaceChildren(notes.content)
+  if (translation) site.querySelector('#changes, #lessons')!.replaceChildren(translation.content)
 }
 doc.lang = htmlLang[lang]
 document.title = pageTitle(page, lang)
-document.querySelector<HTMLMetaElement>('meta[name=description]')!.content = c.intro
+document.querySelector<HTMLMetaElement>('meta[name=description]')!.content =
+  page === '/markdown' ? c.learnIntro : c.intro
+if (page === '/markdown') void import('../learn/main').then(({ enableLessons }) => enableLessons(lang))
 document.querySelector<HTMLSelectElement>('#language')!.onchange = (e) => {
   remember('lang', (e.target as HTMLSelectElement).value)
   location.reload()
