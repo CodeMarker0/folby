@@ -34,24 +34,48 @@ export const copy = {
       ],
     ],
     featureTitle: 'From first line to final draft.',
-    steps: [
-      [
-        'Write on the page',
-        'Headings, tables and images take shape as you type. Press Ctrl + / to edit the Markdown source without losing your place.',
+    stories: {
+      source: [
+        'Switch to source and back',
+        'Press Ctrl + / to see the Markdown. Switch back with your place, selection and undo history intact.',
       ],
-      [
-        'Make ideas visible',
-        'Write equations with KaTeX and draw Mermaid diagrams in fenced code blocks. Edit a table cell directly on the page.',
+      slash: [
+        'Start with a slash',
+        'Type / on a blank line to insert a checklist, heading or quote without memorizing the syntax.',
       ],
-      [
-        'Find your focus',
-        'Press F8 to dim the rest of the page. Use the outline to jump between sections, even in a long manuscript.',
+      create: [
+        'Turn a line into a table',
+        'Type | Stop | Lens | and press Enter. Tab moves to the next cell and adds a row at the end.',
       ],
-      [
-        'Revisit a draft',
-        'Compare saved versions line by line. Open an earlier draft and review it before saving over your current file.',
+      picture: [
+        'Drag images into cells',
+        'Move a picture from a paragraph to a table and back. Only the reference moves. The original file stays put.',
       ],
-    ],
+      diagram: [
+        'Draw a flowchart in plain text',
+        'Click a Mermaid diagram to edit its nodes and arrows. Press Esc to see the result, even offline.',
+      ],
+      math: [
+        'Set equations in context',
+        'Wrap math in single dollar signs for inline notation or doubles for a centered equation. KaTeX handles the typesetting.',
+      ],
+      code: [
+        'Finish a code fence faster',
+        'Type three backticks and a few letters, then choose Python. Line numbers and syntax highlighting are built in.',
+      ],
+      focus: [
+        'Focus on one paragraph',
+        'Press F8 to put away the sidebar and toolbar. The current paragraph stays clear as you move through the page.',
+      ],
+      outline: [
+        'Move a whole chapter',
+        'Right-click a heading in the outline to move it up or down with all its text and subheadings. Undo in one step.',
+      ],
+      revisions: [
+        'Bring back just one passage',
+        'Compare a saved version with your draft. Select the lines you miss and restore them without losing newer edits.',
+      ],
+    },
     closing: 'Your files stay yours.',
     detail: 'Plain Markdown files on your device. No account, no subscription.',
     packages: 'Download Folby',
@@ -84,9 +108,9 @@ export const copy = {
     privacy: 'Privacy',
     local:
       'No document uploads. Browser drafts and images are stored locally, without encryption. Remote images are disabled in the playground.',
-    zoom: 'View editor screenshot',
+    zoom: 'Enlarge demo',
     playDemo: 'Play demo',
-    replayDemo: 'Replay demo',
+    stopDemo: 'Stop demo',
     close: 'Close',
     mac: 'Apple silicon and Intel',
     linux: 'Debian / Ubuntu',
@@ -121,18 +145,36 @@ export const copy = {
       ['连图打包', '把 Markdown 和本地配图放进一个 ZIP，解压即可阅读，原始文件保持不变。'],
     ],
     featureTitle: '从第一行，到最后一稿。',
-    steps: [
-      [
-        '所见即所得',
-        '输入标题、表格和图片，排版随即呈现。按 Ctrl + / 切换 Markdown 源码，在原来的位置继续写。',
+    stories: {
+      source: [
+        '源码和排版，随时切换',
+        '按 Ctrl + / 看 Markdown 原文。再按一次回到原来的位置，选区和撤销记录都保留。',
       ],
-      [
-        '把想法画出来',
-        '用 KaTeX 写数学公式，在代码块中绘制 Mermaid 图表。点击表格单元格，直接修改内容。',
+      slash: ['从一个斜杠开始', '空行输入 /，从菜单里选任务清单、标题或引用。忘了怎么写标记也能继续。'],
+      create: [
+        '一行文字变成表格',
+        '输入 | 地点 | 镜头 |，按回车建表。按 Tab 填下一格，写到末尾自动添行。',
       ],
-      ['专注眼前这一段', '按 F8 淡化周围文字，专注写作。需要回看时，点一下大纲就能跳到对应章节。'],
-      ['回到任意一稿', '逐行对比文稿和历史版本。找回旧段落后，确认满意再保存。'],
-    ],
+      picture: [
+        '把图片拖进表格',
+        '从正文拖到单元格，再拖回段落。只有文中的引用换了位置，原图留在原处。',
+      ],
+      diagram: ['用几行文字画流程图', '点击 Mermaid 图表修改节点和连线，按 Esc 查看结果。离线也能画。'],
+      math: [
+        '在正文里写公式',
+        '用一对美元符号插入行内公式，用双美元符号单独成行。KaTeX 会排好分数和上下标。',
+      ],
+      code: [
+        '写代码时少打几个字',
+        '输入三个反引号和语言缩写，选中 Python 就能开始写。代码块自带行号和语法高亮。',
+      ],
+      focus: ['只看正在写的这一段', '按 F8 收起侧栏和工具栏。光标移到哪一段，哪一段就更清晰。'],
+      outline: ['从大纲搬动整章', '右键标题，上移或下移整个章节。正文和子标题一起走，还能一步撤销。'],
+      revisions: [
+        '只找回删掉的那一段',
+        '对比当前稿和历史版本，勾选想恢复的片段。保留今天的新内容，也能找回昨天的好句子。',
+      ],
+    },
     closing: '文稿，始终在你手里。',
     detail: '用普通 Markdown 文件保存在自己的设备上，无需账号，也无需订阅。',
     packages: '下载 Folby',
@@ -157,9 +199,9 @@ export const copy = {
     manual: '桌面端完整手册',
     privacy: '隐私政策',
     local: '文稿不会上传。在线版的草稿和图片仅保存在当前浏览器中，未经加密。在线版不会加载外部图片。',
-    zoom: '放大查看编辑器截图',
+    zoom: '放大演示',
     playDemo: '播放演示',
-    replayDemo: '重播演示',
+    stopDemo: '停止演示',
     close: '关闭',
     mac: 'Apple 芯片与 Intel',
     linux: 'Debian / Ubuntu',
@@ -195,18 +237,48 @@ export const copy = {
       ['画像も同梱', 'Markdown とローカル画像を ZIP にまとめます。元のファイルはそのまま残ります。'],
     ],
     featureTitle: '最初の一行から、最後の一稿まで。',
-    steps: [
-      [
-        '書いたまま、美しく',
-        '見出し、表、画像をその場で表示。Ctrl + / で Markdown ソースに切り替えて、そのまま編集できます。',
+    stories: {
+      source: [
+        'ソースとプレビューを切り替える',
+        'Ctrl + / で Markdown の原文を確認。もう一度押すと、選択範囲や編集履歴を保ったまま元の場所に戻れます。',
       ],
-      ['考えを図にする', 'KaTeX の数式や Mermaid の図を本文の中に。表のセルも直接編集できます。'],
-      [
+      slash: [
+        'スラッシュから書き始める',
+        '空行で / を入力するとメニューが開きます。記号を覚えなくても、タスクリストや見出し、引用を挿入できます。',
+      ],
+      create: [
+        '一行から表を作る',
+        '| 場所 | レンズ | と入力して Enter で表に変換。Tab で次のセルへ進み、最後のセルでは行を追加できます。',
+      ],
+      picture: [
+        '画像を表にドラッグ',
+        '本文の写真をセルへ、セルからまた本文へ。画像ファイルは元の場所に残り、文書内の参照だけが移動します。',
+      ],
+      diagram: [
+        '文章でフロー図を描く',
+        'Mermaid の図をクリックして項目や矢印を編集。Esc で結果を確認できます。オフラインでも使えます。',
+      ],
+      math: [
+        '文章の中に数式を',
+        'ドル記号を一つずつ付ければ文中に、二つずつ付ければ独立した数式に。分数や添字は KaTeX が整えます。',
+      ],
+      code: [
+        '言語を選んでコードを書く',
+        'バッククォートを三つと、言語名の先頭数文字を入力。Python を選ぶと、行番号と構文の色分けが表示されます。',
+      ],
+      focus: [
         '今の一段落に集中',
-        'F8 で周囲の文字を薄くします。アウトラインから目的の章へすぐに移動できます。',
+        'F8 でサイドバーとツールバーを隠します。カーソルを動かすと、その段落だけがくっきりと表示されます。',
       ],
-      ['前の原稿と比べる', '保存した版を一行ずつ比較し、必要な箇所を取り戻してから保存します。'],
-    ],
+      outline: [
+        '章ごとに並べ替える',
+        'アウトラインの見出しを右クリック。本文も小見出しも一緒に上下へ移動でき、一度の操作で元に戻せます。',
+      ],
+      revisions: [
+        '必要な段落だけ取り戻す',
+        '現在の原稿と保存済みの版を比較します。戻したい部分だけ選べるので、最新の書き直しも残せます。',
+      ],
+    },
     closing: 'ファイルは、あなたの手元に。',
     detail: '通常の Markdown ファイルを端末に保存。登録も月額料金も不要です。',
     packages: 'Folby をダウンロード',
@@ -239,9 +311,9 @@ export const copy = {
     privacy: 'プライバシー',
     local:
       '文書はアップロードされません。下書きと画像はブラウザに暗号化せず保存します。外部画像は読み込みません。',
-    zoom: 'スクリーンショットを拡大',
+    zoom: 'デモを拡大',
     playDemo: 'デモを再生',
-    replayDemo: 'デモをもう一度再生',
+    stopDemo: 'デモを停止',
     close: '閉じる',
     mac: 'Apple シリコンと Intel',
     linux: 'Debian / Ubuntu',

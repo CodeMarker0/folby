@@ -14,6 +14,7 @@ import {
   ClipboardCheck,
   FolderArchive,
   Play,
+  Square,
   RotateCcw,
   Pencil,
   Search,
@@ -44,6 +45,7 @@ const icons = {
   ClipboardCheck,
   FolderArchive,
   Play,
+  Square,
   RotateCcw,
   Pencil,
   Search,
@@ -105,8 +107,8 @@ function learnLink(lang: Language) {
 function home(lang: Language, release: Release) {
   const controls = ['FileText', 'Table2', 'ClipboardCheck', 'FolderArchive'] as const
   const c = copy[lang]
-  const demo = (target: string) =>
-    `<button hidden class="demo" aria-controls="${target}" aria-label="${c.playDemo}">${svg('Play', 15)}${svg('RotateCcw', 15)}</button>`
+  const demo = (target: string, label = '') =>
+    `<button type="button" hidden class="demo" aria-controls="${target}" ${label ? `aria-describedby="${label}"` : ''} aria-label="${c.playDemo}">${svg('Play', 15)}${svg('Square', 13)}</button>`
   return `<section class="hero">
     <div class="landscape" aria-hidden="true"></div>
     <img class="bird" aria-hidden="true" src="/flight.svg" width="331" height="226" alt="">
@@ -126,14 +128,25 @@ function home(lang: Language, release: Release) {
   <section class="features container">
     <div class="eyebrow">${c.features}</div>
     <h2>${c.featureTitle}</h2>
-    <div class="tour">
-      <div class="steps">${c.steps.map(([title, summary], i) => `<button data-step="${i}" aria-pressed="${i === 0}"><small>0${i + 1}</small><span><strong>${title}</strong><span>${summary}</span></span></button>`).join('')}</div>
-      <div class="feature-view"><img id="tour-preview" data-example width="1540" height="1015" alt="${c.steps[0][0]}" loading="lazy">${demo('tour-preview')}</div>
-    </div>
+    <div class="tour">${Object.entries(c.stories)
+      .map(
+        ([id, [title, summary]], i) =>
+          `<article id="show-${id}">
+        <div class="story-heading"><small aria-hidden="true">${String(i + 1).padStart(2, '0')}</small>
+          <h3 id="title-${id}">${title}</h3>${demo('preview-' + id, 'title-' + id)}
+        </div>
+        <p>${summary}</p>
+        <button id="preview-${id}" class="feature-view" aria-label="${c.zoom} · ${title}" aria-haspopup="dialog">
+          <img data-example="${id}" width="1232" height="812" alt="${title}" loading="lazy">
+          <span>${svg('Maximize2')}</span>
+        </button>
+      </article>`,
+      )
+      .join('')}</div>
     ${learnLink(lang)}
   </section>
   <section class="closing"><img src="/folby.svg" loading="lazy" width="54" height="54" alt=""><h2>${c.closing}</h2><p>${c.detail}</p>${actions(lang)}</section>
-  <dialog id="zoom" aria-label="${c.zoom}"><button aria-label="${c.close}">${svg('X')}</button><img alt="${c.alt}"></dialog>`
+  <dialog id="zoom" aria-label="${c.zoom}"><div class="zoom-tools">${demo('zoom-image')}<button class="close-zoom" aria-label="${c.close}">${svg('X')}</button></div><img id="zoom-image" width="1232" height="812" alt="${c.alt}"></dialog>`
 }
 export function packages(lang: Language, release: Release, suggest?: Platform) {
   const c = copy[lang]

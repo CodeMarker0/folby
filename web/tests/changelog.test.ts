@@ -4,35 +4,42 @@ import { expect, test } from 'vitest'
 import { changelog } from '../changelog'
 import { repository } from '../release'
 import { languages, localizedFile } from '../lang'
+import { copy } from '../site/content'
 
 const read = (file: string) => readFileSync(file, 'utf8')
 
-test('each language ships short, single-play GIFs for both themes, tables and source mode', async () => {
-  for (const lang of Object.keys(languages)) {
-    for (const mode of ['light', 'dark', 'table', 'source']) {
+test('every demo loops natively with a localized still and a bounded download', async () => {
+  const modes = ['table', 'preflight', 'bundle', ...Object.keys(copy.en.stories)]
+  expect(new Set(modes).size).toBe(13)
+  for (const lang of Object.keys(languages) as (keyof typeof languages)[]) {
+    expect(Object.keys(copy[lang].stories)).toEqual(Object.keys(copy.en.stories))
+    let total = 0
+    for (const mode of ['light', 'dark', ...modes]) {
       const path = 'web/static/demo-' + lang + '-' + mode + '.gif'
       const buffer = readFileSync(path)
       const meta = await sharp(buffer).metadata()
       expect(meta.format, path).toBe('gif')
       expect(meta.pages, path).toBeGreaterThan(2)
-      expect(meta.loop, path).toBe(1)
+      expect(meta.loop, path).toBe(0)
       expect(
         meta.delay!.reduce((a, b) => a + b, 0),
         path,
-      ).toBeLessThan(5000)
+      ).toBeLessThan(6500)
       expect(buffer.byteLength, path).toBeLessThan(350 * 1024)
+      total += buffer.byteLength
+      const cover = mode === 'light' || mode === 'dark' ? 'editor' : 'preview'
+      const still = await sharp(`web/static/${cover}-${lang}-${mode}.webp`).metadata()
+      expect(still.format).toBe('webp')
+      expect(still.width / still.height).toBeCloseTo(meta.width / meta.height, 2)
     }
+    expect(total).toBeLessThan(3 * 1024 * 1024)
   }
 })
 
-test('the website links to a complete set of localized documents and static screenshots', () => {
+test('the website links to localized documents and README screenshots', () => {
   for (const language of Object.keys(languages) as (keyof typeof languages)[]) {
     for (const name of ['PRIVACY', 'CHANGELOG'] as const)
       expect(read(localizedFile(name, language))).toContain('# Folby')
-    for (const name of ['source', 'focus', 'diagram', 'revisions', 'table', 'preflight', 'bundle']) {
-      const path = 'web/static/preview-' + language + '-' + name + '.webp'
-      expect(readFileSync(path).subarray(8, 12).toString(), path).toBe('WEBP')
-    }
   }
   for (const file of ['README.md', 'README.zh-CN.md']) {
     const screenshot = read(file).match(/!\[.*?\]\(([^)]+)\)/)![1]

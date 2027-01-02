@@ -20,8 +20,10 @@ test('home remains independent of the editor, adapts to locale and persists them
   await page.locator('#language').selectOption('ja')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await page.locator('[data-step="1"]').click()
-  await expect(page.locator('[data-example]')).toHaveAttribute('src', '/preview-ja-diagram.webp')
+  await expect(page.locator('[data-example="diagram"]')).toHaveAttribute(
+    'src',
+    '/preview-ja-diagram.webp',
+  )
   expect(
     requests.filter((url) =>
       /\/(play-|katex|renderer\.worker|stats\.worker)|api\.github\.com/.test(url),
@@ -102,9 +104,22 @@ test('showcase loads each localized screenshot on demand and zoom keeps the sele
     await page.keyboard.press('Escape')
     await fit(page)
   }
-  for (const [i, mode] of ['source', 'diagram', 'focus', 'revisions'].entries()) {
-    await page.locator('[data-step]').nth(i).click()
-    await expect(page.locator('[data-example]')).toHaveAttribute('src', '/preview-ja-' + mode + '.webp')
+  await expect(page.locator('.tour article')).toHaveCount(10)
+  for (const mode of [
+    'source',
+    'create',
+    'picture',
+    'math',
+    'diagram',
+    'code',
+    'focus',
+    'slash',
+    'outline',
+    'revisions',
+  ]) {
+    const image = page.locator(`[data-example="${mode}"]`)
+    await expect(image).toHaveAttribute('src', '/preview-ja-' + mode + '.webp')
+    await expect(image).toBeVisible()
   }
 })
 
@@ -115,7 +130,8 @@ test('localized demos start in view, follow theme and revert to the still on fai
   await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' })
   const gifs: string[] = []
   page.on('request', (req) => {
-    if (req.url().endsWith('.gif')) gifs.push(new URL(req.url()).pathname)
+    const path = new URL(req.url()).pathname
+    if (path.endsWith('.gif')) gifs.push(path)
   })
   await page.goto('/')
   const shot = page.locator('[data-shot]')
@@ -133,21 +149,68 @@ test('localized demos start in view, follow theme and revert to the still on fai
     await expect.poll(current).toBe('/demo-zh-' + name + '.gif')
   }
   await expectDemo('light')
-  await expect(control).toHaveAccessibleName('重播演示')
+  await expect(control).toHaveAccessibleName('停止演示')
   await page.locator('#theme').click()
   await expectDemo('dark')
   await page.locator('[data-preview="1"]').click()
   await expectDemo('table')
   await page.locator('[data-preview="2"]').click()
-  await expect.poll(current).toBe('/preview-zh-preflight.webp')
-  await expect(control).toBeHidden()
-  await page.route('**/demo-zh-source.gif', (route) => route.fulfill({ status: 404, body: '' }))
-  const example = page.locator('[data-example]')
+  await expectDemo('preflight')
+  await page.locator('[data-preview="3"]').click()
+  await expectDemo('bundle')
+  await page.route('**/demo-zh-source.gif*', (route) => route.fulfill({ status: 404, body: '' }))
+  const example = page.locator('[data-example="source"]')
   await example.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'center' }))
   await expect.poll(() => gifs).toContain('/demo-zh-source.gif')
-  await expect(page.locator('.feature-view .demo')).toBeHidden()
+  await expect(page.locator('#show-source .demo')).toBeHidden()
   await expect(example).not.toHaveAttribute('srcset')
   await expect.poll(() => example.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+})
+
+test('visible demos resume on return and respect stop in both normal and enlarged views', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const movie = page.locator('[data-example="create"]')
+  const control = page.locator('#show-create .demo')
+  const zoom = page.locator('#zoom')
+  const zoomMovie = zoom.locator('img')
+  const visit = () => movie.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const leave = () =>
+    page.locator('h1').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await expect(movie).not.toHaveAttribute('srcset')
+  await visit()
+  await expect(movie).toHaveAttribute('srcset', /demo-zh-create\.gif/)
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.locator('.tour [srcset]')).toHaveCount(0)
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(movie).toHaveAttribute('srcset', /demo-zh-create\.gif/)
+  await leave()
+  await expect(movie).not.toHaveAttribute('srcset')
+  await visit()
+  await expect(movie).toHaveAttribute('srcset', /demo-zh-create\.gif/)
+  await movie.click()
+  await expect(zoomMovie).toHaveAttribute('srcset', /demo-zh-create\.gif/)
+  await expect(page.locator('.tour [srcset]')).toHaveCount(0)
+  await zoom.locator('.demo').click()
+  await expect(zoom).toBeVisible()
+  await expect(zoomMovie).not.toHaveAttribute('srcset')
+  await page.keyboard.press('Escape')
+  await expect(control).toHaveAccessibleName('播放演示')
+  await leave()
+  await visit()
+  await expect(movie).not.toHaveAttribute('srcset')
+  await control.click()
+  await expect(movie).toHaveAttribute('srcset', /demo-zh-create\.gif/)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(movie).not.toHaveAttribute('srcset')
 })
 
 for (const preference of ['reduced motion', 'data saver']) {
@@ -162,20 +225,22 @@ for (const preference of ['reduced motion', 'data saver']) {
     }, preference === 'data saver')
     const gifs: string[] = []
     page.on('request', (req) => {
-      if (req.url().endsWith('.gif')) gifs.push(req.url())
+      if (new URL(req.url()).pathname.endsWith('.gif')) gifs.push(req.url())
     })
     await page.goto('/')
     await page.locator('[data-preview="1"]').click()
-    await page.locator('[data-example]').scrollIntoViewIfNeeded()
-    const play = page.locator('.feature-view .demo')
+    const example = page.locator('[data-example="source"]')
+    await example.scrollIntoViewIfNeeded()
+    const play = page.locator('#show-source .demo')
     await expect(play).toHaveAccessibleName('デモを再生')
     expect(gifs).toEqual([])
     await play.click()
-    await expect(page.locator('[data-example]')).toHaveAttribute('srcset', '/demo-ja-source.gif')
-    await expect(play).toHaveAccessibleName('デモをもう一度再生')
-    await page.locator('[data-step="1"]').click()
-    await expect(page.locator('[data-example]')).not.toHaveAttribute('srcset')
-    await expect(play).toBeHidden()
+    await expect(example).toHaveAttribute('srcset', /demo-ja-source\.gif/)
+    await expect(play).toHaveAccessibleName('デモを停止')
+    await play.click()
+    await expect(example).not.toHaveAttribute('srcset')
+    await expect(play).toHaveAccessibleName('デモを再生')
+    expect(gifs.every((url) => url.includes('demo-ja-source.gif'))).toBe(true)
     await fit(page)
   })
 }
