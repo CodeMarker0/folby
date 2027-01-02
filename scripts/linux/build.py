@@ -71,7 +71,7 @@ def package(staging, executable, version, arch):
         width, height = struct.unpack(">II", icon.read_bytes()[16:24])
         size = f"{width}x{height}"
         install(icon, share / f"icons/hicolor/{size}/apps/folby.png")
-    for name in ("THIRD_PARTY_NOTICES.txt", "LICENSE", "docs/LINUX.md"):
+    for name in ("THIRD_PARTY_NOTICES.txt", "LICENSE", "LICENSE-MIT", "docs/LINUX.md"):
         source = ROOT / name
         if source.is_file():
             install(source, share / "doc/folby" / source.name)

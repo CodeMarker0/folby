@@ -4,7 +4,7 @@ version = "1.2.2"
 description = "Folby · Markdown editor"
 edition = "2021"
 authors = ["Folby"]
-license = "MIT"
+license = "GPL-3.0-only"
 default-run = "folby"
 
 [build-dependencies]

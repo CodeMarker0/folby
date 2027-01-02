@@ -64,7 +64,7 @@ Windows 也可通过 GNU 工具链构建。安装 `stable-x86_64-pc-windows-gnu`
 
 ## Code signing policy
 
-发布构建由 [GitHub Actions](.github/workflows/release.yml) 从本仓库的版本标签生成。提交、合并审核和发布批准由项目维护者 [@CodeMarker0](https://github.com/CodeMarker0) 负责。外部贡献需要审核，只有维护者可批准发布。项目采用 MIT 许可，公开源码和构建步骤。
+发布构建由 [GitHub Actions](.github/workflows/release.yml) 从本仓库的版本标签生成。提交、合并审核和发布批准由项目维护者 [@CodeMarker0](https://github.com/CodeMarker0) 负责。外部贡献需要审核，只有维护者可批准发布。项目采用 GPLv3 许可，公开源码和构建步骤。
 
 - 当前 Windows 版本没有发布者签名，尚未获 SignPath Foundation 批准或签名。
 - 发布页提供 SHA-256。自动更新使用独立的 Tauri 更新密钥，客户端校验下载内容和签名绑定的版本。测试版不会推送到正式更新通道。
@@ -73,4 +73,8 @@ Windows 也可通过 GNU 工具链构建。安装 `stable-x86_64-pc-windows-gnu`
 
 ## 许可
 
-Folby 源码使用 [MIT 许可证](LICENSE)。第三方组件和字体的许可见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。标志及示例插图的来源见[视觉资产说明](docs/ARTWORK.md)。
+Copyright (c) 2026 Folby contributors
+
+Folby 采用 [GNU 通用公共许可证第 3 版](LICENSE)（仅限第 3 版，`GPL-3.0-only`）。此前按 [MIT 许可证](LICENSE-MIT) 发布的版本仍适用原许可。
+
+第三方组件和字体的许可见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。标志及示例插图的来源见[视觉资产说明](docs/ARTWORK.md)。

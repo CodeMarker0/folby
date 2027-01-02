@@ -71,4 +71,8 @@ When [reporting a bug](https://github.com/CodeMarker0/folby/issues), include you
 
 ## License
 
-Folby is available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.txt) for components and fonts, and [artwork credits](docs/ARTWORK.md) for the logo and illustrations.
+Copyright (c) 2026 Folby contributors
+
+Folby is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). Earlier versions released under the [MIT License](LICENSE-MIT) retain their original terms.
+
+See [third-party notices](THIRD_PARTY_NOTICES.txt) for components and fonts, and [artwork credits](docs/ARTWORK.md) for the logo and illustrations.

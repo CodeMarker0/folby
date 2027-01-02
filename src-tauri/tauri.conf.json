@@ -52,7 +52,7 @@
       "icons/icon.ico"
     ],
     "category": "Productivity",
-    "resources": { "../LICENSE": "LICENSE", "../THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt" },
+    "resources": { "../LICENSE": "LICENSE", "../LICENSE-MIT": "LICENSE-MIT", "../THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt" },
     "shortDescription": "Folby · Markdown editor",
     "publisher": "Folby",
     "windows": {
